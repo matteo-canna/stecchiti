@@ -1,16 +1,17 @@
-// Misura l'equilibrio facendo giocare i bot: node test/bilancia.mjs [armi|mutatori|arene|prof|cattedra] [partite] [seme]
+// Misura l'equilibrio facendo giocare i bot: node test/bilancia.mjs [armi|mutatori|arene|prof|anno|cattedra|zaino|caratteri] [partite] [seme]
 import { Match, GIOCHI } from '../web/js/match.js';
 import { MUTATORS, WEAPONS, ITEMS } from '../web/js/sim.js';
 import { MODES } from '../web/js/arenas.js';
+import { PROFS } from '../web/js/boss.js';
+import { ANNO } from '../web/js/anno.js';
 
 const [what = 'armi', N = '60', seed = '1'] = process.argv.slice(2), n = Number(N);
 let q = Number(seed) * 7919 + 13; const rng = () => { q = (q + 0x6d2b79f5) | 0; let t = Math.imul(q ^ (q >>> 15), 1 | q); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const f = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : '-').padStart(8);
 
-function play({ bots = 4, gioco = 'botte', mode = 'normale', target = 3, mut = [], on = () => {}, chars = null, setup = null, limit = 600 }) {
-  const m = new Match({ rng, onEvent: (e) => on(e, m) }); Object.assign(m, { gioco, mode, target, replays: false, mut: mut.length ? 2 : 0, picked: mut });
+function play({ bots = 4, gioco = 'botte', mode = 'normale', target = 3, mut = [], on = () => {}, setup = null, limit = 600, ...more }) {
+  const m = new Match({ rng, onEvent: (e) => on(e, m) }); Object.assign(m, { gioco, mode, target, replays: false, mut: mut.length ? 2 : 0, picked: mut, ...more }); m.setGioco(gioco);
   for (let i = 0; i < bots; i++) m.addBot();
-  if (chars) m.players.forEach((p, i) => { p.char = chars[i % chars.length]; });
   setup?.(m); m.start(); let t = 0; const rounds = []; let r = m.round;
   while (m.phase !== 'final' && t < limit * 60) { m.tick(); t++; if (m.phase === 'end' && rounds.length < m.round) rounds.push(m.sim.time); if (m.round !== r) { r = m.round; on({ type: 'nuovo' }, m); } }
   return { m, secs: t / 60, rounds, done: m.phase === 'final' };
@@ -43,14 +44,14 @@ if (what === 'arene') for (const bots of [4, 8]) for (const [mode, M] of Object.
   const m0 = []; for (let j = 0; j < Math.max(4, n / 6); j++) { const keep = M.arenas; M.arenas = [A]; const r = play({ bots, mode, on: (e, m) => { if (e.type === 'ko' && m.phase === 'fight') { kos++; if (e.cause === 'vuoto') falls++; } if (e.type === 'sudden') late++; } }); M.arenas = keep; rounds += r.rounds.length; secs += r.rounds.reduce((a, b) => a + b, 0); r.m.players.forEach((p) => { wins[p.slot] += p.wins; }); }
   console.log(`${bots} ${mode.padEnd(10)} ${A.name.padEnd(24)}`, f(secs / rounds), 's cadute', f((100 * falls) / kos, 0), '% campanella', f((100 * late) / rounds, 0), '%  posti', wins.join(' '));
 });
-if (what === 'prof') for (const mode of Object.keys(MODES)) for (const bots of [1, 2, 4, 6, 8]) {
-  let win = 0, secs = 0, left = 0, stuck = 0; const k = Math.max(6, Math.round(n / 4));
-  for (let i = 0; i < k; i++) { const r = play({ gioco: 'prof', mode, bots }); if (!r.done) stuck++; if (r.m.bossWon) win++; else left += (r.m.sim.fighters.find((x) => x.boss)?.hp ?? 0) / (r.m.sim.fighters.find((x) => x.boss)?.hpMax ?? 1); secs += r.secs; }
-  console.log(mode.padEnd(10), bots, 'vinte', f((100 * win) / k, 0), '%  durata', f(secs / k), 's  vita rimasta', f((100 * left) / Math.max(1, k - win), 0), '% ', stuck ? `BLOCCATE ${stuck}` : '');
+for (const [gioco, key, list] of [['prof', 'profKind', Object.keys(PROFS)], ['anno', 'mese', ANNO.map((_, i) => i)]]) if (what === gioco) for (const id of list.filter((_, i) => !process.env.SOLO || process.env.SOLO.split(',').includes(String(i)))) for (const mode of Object.keys(MODES)) for (const bots of [1, 2, 4, 8]) {
+  let win = 0, secs = 0, left = 0, stuck = 0; const k = Math.max(4, Math.round(n / 4));
+  for (let i = 0; i < k; i++) { const r = play({ gioco, mode, bots, [key]: id }); if (!r.done) stuck++; if (r.m.bossWon) win++; else left += (r.m.sim.fighters.find((x) => x.boss)?.hp ?? 0) / (r.m.sim.fighters.find((x) => x.boss)?.hpMax ?? 1); secs += r.secs; }
+  console.log(String(id).padEnd(8), mode.padEnd(10), bots, 'vinte', f((100 * win) / k, 0), '%  durata', f(secs / k), 's  vita rimasta', f((100 * left) / Math.max(1, k - win), 0), '% ', stuck ? `BLOCCATE ${stuck}` : '');
 }
-if (what === 'cattedra') for (const mode of Object.keys(MODES)) for (const bots of [2, 4, 8]) {
+for (const gioco of ['cattedra', 'zaino']) if (what === gioco) for (const mode of Object.keys(MODES)) for (const bots of [2, 4, 8]) {
   let secs = 0, stuck = 0, kos = 0; const k = Math.max(6, Math.round(n / 5)), second = [];
-  for (let i = 0; i < k; i++) { const r = play({ gioco: 'cattedra', mode, bots, target: 5, on: (e) => { if (e.type === 'ko') kos++; } }); if (!r.done) stuck++; secs += r.secs; second.push(r.m.players.map((p) => p.wins).sort((a, b) => b - a)[1]); }
+  for (let i = 0; i < k; i++) { const r = play({ gioco, mode, bots, target: 5, on: (e) => { if (e.type === 'ko') kos++; } }); if (!r.done) stuck++; secs += r.secs; second.push(r.m.players.map((p) => p.wins).sort((a, b) => b - a)[1]); }
   console.log(mode.padEnd(10), bots, 'durata', f(secs / k), 's  KO', f(kos / k), ' secondo', f(second.reduce((a, b) => a + b, 0) / k), stuck ? `BLOCCATE ${stuck}` : '');
 }
 if (what === 'caratteri') {

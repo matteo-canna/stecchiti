@@ -105,7 +105,8 @@ test('arene in un codice: andata e ritorno, anche al massimo; codici rovinati ri
   for (let i = 0; i < LIMITS.plats; i++) full.plats.push({ x: n(0, 1600), y: n(0, 900), w: n(0, 900), kind: ['fisso', 'crepato', 'mobile'][i % 3] });
   for (let i = 0; i < LIMITS.spikes; i++) full.spikes.push({ x: n(0, 1600), y: n(0, 900), w: n(0, 900) });
   for (let i = 0; i < LIMITS.spinners; i++) full.spinners.push({ x: n(0, 1600), y: n(0, 900) });
-  for (const d of [blank(), full]) { const c = encodeArena(d); assert.ok(c.length < 420, String(c.length)); assert.deepEqual(decodeArena(c), cleanDraft(d)); assert.deepEqual(decodeArena(`https://x.it/#arena=${c}\n`), cleanDraft(d)); }
+  const vive = { ...full, name: 'Vive', plats: full.plats.map((p, i) => ({ ...p, kind: i % 2 ? 'banco' : p.kind })), fans: [0, 1, 2, 3].map((i) => ({ x: i * 300, y: 300, w: 200 + i * 100, h: 260, dir: ['su', 'dx', 'sx'][i % 3] })), wiper: { y: 700 }, desk: { x: 600, y: 640, w: 300, h: 120 } };
+  for (const d of [blank(), full, vive, { ...blank(), desk: vive.desk }, { ...blank(), wiper: vive.wiper }]) { const c = encodeArena(d); assert.ok(c.length < 450, String(c.length)); assert.deepEqual(decodeArena(c), cleanDraft(d)); assert.deepEqual(decodeArena(`https://x.it/#arena=${c}\n`), cleanDraft(d)); }
   const c = encodeArena(blank()); assert.ok(buildArena(decodeArena(c)));
   for (const bad of ['', null, 'ciao', c.slice(0, -3), c.slice(3), c.replace(/.$/, (x) => (x === 'A' ? 'Q' : 'A')), 'A'.repeat(60), c + 'AAAA']) if (bad !== c) assert.equal(decodeArena(bad), null, String(bad));
 });

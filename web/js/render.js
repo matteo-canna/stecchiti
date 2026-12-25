@@ -3,7 +3,7 @@ import { W, H, fanOn } from './arenas.js';
 import { BOSS_SLOT } from './boss.js';
 import { WEAPONS, ITEMS, CHARGE, MUTATORS } from './sim.js';
 import { INKS, TEAMS } from './looks.js';
-import { pose, drawPose, drawWeapon, drawHat, drawArt, drawIcon, jitter } from './stickman.js';
+import { pose, drawPose, drawWeapon, drawHat, drawArt, drawIcon, drawGhost, drawBag, jitter } from './stickman.js';
 
 const TAU = Math.PI * 2;
 export const THEMES = {
@@ -99,7 +99,7 @@ export class Renderer {
   paintSolid(c, s, rnd) {
     const th = this.th;
     if (s.qr) return this.paintQR(c, s, rnd);
-    if (s.desk) return this.paintDesk(c, s, rnd);
+    if (s.desk) { if (this.sim.desk === s) return; return this.paintDesk(c, s, rnd); } // se si gioca per la cattedra si muove: è disegnata a parte
     c.save();
     c.beginPath(); c.rect(s.x, s.y, s.w, s.h); c.clip();
     c.fillStyle = th.fill; c.fillRect(s.x, s.y, s.w, s.h);
@@ -167,13 +167,22 @@ export class Renderer {
     const k = on ? Math.cos(t * 34) : 0.7; c.fillStyle = '#5aa9e6'; for (const q of [-1, 1]) { c.beginPath(); c.ellipse((q * R * k) / 2, -3, Math.abs((R * k) / 2) + 2, 5, 0, 0, TAU); c.fill(); c.stroke(); } c.restore();
   }
 
-  paintWiper(c, sim) {
-    const w = sim.wiper, A = sim.arena.wiper, th = this.th; if (!w) return;
+  paintWiper(c, sim) { if (sim.wiper) this.paintSweep(c, sim.wiper, sim.arena.wiper); if (sim.mop) this.paintSweep(c, sim.mop, sim.mop.A); }
+  paintSweep(c, w, A) {
+    const th = this.th;
     if (!w.on) {
       if (w.t < 1.4 && (this.calm || Math.floor(w.t * 8) % 2)) { const x = w.dir > 0 ? 54 : this.W - 54, y = A.y - A.h / 2; c.fillStyle = th.red; c.beginPath(); c.moveTo(x - w.dir * 26, y - 34); c.lineTo(x + w.dir * 30, y); c.lineTo(x - w.dir * 26, y + 34); c.closePath(); c.fill(); }
       return;
     }
     const x = w.x - A.w / 2, y = A.y - A.h; c.strokeStyle = th.line; c.lineWidth = 3.4;
+    if (w.bidello) { // il bidello di corsa col mocio
+      const f = { x: w.x - w.dir * 34, y: A.y, vx: w.dir * 430, vy: 0, facing: w.dir, onGround: true, runPhase: this.time * 17, aimX: 1, aimY: 0, atk: null, stun: 0, broken: 0, slot: 0 }, P = pose(f, this.time), mx = w.x + w.dir * 46;
+      P.e1[2] = w.x - w.dir * 4; P.e1[3] = A.y - 58; drawPose(c, P, { color: th.chalk ? '#ffe6a8' : '#3a3f52', paper: th.paper, hat: 5, facing: w.dir, seed: Math.floor(this.time * 8), line: 7 });
+      c.strokeStyle = '#c98a4b'; c.lineWidth = 6; c.beginPath(); c.moveTo(w.x - w.dir * 16, A.y - 96); c.lineTo(mx, A.y - 12); c.stroke();
+      c.strokeStyle = th.line; c.lineWidth = 2.6; c.fillStyle = '#dfe9f5'; c.beginPath(); for (let i = 0; i < 9; i++) { const a = Math.PI + (i * Math.PI) / 8, r = 26 + (i % 2) * 7; c[i ? 'lineTo' : 'moveTo'](mx + Math.cos(a) * r, A.y + 2 + Math.sin(a) * 22); } c.closePath(); c.fill(); c.stroke();
+      if (!this.calm) this.parts.push({ x: mx, y: A.y - 6, vx: w.dir * 220 * Math.random(), vy: -120 - Math.random() * 160, r: 4 + Math.random() * 4, color: '#7cc7ff', life: 0.5, g: 900 });
+      const d = this.decal.getContext('2d'); d.clearRect(x, A.y - 40, A.w, 60); return;
+    }
     c.fillStyle = '#c98a4b'; c.beginPath(); c.roundRect(x, y, A.w, A.h * 0.55, 8); c.fill(); c.stroke();
     c.fillStyle = '#5a6475'; c.beginPath(); c.roundRect(x - 5, y + A.h * 0.5, A.w + 10, A.h * 0.5, 5); c.fill(); c.stroke();
     if (!this.calm) for (let i = 0; i < 2; i++) this.parts.push({ x: w.x - w.dir * A.w * 0.6, y: A.y - Math.random() * A.h, vx: -w.dir * 60, vy: -40 * Math.random(), r: 5 + Math.random() * 6, color: th.chalk ? '#dfe9e2' : '#c9d3e2', life: 0.5, g: -30 });
@@ -185,7 +194,7 @@ export class Renderer {
 
   paintGlue(c, g) {
     const w = g.w * Math.min(1, g.life), n = 9;
-    c.fillStyle = '#ffffff'; c.strokeStyle = this.th.chalk ? '#9fb7ad' : '#8b95ab'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(g.x - w / 2, g.y + 1);
+    c.fillStyle = g.acid ? '#9be84f' : '#ffffff'; c.strokeStyle = g.acid ? '#3f8f1d' : this.th.chalk ? '#9fb7ad' : '#8b95ab'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(g.x - w / 2, g.y + 1);
     for (let i = 0; i <= n; i++) { const x = g.x - w / 2 + (i * w) / n; c.quadraticCurveTo(x - w / n / 2, g.y - 9 - (i % 3) * 3, x, g.y - 5); }
     c.lineTo(g.x + w / 2, g.y + 1);
     for (let i = n; i >= 0; i--) { const x = g.x - w / 2 + (i * w) / n; c.lineTo(x, g.y + (i % 2 ? 12 : 3)); }
@@ -215,6 +224,7 @@ export class Renderer {
       return;
     }
     c.save(); c.translate(q.x, q.y); c.strokeStyle = th.line; c.lineWidth = 2.6; c.lineJoin = 'round';
+    if (q.kind === 'timbro') { c.fillStyle = '#c98a4b'; c.beginPath(); c.roundRect(-20, -150, 40, 90, 14); c.fill(); c.stroke(); c.fillStyle = '#8a5a33'; c.beginPath(); c.roundRect(-q.w, -62, q.w * 2, 46, 8); c.fill(); c.stroke(); c.fillStyle = '#d3202f'; c.fillRect(-q.w + 6, -16, q.w * 2 - 12, 16); c.strokeRect(-q.w + 6, -16, q.w * 2 - 12, 16); c.fillStyle = '#fff'; c.font = `400 34px ${DISPLAY}`; c.textAlign = 'center'; c.fillText('BOCCIATO', 0, -28); c.restore(); return; }
     if (q.kind === 'registro') { c.fillStyle = '#d3202f'; c.beginPath(); c.roundRect(-q.w, -92, q.w * 2, 92, 5); c.fill(); c.stroke(); c.fillStyle = '#fffdf2'; c.fillRect(-q.w + 6, -14, q.w * 2 - 12, 9); c.strokeRect(-q.w + 6, -14, q.w * 2 - 12, 9); c.fillRect(-34, -74, 68, 34); c.strokeRect(-34, -74, 68, 34); c.fillStyle = '#222736'; c.font = `22px ${HAND}`; c.textAlign = 'center'; c.fillText('NOTA', 0, -49); c.restore(); return; }
     c.fillStyle = '#ffbf2e'; c.fillRect(-9, -92, 18, 68); c.strokeRect(-9, -92, 18, 68); c.fillStyle = '#ff9db4'; c.fillRect(-9, -104, 18, 13); c.strokeRect(-9, -104, 18, 13);
     c.fillStyle = '#ffe3b8'; c.beginPath(); c.moveTo(-9, -24); c.lineTo(0, 0); c.lineTo(9, -24); c.closePath(); c.fill(); c.stroke();
@@ -299,7 +309,15 @@ export class Renderer {
       case 'item': word({ caffe: 'CAFFÈ!', calamita: 'CALAMITA!', merenda: 'GNAM! +30' }[e.item], e.x, e.y - 80, th.text, 48); break;
       case 'emote': word({ balla: 'OLÉ!', ridi: 'AH AH AH!', saluta: 'CIAO CIAO!', dormi: 'RONF…' }[e.id], e.x, e.y - 44, col, 44); break;
       case 'slam': this.rings.push({ x: e.x, y: e.y - 4, r: e.r * 0.8, t: 0, life: 0.35, flat: true }); for (let i = 0; i < 18; i++) this.parts.push({ x: e.x + (Math.random() - 0.5) * e.r * 1.6, y: e.y - 4, vx: (Math.random() - 0.5) * 300, vy: -200 - Math.random() * 380, r: 4 + Math.random() * 6, color: th.hatch, life: 0.6, g: 1500 }); this.bump(16); break;
-      case 'prof': word({ righello: 'RIGHELLATA!', salto: 'HOP!', gessi: 'ATTENTI!', nota: 'NOTA SUL REGISTRO!', verifica: 'VERIFICA!', rabbia: 'ADESSO BASTA!' }[e.k], e.x, e.y - 30, th.red, e.k === 'rabbia' ? 90 : 52); if (e.k === 'rabbia') this.bump(18); break;
+      case 'prof': word({ palloni: 'PALLA AVVELENATA!', corsa: 'DI CORSA!', palleggi: 'SU E GIÙ!', pioggia: 'TUTTI I PALLONI!', provette: 'ATTENTI ALL’ACIDO!', fulmini: 'ESPERIMENTO!', nube: 'OPS…', timbro: 'BOCCIATO!', convoca: 'BIDELLI!', righello: 'RIGHELLATA!', salto: 'HOP!', gessi: 'ATTENTI!', nota: 'NOTA SUL REGISTRO!', verifica: 'VERIFICA!', rabbia: 'ADESSO BASTA!' }[e.k], e.x, e.y - 30, th.red, e.k === 'rabbia' ? 90 : 52); if (e.k === 'rabbia') this.bump(18); break;
+      case 'evento': word({ luce: 'SALTA LA LUCE!', incendio: 'ANTINCENDIO!', bidello: 'PASSA IL BIDELLO!', merenda: 'MERENDA!', verifica: 'VERIFICA!' }[e.k], e.x, e.y, th.red, 84); break;
+      case 'trasloco': word('LA CATTEDRA SI SPOSTA!', e.x, e.y - 60, th.red, 50); break;
+      case 'buu': word('BUUU!', e.x, e.y - 20, col, 58); this.rings.push({ x: e.x, y: e.y + 20, r: 110, t: 0, life: 0.3, flat: true }); break;
+      case 'preso': word('ZAINO!', e.x, e.y - 40, col, 46); break;
+      case 'segna': word('PUNTO!', e.x, e.y - 40, TEAMS[e.team].color, 96); burst(30, e.x, e.y + 40, TEAMS[e.team].color, 600, 260, 8); this.bump(12); break;
+      case 'tornato': burst(10, e.x, e.y, TEAMS[e.team].color, 260, 80, 5); break;
+      case 'acido': burst(16, e.x, e.y, '#7ddc3f', 380, 200, 7); break;
+      case 'zap': this.zaps = [...(this.zaps || []), { x: e.x, t: 0.22 }]; this.bump(8); break;
       case 'king': word('CATTEDRA!', e.x, e.y - 50, col, 46); break;
       case 'flip': burst(8, e.x, e.y, th.hatch, 260, 60, 5); break;
       case 'gift': word('DAL PUBBLICO!', e.x, 250, th.red, 54); break;
@@ -352,7 +370,9 @@ export class Renderer {
     c.lineCap = c.lineJoin = 'round';
     for (const p of sim.allPlats) if (p.flip) this.paintFlip(c, p); else if (p.gone) this.paintGone(c, p); else if (p.crumble) this.paintCracked(c, p); else if (p.move) this.paintPencil(c, p); else this.paintRuler(c, p);
     for (const f of sim.arena.fans || []) this.paintFan(c, f, sim.time);
+    if (sim.desk) this.paintDesk(c, sim.desk, mulberry(5));
     for (const g of sim.glue) this.paintGlue(c, g);
+    if (sim.bags) for (const b of sim.bags) { c.strokeStyle = TEAMS[b.team].color; c.lineWidth = 4; c.setLineDash([10, 8]); c.beginPath(); c.ellipse(b.hx, b.hy, 52, 11, 0, 0, TAU); c.stroke(); c.setLineDash([]); if (b.by === null) drawBag(c, b.x, b.y - (b.t > 0 ? 0 : Math.abs(Math.sin(this.time * 3)) * 6), TEAMS[b.team].color, 1.25); }
     for (const m of sim.mines) { drawIcon(c, 'mine', m.x, m.y - 5, th.line, th.paper); if (m.arm <= 0 && Math.floor(this.time * 5) % 2) { c.fillStyle = '#ff5a3c'; c.beginPath(); c.arc(m.x, m.y - 13, 6, 0, TAU); c.fill(); } }
 
     for (const p of sim.pickups) {
@@ -368,6 +388,7 @@ export class Renderer {
 
     for (const f of sim.fighters) {
       const pl = match.get(f.slot);
+      if (f.ghost && pl) { const x = f.px + (f.x - f.px) * alpha, y = f.py + (f.y - f.py) * alpha; c.globalAlpha = 0.62; drawGhost(c, x, y, { color: this.ink(pl), paper: th.paper, hat: pl.hat, art: pl.art, facing: f.facing, time: this.time + f.slot, boo: f.boo > 3.4 }); c.globalAlpha = 1; continue; }
       if (!f.alive || !pl) continue;
       const K = f.K, g = { ...f, weapon: f.weapon?.kind, x: f.px + (f.x - f.px) * alpha, y: f.py + (f.y - f.py) * alpha, cheer: match.phase === 'final' || (match.phase === 'end' && match.isWinner(f.slot) && f.onGround) };
       const col = this.ink(pl), P = pose(g, this.time), rage = f.fury >= 100;
@@ -387,19 +408,25 @@ export class Renderer {
         c.strokeStyle = col; c.lineWidth = 2 + (f.guard / 100) * 5; c.beginPath(); c.arc(g.x + f.facing * 4, g.y - 48, 46, f.facing > 0 ? -1 : Math.PI - 1, f.facing > 0 ? 1 : Math.PI + 1); c.stroke();
       }
       if (f.broken > 0) for (let i = 0; i < 3; i++) { const a = this.time * 6 + (i * TAU) / 3; this.star(c, P.head[0] + Math.cos(a) * 24, P.head[1] - 22 + Math.sin(a) * 7, 7, '#ffc400', th.line); }
+      const bag = sim.bags?.find((b) => b.by === f.slot); if (bag) drawBag(c, g.x - f.facing * 17, g.y - 34, TEAMS[bag.team].color, 0.95);
       c.restore();
+      if (f.foe && f.hp < f.hpMax) { const y = g.y - 128 * K; c.fillStyle = th.paper; c.fillRect(g.x - 27, y - 32, 54, 8); c.fillStyle = th.red; c.fillRect(g.x - 27, y - 32, (54 * f.hp) / f.hpMax, 8); c.strokeStyle = th.line; c.lineWidth = 2; c.strokeRect(g.x - 27, y - 32, 54, 8); }
       this.label(c, pl.name, g.x, g.y - (pl.hat > 7 ? 134 : pl.hat || pl.art ? 126 : 108) * K, col);
       if (g.y < 8) { c.fillStyle = col; c.beginPath(); c.moveTo(g.x, 118); c.lineTo(g.x - 14, 140); c.lineTo(g.x + 14, 140); c.fill(); }
     }
 
-    if (sim.mut?.has('buio') && match.phase !== 'final') this.night(c, sim, match);
+    if (sim.wetT > 0 && dt && !this.calm) { for (let i = 0; i < 5; i++) this.parts.push({ x: Math.random() * this.W, y: 0, vx: -40, vy: 900, r: 3, color: '#7cc7ff', life: 1.2, g: 300 }); for (const s of sim.arena.solids) if (s.y > 200) { c.fillStyle = '#7cc7ff'; c.globalAlpha = 0.5; c.fillRect(s.x, s.y - 3, s.w, 6); c.globalAlpha = 1; } }
+    if ((sim.mut?.has('buio') || sim.darkT > 0) && match.phase !== 'final') this.night(c, sim, match);
     this.paintWiper(c, sim);
     for (const s of sim.spinners) this.paintSpinner(c, s);
     this.markY = (match.coop ? 186 : 118) * ((sim.W || W) / 1600);
     for (const q of sim.rain) this.paintRain(c, q);
     this.drawShots(c, sim, th, alpha, match);
     this.drawInk(c, sim, th);
-    if (sim.king !== null && sim.king !== undefined) { const k = sim.fighters.find((f) => f.slot === sim.king); if (k?.alive) { c.fillStyle = '#ffd42e'; c.strokeStyle = th.line; c.lineWidth = 2.6; const x = k.x, y = k.y - 150 * k.K + Math.sin(this.time * 5) * 4; c.beginPath(); for (const [i, [a, b]] of [[-16, 8], [-19, -9], [-8, 0], [0, -14], [8, 0], [19, -9], [16, 8]].entries()) c[i ? 'lineTo' : 'moveTo'](x + a, y + b); c.closePath(); c.fill(); c.stroke(); } }
+    this.zaps = (this.zaps || []).filter((z) => { // fulmini degli esperimenti
+      z.t -= dt; if (z.t <= 0) return false; for (const [w, k] of [[26, '#8fd8ff'], [9, '#ffffff']]) { c.strokeStyle = k; c.lineWidth = w; c.beginPath(); c.moveTo(z.x, 0); for (let y = 60; y < this.H; y += 60) c.lineTo(z.x + (Math.random() - 0.5) * 46, y); c.stroke(); } return true;
+    });
+    if (sim.king !== null && sim.king !== undefined && sim.desk) { const k = sim.fighters.find((f) => f.slot === sim.king); if (k?.alive) { c.fillStyle = '#ffd42e'; c.strokeStyle = th.line; c.lineWidth = 2.6; const x = k.x, y = k.y - 150 * k.K + Math.sin(this.time * 5) * 4; c.beginPath(); for (const [i, [a, b]] of [[-16, 8], [-19, -9], [-8, 0], [0, -14], [8, 0], [19, -9], [16, 8]].entries()) c[i ? 'lineTo' : 'moveTo'](x + a, y + b); c.closePath(); c.fill(); c.stroke(); } }
     this.drawFx(c, dt, sim);
     c.setTransform(this.u, 0, 0, this.u, 0, 0);
     if (match.phase !== 'lobby' && !R) this.hud(c, match, dt);
@@ -476,6 +503,8 @@ export class Renderer {
       if (s.kind === 'colpo') { c.strokeStyle = col; c.lineWidth = 5; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - Math.cos(a) * 26, s.y - Math.sin(a) * 26); c.stroke(); }
       if (s.kind === 'lancio') drawWeapon(c, s.weapon.kind, s.x, s.y, this.time * 22 * Math.sign(s.vx || 1), col, th.paper);
       if (s.kind === 'gesso') { c.save(); c.translate(s.x, s.y); c.rotate(this.time * 16 + s.id); c.fillStyle = '#ffffff'; c.strokeStyle = th.line; c.lineWidth = 2; c.beginPath(); c.roundRect(-13, -5, 26, 10, 4); c.fill(); c.stroke(); c.restore(); }
+      if (s.kind === 'pallone') { c.save(); c.translate(s.x, s.y); c.rotate(s.x * 0.03); c.fillStyle = '#ff8a1f'; c.strokeStyle = th.line; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 22, 0, TAU); c.fill(); c.stroke(); c.lineWidth = 2; c.beginPath(); c.moveTo(-22, 0); c.lineTo(22, 0); c.moveTo(0, -22); c.lineTo(0, 22); c.moveTo(-15, -16); c.quadraticCurveTo(-4, 0, -15, 16); c.moveTo(15, -16); c.quadraticCurveTo(4, 0, 15, 16); c.stroke(); c.restore(); }
+      if (s.kind === 'provetta') { c.save(); c.translate(s.x, s.y); c.rotate(this.time * 9); c.strokeStyle = th.line; c.lineWidth = 2.6; c.fillStyle = '#eafcff'; c.beginPath(); c.moveTo(-5, -18); c.lineTo(5, -18); c.lineTo(5, -6); c.lineTo(15, 13); c.lineTo(-15, 13); c.lineTo(-5, -6); c.closePath(); c.fill(); c.fillStyle = '#7ddc3f'; c.beginPath(); c.moveTo(-9, 2); c.lineTo(9, 2); c.lineTo(15, 13); c.lineTo(-15, 13); c.closePath(); c.fill(); c.beginPath(); c.moveTo(-5, -18); c.lineTo(5, -18); c.lineTo(5, -6); c.lineTo(15, 13); c.lineTo(-15, 13); c.lineTo(-5, -6); c.closePath(); c.stroke(); c.restore(); }
       if (s.kind === 'dardo') { c.strokeStyle = th.line; c.lineWidth = 4; const x = s.x - Math.cos(a) * 44, y = s.y - Math.sin(a) * 44; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(x, y); for (const q of [2.6, -2.6]) { c.moveTo(s.x, s.y); c.lineTo(s.x + Math.cos(a + q) * 13, s.y + Math.sin(a + q) * 13); } c.stroke(); c.strokeStyle = col; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * 12, y + Math.sin(a) * 12); c.lineWidth = 9; c.stroke(); }
       if (s.kind === 'laser') { c.lineCap = 'round'; for (const [w, k] of [[11, '#e0263a'], [4, '#ffffff']]) { c.strokeStyle = k; c.lineWidth = w; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - Math.cos(a) * 58, s.y - Math.sin(a) * 58); c.stroke(); } }
       if (s.kind === 'fiamma') { const k = Math.min(1, s.life / 0.3), r = 7 + (1 - k) * 17; c.globalAlpha = 0.35 + 0.5 * k; c.fillStyle = k > 0.6 ? '#ffd42e' : k > 0.3 ? '#ff8a1f' : '#e0563a'; c.beginPath(); c.arc(s.x + (Math.random() - 0.5) * 5, s.y, r, 0, TAU); c.fill(); c.globalAlpha = 1; }
@@ -536,6 +565,7 @@ export class Renderer {
   hud(c, match, dt) {
     const n = match.players.length, gap = n > 4 ? 14 : 24, cw = Math.min(350, (W - 36 - (n - 1) * gap) / n - (n > 4 ? 8 : 0)), x0 = W / 2 - (n * cw + (n - 1) * gap) / 2, slim = cw < 300, king = match.gioco === 'cattedra';
     if (match.coop) this.bossBar(c, match, dt);
+    if (match.gioco === 'zaino') { const s = match.sim.score; c.textAlign = 'center'; c.lineJoin = 'round'; [0, 1].forEach((t) => { const txt = t ? `${s[1]}  ${TEAMS[1].name}` : `${TEAMS[0].name}  ${s[0]}`; c.textAlign = t ? 'left' : 'right'; c.font = `900 58px ${DISPLAY}`; c.lineWidth = 12; c.strokeStyle = this.th.paper; const x = W / 2 + (t ? 22 : -22); c.strokeText(txt, x, 170); c.fillStyle = TEAMS[t].color; c.fillText(txt, x, 170); }); c.textAlign = 'left'; }
     match.players.forEach((p, i) => {
       const x = x0 + i * (cw + gap), f = this.sim.fighters.find((g) => g.slot === p.slot), col = this.ink(p), th = this.th;
       const hp = f ? (f.hp * 100) / f.hpMax : 0; let sh = this.hpShown[p.slot] ?? 100; sh = sh < hp ? hp : Math.max(hp, sh - dt * 70); this.hpShown[p.slot] = sh;
@@ -547,7 +577,7 @@ export class Renderer {
       if (f?.alive && p.art && !p.art.eyes) { /* faccia disegnata */ } else if (f?.alive) { c.arc(0.4, -1.5, 2.1, 0, TAU); c.arc(8, -1.5, 2.1, 0, TAU); c.fill(); } else { for (const ex of [-5, 5]) { c.moveTo(ex - 3, -4); c.lineTo(ex + 3, 2); c.moveTo(ex + 3, -4); c.lineTo(ex - 3, 2); } c.stroke(); }
       drawHat(c, p.hat, col, th.paper, 1); if (p.art) drawArt(c, p.art, col, 1); c.restore();
       c.font = `400 31px ${DISPLAY}`; c.textAlign = 'left'; c.fillStyle = col; c.fillText(p.name, x + (slim ? 42 : 58), 45, slim ? cw - 84 : 165);
-      if (king || (slim && !match.coop)) { c.textAlign = 'right'; c.font = `900 30px ${DISPLAY}`; c.fillText(king ? `${p.wins}″` : String(p.wins), x + cw - 2, 45); c.textAlign = 'left'; } else if (!match.coop) this.tally(c, x + cw - 4, 21, p.wins, col);
+      if (match.gioco === 'zaino') { /* il punteggio è di squadra, sta sotto */ } else if (king || (slim && !match.coop)) { c.textAlign = 'right'; c.font = `900 30px ${DISPLAY}`; c.fillText(king ? `${p.wins}″` : String(p.wins), x + cw - 2, 45); c.textAlign = 'left'; } else if (!match.coop) this.tally(c, x + cw - 4, 21, p.wins, col);
       // barra vita colorata a pennarello
       const bx = x + (slim ? 42 : 58), by = 54, bw = cw - (slim ? 44 : 62), bh = 19;
       c.fillStyle = th.fill; c.fillRect(bx, by, bw, bh);
@@ -565,11 +595,15 @@ export class Renderer {
   }
 
   bossBar(c, match, dt) {
-    const f = this.sim.fighters.find((g) => g.slot === BOSS_SLOT), th = this.th, w = 940, x = W / 2 - w / 2, y = 116, v = f?.alive ? f.hp / f.hpMax : 0; if (!f) return;
+    const f = this.sim.fighters.find((g) => g.slot === BOSS_SLOT), th = this.th, w = 940, x = W / 2 - w / 2, y = 116, S = match.sim, M = match.sfida, king = (t) => S.fighters.filter((q) => q.team === t).reduce((n, q) => n + q.king, 0);
+    let v = f?.alive ? f.hp / f.hpMax : 0, name = match.prof?.name ?? '';
+    if (M?.tipo === 'ondate') { const a = S.fighters.filter((q) => q.foe); v = (M.ondate.length - match.wave + a.filter((q) => q.alive).reduce((n, q) => n + q.hp / q.hpMax, 0) / Math.max(1, a.filter((q) => q.alive).length)) / M.ondate.length; name = `Ondata ${match.wave} di ${M.ondate.length}`; }
+    if (M?.tipo === 'resisti') { v = Math.max(0, 1 - S.time / M.secs); name = `Resistete: ${Math.max(0, Math.ceil(M.secs - S.time))}`; }
+    if (M?.tipo === 'cattedra') { v = Math.min(1, king(0) / M.goal); name = `Voi ${Math.floor(king(0))}, loro ${Math.floor(king(1))} di ${M.goal}`; }
     let sh = this.hpShown.prof ?? 1; sh = sh < v ? v : Math.max(v, sh - dt * 0.25); this.hpShown.prof = sh;
     c.fillStyle = th.paper; c.strokeStyle = th.line; c.lineWidth = 3; c.beginPath(); c.roundRect(x - 14, y, w + 28, 52, 9); c.fill(); c.stroke();
-    c.font = `400 30px ${DISPLAY}`; c.fillStyle = th.text; c.textAlign = 'left'; c.fillText('Il Professore', x, y + 36);
-    const bx = x + 176, bw = w - 176 - 150; c.fillStyle = th.fill; c.fillRect(bx, y + 14, bw, 24); c.fillStyle = '#ffd42e'; c.fillRect(bx, y + 14, bw * sh, 24); c.fillStyle = th.red; c.fillRect(bx, y + 14, bw * v, 24); c.lineWidth = 2.6; c.strokeRect(bx, y + 14, bw, 24);
+    c.font = `400 30px ${DISPLAY}`; c.fillStyle = th.text; c.textAlign = 'left'; c.fillText(name, x, y + 36, 290);
+    const nw = Math.min(290, c.measureText(name).width) + 22, bx = x + nw, bw = w - nw - 130; c.fillStyle = th.fill; c.fillRect(bx, y + 14, bw, 24); c.fillStyle = '#ffd42e'; c.fillRect(bx, y + 14, bw * sh, 24); c.fillStyle = th.red; c.fillRect(bx, y + 14, bw * v, 24); c.lineWidth = 2.6; c.strokeRect(bx, y + 14, bw, 24);
     c.fillStyle = th.text; c.font = `26px ${HAND}`; c.textAlign = 'right'; c.fillText(`Vite: ${match.sim.lives ?? 0}`, x + w, y + 35); c.textAlign = 'left';
   }
 
@@ -592,12 +626,12 @@ export class Renderer {
       const n = Math.ceil(match.t / 0.8), k = (match.t % 0.8) / 0.8;
       big(match.sim.arena.name, 236, 62, th.text);
       if (match.sim.arena.hint) big(match.sim.arena.hint, 292, Math.min(38, 2600 / match.sim.arena.hint.length), th.red);
-      const mu = [...(match.sim.mut || [])].map((k) => MUTATORS[k]);
+      const mu = match.guida ? [] : [...(match.sim.mut || [])].map((k) => MUTATORS[k]);
       if (mu.length) big(mu.map((m) => m.name).join(' + '), match.sim.arena.hint ? 348 : 300, Math.min(56, 2100 / mu.map((m) => m.name).join(' + ').length), '#7d2bb5', -0.015);
       if (mu.length === 1) big(mu[0].note, match.sim.arena.hint ? 392 : 346, 34, th.text);
       if (n >= 1 && n <= 3) big(String(n), mu.length ? 580 : 470, 190 + k * 60, th.red);
     }
-    if (match.phase === 'fight' && match.gioco === 'cattedra' && match.sim.contested) big('Contesa: il tempo è fermo', 160, 40, th.red);
+    if (match.phase === 'fight' && match.gioco === 'cattedra' && match.sim.contested) big('Contesa: i secondi vanno a metà', 160, 40, th.red);
     if (match.phase === 'fight' && match.sim.time < 0.7) big('Botte!', 460, 210, th.red, -0.06);
     if (match.sim.sudden && match.phase === 'fight') {
       const t = match.sim.time - match.sim.suddenAt;
@@ -607,7 +641,8 @@ export class Renderer {
     if (match.wait > 0) big('Si riparte!', 460, 150, th.red, -0.04);
     if (match.phase === 'end' && match.el > 0.8) {
       const p = match.winner !== null && match.get(match.winner);
-      if (match.coop) big(match.bossWon ? 'Promossi!' : 'Bocciati!', 330, 170, match.bossWon ? '#0c9f55' : th.red, -0.04);
+      if (match.coop) big(match.bossWon ? (match.gioco === 'anno' && match.mese < 9 ? `${match.sfida.mese} superato!` : 'Promossi!') : 'Bocciati!', 330, 170, match.bossWon ? '#0c9f55' : th.red, -0.04);
+      else if (p && match.gioco === 'zaino') big(`Vincono le ${TEAMS[p.team].name}!`, 330, 116, TEAMS[p.team].color, -0.03);
       else if (p && match.gioco === 'cattedra') big(p.team !== null ? `Cattedra alle ${TEAMS[p.team].name}!` : `${p.name} è il re della cattedra!`, 300, 104, p.team !== null ? TEAMS[p.team].color : this.ink(p), -0.03);
       else if (p && p.team !== null) big(match.champion !== null ? `Vincono le ${TEAMS[p.team].name}!` : `Punto alle ${TEAMS[p.team].name}`, 300, 116, TEAMS[p.team].color, -0.03);
       else if (p) { big(match.champion !== null ? `${p.name} vince tutto!` : `Punto a ${p.name}`, 300, 120, this.ink(p), -0.03); }

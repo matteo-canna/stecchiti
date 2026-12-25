@@ -99,6 +99,12 @@ const ok = (t) => console.log(`  ok  [${mode}] ${t}`);
     await a.waitForSelector('text=/Vite: 2/'); await S(() => { const s = __stecchiti.match.sim; s.kill(s.fighters.find((f) => f.boss), 'colpo'); }); await until(() => __stecchiti.match.phase === 'replay'); await a.click('text=Salta >> nth=0'); await a.waitForSelector('text=/Promossi/'); ok('tutti contro il Professore');
     await a.click('text=Foto ricordo'); await a.waitForSelector('#foto img'); assert.ok(await a.evaluate(() => document.querySelector('#foto img').naturalWidth === 1080)); await a.click('#foto >> text=Chiudi'); ok('foto ricordo sul telefono');
 
+    await S(() => __stecchiti.match.toLobby()); await host.click('#giochi [data-g=anno]'); await host.click('#b-mese'); assert.equal(await host.locator('#mesi button:not([disabled])').count(), 1); await host.click('#b-anno-ok');
+    await S(() => __stecchiti.match.start()); await until(() => __stecchiti.match.phase === 'fight' && __stecchiti.match.foes().length); await S(() => { const m = __stecchiti.match; m.wave = 9; for (const f of m.foes()) m.sim.kill(f, 'colpo'); });
+    await until(() => __stecchiti.match.phase === 'replay'); await a.click('text=Salta >> nth=0'); await a.click('text=Avanti: Ottobre'); await until(() => __stecchiti.match.mese === 1 && __stecchiti.match.phase === 'fight'); ok('anno scolastico: superato settembre si passa a ottobre');
+    await S(() => __stecchiti.match.toLobby()); await host.click('#b-subito'); await a.waitForSelector('text=/Solo pugni e calci/'); await until(() => __stecchiti.match.phase === 'fight');
+    await S((s) => { const M = __stecchiti.match; M.addBot(); M.guida = false; M.gioco = 'botte'; M.round = 0; M.nextRound(); }); await until(() => __stecchiti.match.phase === 'fight'); await S((s) => { const m = __stecchiti.match; m.sim.fighters.forEach((f) => { f.invuln = 30; }); m.sim.kill(m.sim.fighters.find((f) => f.slot === s), 'colpo'); }, slot); await a.waitForSelector('text=/fantasma/'); ok('gioca subito e fantasma');
+
     await host.reload(); await until(() => window.__stecchiti?.match.players.length === 2 && __stecchiti.match.crowd.size === 1);
     assert.equal(await S(() => __stecchiti.net.url), real); assert.equal(await S(() => __stecchiti.match.mode), 'difficile'); ok('schermo ricaricato: stesso codice, i telefoni rientrano da soli');
     assert.deepEqual(await S(() => [__stecchiti.season.tour.n, __stecchiti.match.picked]), [1, ['giganti']]); ok('torneo e regole restano dopo la ricarica');

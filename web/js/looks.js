@@ -28,6 +28,15 @@ export const HATS = [
 export const FREE_HATS = HATS.filter((h) => !h.k).length;
 // Provocazioni: solo scena, ma mentre le fai sei scoperto.
 export const EMOTES = [{ id: 'balla', name: 'Balla' }, { id: 'ridi', name: 'Ridi' }, { id: 'saluta', name: 'Saluta' }, { id: 'dormi', name: 'Dormi' }];
+// Talento scelto sul telefono: uno solo, sempre attivo.
+export const TALENTI = [
+  { id: 'molla', name: 'Molla', note: 'Fa il triplo salto' },
+  { id: 'roccia', name: 'Roccia', note: 'Ha il 30% di vita in più' },
+  { id: 'testa', name: 'Testa calda', note: 'Carica la Furia molto prima' },
+  { id: 'anguilla', name: 'Anguilla', note: 'Schiva due volte più spesso' },
+  { id: 'mani', name: 'Mani lunghe', note: 'Le armi raccolte hanno metà colpi in più' },
+];
+export const cleanTal = (v) => (TALENTI.some((t) => t.id === v) ? v : TALENTI[0].id);
 export const TEAMS = [{ name: 'Penne', color: '#0a93d6' }, { name: 'Matite', color: '#f08a00' }];
 
 // Le mosse da provare mentre si aspettano gli altri.
@@ -59,8 +68,8 @@ export function cleanArt(a) {
 
 // Ogni bot ha il suo carattere (bot.js).
 export const BOTS = [
-  { name: 'Bidello', char: 'attacca' }, { name: 'Supplente', char: 'scappa' }, { name: 'Ripetente', char: 'ruba' }, { name: 'Secchione', char: 'para' },
-  { name: 'Bullo', char: 'attacca' }, { name: 'Fifone', char: 'scappa' }, { name: 'Copione', char: 'ruba' }, { name: 'Preside', char: 'para' },
+  { name: 'Bidello', char: 'attacca', tal: 'testa' }, { name: 'Supplente', char: 'scappa', tal: 'anguilla' }, { name: 'Ripetente', char: 'ruba', tal: 'roccia' }, { name: 'Secchione', char: 'para', tal: 'mani' },
+  { name: 'Capoclasse', char: 'attacca', tal: 'roccia' }, { name: 'Fifone', char: 'scappa', tal: 'molla' }, { name: 'Copione', char: 'ruba', tal: 'anguilla' }, { name: 'Bibliotecario', char: 'para', tal: 'testa' },
 ];
 
 export function cleanName(v) {

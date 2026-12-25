@@ -1,0 +1,34 @@
+// Diario tecnico delle partite, da copiare e mandare a chi regola il gioco. Niente nomi: solo numeri.
+const MAX = 40;
+const r1 = (v) => Math.round(v * 10) / 10;
+
+export class Diario {
+  constructor(saved) { this.list = []; try { const a = JSON.parse(saved); if (Array.isArray(a)) this.list = a.filter((m) => m && typeof m === 'object').slice(-MAX); } catch { /* vuoto */ } this.reset(); }
+  reset() { this.round = []; this.armi = {}; this.ko = { colpo: 0, vuoto: 0, solo: 0 }; this.held = new Map(); this.arene = {}; }
+
+  on(e, match) {
+    if (match.phase !== 'fight') return;
+    if (e.type === 'pickup') { const a = (this.armi[e.weapon] ||= [0, 0]); a[0]++; }
+    if (e.type === 'shoot' || e.type === 'swing') this.held.set(e.slot, e.weapon || 'mani');
+    if (e.type === 'hit' && e.by !== null && e.by !== e.slot) { const k = e.fury ? 'furia' : this.held.get(e.by) || 'altro'; (this.armi[k] ||= [0, 0])[1] += e.dealt; }
+    if (e.type === 'ko') this.ko[e.cause === 'vuoto' ? (e.by === null ? 'solo' : 'vuoto') : 'colpo']++;
+  }
+  endRound(match) { this.round.push(r1(match.sim.time)); const n = match.sim.arena.name; this.arene[n] = r1(match.sim.time); }
+
+  /** net: [{ rtt medio, massimo }] dei telefoni; ms: millisecondi medi per fotogramma. */
+  endMatch(match, net, ms, now = new Date()) {
+    this.list.push({ q: now.toISOString().slice(0, 16), g: match.gioco, d: match.mode, p: match.players.filter((p) => p.type === 'phone').length, b: match.players.filter((p) => p.type === 'bot').length, r: this.round, a: this.arene, w: Object.fromEntries(Object.entries(this.armi).map(([k, [n, d]]) => [k, [n, Math.round(d)]])), k: this.ko, n: net.map((x) => [Math.round(x.avg), Math.round(x.max)]), ms: r1(ms), m: [...(match.sim.mut || [])], ...(match.coop && { v: match.bossWon ? 1 : 0, c: match.gioco === 'anno' ? match.mese + 1 : match.profKind }) });
+    this.list = this.list.slice(-MAX); this.reset();
+  }
+
+  text() {
+    if (!this.list.length) return '';
+    const avg = (a) => (a.length ? r1(a.reduce((x, y) => x + y, 0) / a.length) : 0), out = [`Stecchiti, riepilogo di ${this.list.length} ${this.list.length === 1 ? 'partita' : 'partite'} (${this.list[0].q.slice(0, 10)} / ${this.list.at(-1).q.slice(0, 10)})`];
+    for (const m of this.list) out.push(`${m.q} ${m.g}${m.c ? ' ' + m.c : ''} ${m.d}, telefoni ${m.p}, bot ${m.b}, round ${m.r.length} da ${avg(m.r)} s${m.v !== undefined ? (m.v ? ', vinta' : ', persa') : ''}${m.m.length ? ', mutatori ' + m.m.join('+') : ''}, KO ${m.k.colpo} colpi ${m.k.vuoto} spinti ${m.k.solo} da soli, ritardo ${m.n.map(([a, b]) => `${a}/${b}`).join(' ') || '-'} ms, fotogramma ${m.ms} ms`);
+    const w = {}; for (const m of this.list) for (const [k, [n, d]] of Object.entries(m.w)) { const a = (w[k] ||= [0, 0]); a[0] += n; a[1] += d; }
+    out.push('Armi (raccolte, danno, danno a raccolta): ' + Object.entries(w).sort((a, b) => b[1][1] - a[1][1]).map(([k, [n, d]]) => `${k} ${n} ${d}${n ? ' ' + r1(d / n) : ''}`).join('; '));
+    const a = {}; for (const m of this.list) for (const [k, s] of Object.entries(m.a)) (a[k] ||= []).push(s);
+    out.push('Arene (secondi a round): ' + Object.entries(a).map(([k, v]) => `${k} ${avg(v)}`).join('; '));
+    return out.join('\n');
+  }
+}

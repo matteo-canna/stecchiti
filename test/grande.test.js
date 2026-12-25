@@ -13,7 +13,7 @@ const flat = { name: 't', theme: 'righe', solids: [{ x: 0, y: 700, w: 1600, h: 2
 const run = (s, n) => { for (let i = 0; i < n; i++) s.step(); };
 const duel = (arena = flat, o = {}) => { const s = new Sim(arena, { rng: rng(1), ...o }); s.nextDrop = 1e9; const a = s.addFighter(0), b = s.addFighter(1); run(s, 60); s.drain(); return { s, a, b }; };
 const hold = (s, slot, b, n, x = 0) => { s.setInput(slot, x, 0, b); run(s, n); s.setInput(slot, 0, 0, 0); };
-const play = (o, n = 4, limit = 60 * 420) => { const m = new Match({ rng: rng(o.seed || 7) }); Object.assign(m, { replays: false, target: 3, ...o }); for (let i = 0; i < n; i++) assert.ok(m.addBot()); assert.ok(m.start()); let t = 0; while (m.phase !== 'final' && t++ < limit) { m.tick(); for (const f of m.sim.fighters) assert.ok(Number.isFinite(f.x + f.y + f.vx + f.vy + f.hp)); } return m; };
+const play = (o, n = 4, limit = 60 * 420) => { const m = new Match({ rng: rng(o.seed || 7) }); Object.assign(m, { replays: false, target: 3, ...o }); m.setGioco(o.gioco || 'botte'); for (let i = 0; i < n; i++) assert.ok(m.addBot()); assert.ok(m.start()); let t = 0; while (m.phase !== 'final' && t++ < limit) { m.tick(); for (const f of m.sim.fighters) assert.ok(Number.isFinite(f.x + f.y + f.vx + f.vy + f.hp)); } return m; };
 
 test('partenze: otto posti distinti, appoggiati e dentro ogni arena, anche ingrandita', () => {
   assert.equal(LOBBY.spawns.length, MAX_PLAYERS); assert.ok(INKS.length >= MAX_PLAYERS); assert.ok(BOTS.length >= MAX_PLAYERS); for (const b of BOTS) assert.ok(CHARS[b.char]);
@@ -29,11 +29,11 @@ test('ogni gioco e difficoltà arriva in fondo, da 2 a 8 giocatori', () => {
   for (const gioco of Object.keys(GIOCHI)) for (const mode of Object.keys(MODES)) for (const n of [2, 8]) { const m = play({ gioco, mode, seed: n * 31 }, n); assert.equal(m.phase, 'final', `${gioco} ${mode} ${n}`); assert.equal(m.grades.size, n); }
 });
 
-test('cattedra: il tempo corre solo per chi è lassù da solo; chi viene steso ritorna', () => {
-  const m = new Match({ rng: rng(3) }); m.gioco = 'cattedra'; m.mode = 'facile'; for (const p of ['a', 'b']) m.add({ type: 'phone', name: p, ink: 0, pid: p }); m.start(); while (m.phase !== 'fight') m.tick();
+test('cattedra: comanda chi è lassù da più tempo, ma se è contesa i secondi vanno a metà; chi viene steso ritorna', () => {
+  const m = new Match({ rng: rng(3) }); m.setGioco('cattedra'); m.eventi = false; m.mode = 'facile'; for (const p of ['a', 'b']) m.add({ type: 'phone', name: p, ink: 0, pid: p }); m.start(); while (m.phase !== 'fight') m.tick();
   const s = m.sim, d = s.desk, [a, b] = s.fighters; s.nextDrop = 1e9; const top = (f, x) => Object.assign(f, { x, y: d.y, px: x, py: d.y, vx: 0, vy: 0 });
   top(a, d.x + 80); for (let i = 0; i < 90; i++) m.tick(); assert.ok(a.king > 1.3); assert.equal(s.king, 0); assert.equal(m.players[0].wins, 1);
-  top(b, d.x + d.w - 60); m.tick(); const k = a.king; for (let i = 0; i < 60; i++) m.tick(); assert.ok(a.king - k < 0.05); assert.ok(s.contested);
+  top(b, d.x + d.w - 60); m.tick(); const k = a.king; for (let i = 0; i < 60; i++) m.tick(); assert.ok(Math.abs(a.king - k - 0.5) < 0.05); assert.equal(b.king, 0); assert.ok(s.contested);
   s.kill(b, 'colpo'); assert.ok(b.back); for (let i = 0; i < 60 * 3; i++) m.tick(); assert.ok(b.alive); assert.equal(m.phase, 'fight');
   a.king = KING_GOAL[m.target] - 0.01; top(a, d.x + 80); b.x = 200; m.tick(); m.tick(); assert.equal(m.phase, 'end'); assert.equal(m.champion, 0);
 });

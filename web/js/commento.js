@@ -1,11 +1,14 @@
 // Telecronaca: sceglie che cosa dire. Puro testo: la voce e la scritta le mette main.js.
 import { WEAPONS } from './sim.js';
+import { TEAMS } from './looks.js';
 
 const ARMI = { spada: 'la spada', mazza: 'la mazza', tridente: 'il tridente', martello: 'il martellone', motosega: 'la motosega', balestra: 'la balestra', laser: 'il laser', lanciafiamme: 'il lanciafiamme', boomerang: 'il boomerang', mine: 'una mina', pistola: 'la pistola', pompa: 'il fucile a pompa', mitra: 'il mitra', bazooka: 'il bazooka', bombe: 'le bombe', gomma: 'la gomma', colla: 'la colla' };
 const L = {
   via: ['Si comincia! Fuori i pugni!', 'Silenzio in aula… e invece no, botte!', 'Tutti in piedi, per ora!', 'Via! Che nessuno copi!', 'Suona la campanella, volano gli schiaffi!'],
   viaCattedra: ['La cattedra è libera. Chi se la prende?', 'Chi sale lassù comanda. Via!'],
-  viaProf: ['Entra il Professore, e non ha l’aria contenta!', 'Attenti, oggi interroga lui!'],
+  viaProf: ['Attenti: entra {p}!', 'Tutti in piedi, arriva {p}!'],
+  viaAnno: ['{m}: {t}. In bocca al lupo!', 'Registro aperto: {m}, {t}!'],
+  viaZaino: ['Giù le mani dagli zaini! Anzi, no: su!', 'Chi porta a casa lo zaino degli altri?'],
   mani: ['{a} stende {b} a mani nude!', 'Che cartella di {a}! {b} è per terra!', '{b} ha preso un bel voto in faccia da {a}!', '{a} non ha bisogno di armi, chiedete a {b}!'],
   arma: ['{a} sistema {b} con {w}!', '{b} non ha visto arrivare {w} di {a}!', '{a}, {w}, e tanti saluti a {b}!'],
   vuoto: ['{a} accompagna {b} all’uscita!', '{b} vola fuori, e {a} saluta!', 'Finestra aperta, {b} esce. Grazie, {a}!'],
@@ -21,9 +24,19 @@ const L = {
   vince: ['{a} vince! Domani tutti a complimentarsi!', 'È finita! {a} è il più forte della classe!', 'Vittoria di {a}! Agli altri un bel ripasso!'],
   squadra: ['Vincono le {a}!', 'Le {a} si prendono tutto!'],
   re: ['{a} sale in cattedra!', 'Adesso comanda {a}!', '{a} si siede al posto del Professore!'],
-  profSteso: ['Il Professore è a terra! Promossi tutti!', 'Incredibile, hanno battuto il Professore!'],
-  profVince: ['Bocciati! Ci vediamo a settembre!', 'Il Professore vince. Tutti a casa a studiare!'],
-  rabbia: ['Il Professore si è arrabbiato sul serio!', 'Oh oh, adesso sono guai!'],
+  profSteso: ['Ce l’hanno fatta! Promossi tutti!', 'Incredibile, che squadra!'],
+  profVince: ['Bocciati! Si ripete!', 'Niente da fare. Tutti a casa a studiare!'],
+  luce: ['È saltata la luce! Non spingete!', 'Buio pesto! Chi ha toccato l’interruttore?'],
+  incendio: ['Antincendio! Occhio che si scivola!', 'Piove in aula, e nessuno ha l’ombrello!'],
+  bidello: ['Fate largo, passa il bidello col mocio!', 'Ha appena lavato per terra, levatevi!'],
+  merenda: ['Merenda per tutti!', 'Piovono panini, approfittatene!'],
+  verifica: ['Verifica a sorpresa, guardate in alto!', 'Piovono matite!'],
+  trasloco: ['La cattedra trasloca!', 'Ehi, la cattedra se ne va!'],
+  buu: ['Il fantasma di {a} non si dà pace!', '{a} infesta la classe!'],
+  zaino: ['{a} ha lo zaino, prendetelo!', '{a} scappa con lo zaino!'],
+  segna: ['Zaino a casa! Punto per le {q}!', '{a} consegna lo zaino, che corsa!'],
+  ondata: ['Ne arrivano altri!', 'Ancora bulli, tenete duro!'],
+  rabbia: ['{p} fa sul serio adesso!', 'Oh oh, adesso sono guai!'],
   nota: ['Nota sul registro in arrivo!', 'Vola il registro, levatevi!'],
   regalo: ['Un regalo dal pubblico!', 'Il pubblico ha deciso, eccolo che cade!'],
   dormi: ['{a} si addormenta in piena lotta!', '{a} fa un pisolino. Che coraggio!'],
@@ -43,12 +56,12 @@ export class Commento {
   /** Ritorna { text, pri } (3: si dice comunque) oppure null. */
   on(e, match) {
     const nome = (s) => match.get(s)?.name ?? '', now = match.sim.time;
-    if (e.type === 'go') { this.reset(); return this.line(match.coop ? 'viaProf' : match.gioco === 'cattedra' ? 'viaCattedra' : 'via', 2); }
+    if (e.type === 'go') { this.reset(); const M = match.sfida, p = match.prof?.name.replace(/^(Il|La) /, (x) => x.toLowerCase()); return this.line(M?.mese && !p ? 'viaAnno' : p ? 'viaProf' : match.gioco === 'zaino' ? 'viaZaino' : match.kingGame ? 'viaCattedra' : 'via', 2, { p, m: M?.mese, t: M?.titolo }); }
     if (['shoot', 'swing'].includes(e.type)) this.arma.set(e.slot, e.weapon);
     if (match.phase !== 'fight') return null;
     switch (e.type) {
       case 'ko': {
-        if (match.prof && e.slot === match.prof.slot) return null; // lo dice la fine della partita
+        if (e.slot >= 99) return null; // dei nemici parla la fine della sfida
         const b = nome(e.slot), a = e.by !== null ? nome(e.by) : '';
         if (!a) return this.line(e.cause === 'vuoto' ? 'solo' : 'sfortuna', 2, { b });
         const t = this.ko.get(e.by) ?? -9; this.ko.set(e.by, now);
@@ -61,8 +74,14 @@ export class Commento {
       case 'parry': return this.rng() < 0.4 ? this.line('parata', 0, { a: nome(e.slot) }) : null;
       case 'sudden': return this.line('campanella', 3);
       case 'king': return this.line('re', 1, { a: nome(e.slot) });
+      case 'evento': return this.line(e.k, 3);
+      case 'trasloco': return this.line('trasloco', 2);
+      case 'buu': return this.rng() < 0.4 ? this.line('buu', 0, { a: nome(e.slot) }) : null;
+      case 'preso': return this.line('zaino', 1, { a: nome(e.slot) });
+      case 'segna': return this.line('segna', 3, { a: nome(e.slot), q: TEAMS[e.team].name });
+      case 'ondata': return e.n > 1 ? this.line('ondata', 2) : null;
       case 'gift': return this.line('regalo', 1);
-      case 'prof': return e.k === 'rabbia' ? this.line('rabbia', 3) : e.k === 'nota' && this.rng() < 0.5 ? this.line('nota', 1) : null;
+      case 'prof': return e.k === 'rabbia' ? this.line('rabbia', 3, { p: match.prof?.name }) : e.k === 'nota' && this.rng() < 0.5 ? this.line('nota', 1) : null;
       case 'emote': return e.id === 'dormi' ? this.line('dormi', 1, { a: nome(e.slot) }) : null;
     }
     return null;

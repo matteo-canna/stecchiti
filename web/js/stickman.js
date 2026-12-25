@@ -93,6 +93,20 @@ export function pose(f, time) {
   return { head, neck: [nx, ny], sh: [sx, sy], hip: [hx, hy], foot: [f.x, f.y], k1: L1, k2: L2, e1: A1, e2: A2, hand: h1, wAng, tilt: emo === 'dormi' ? F * 0.45 : lean * 0.025, emo };
 }
 
+/** Fantasma: lenzuolo che ondeggia, con il cappello di chi era. */
+export function drawGhost(ctx, x, y, { color, paper, hat, art = null, facing = 1, time = 0, boo = false }) {
+  ctx.save(); ctx.translate(x, y - 40 + Math.sin(time * 3) * 5); ctx.lineJoin = ctx.lineCap = 'round'; ctx.strokeStyle = color; ctx.lineWidth = 4.4; ctx.fillStyle = paper;
+  ctx.beginPath(); ctx.moveTo(-19, 34); ctx.lineTo(-17, -8); ctx.quadraticCurveTo(-16, -30, 0, -30); ctx.quadraticCurveTo(16, -30, 17, -8); ctx.lineTo(19, 34);
+  for (let i = 0; i < 4; i++) { const q = 19 - (i + 1) * 9.5; ctx.quadraticCurveTo(q + 4.75, 24 + Math.sin(time * 7 + i) * 4, q, 34); }
+  ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = color; ctx.save(); ctx.translate(0, -14); if (!art || art.eyes) { const e = facing * 4; for (const q of [-4, 5]) { ctx.beginPath(); ctx.ellipse(e + q, -1, 2.4, boo ? 4 : 3, 0, 0, TAU); ctx.fill(); } }
+  if (boo) { ctx.beginPath(); ctx.ellipse(facing * 4, 9, 5, 7, 0, 0, TAU); ctx.fill(); } drawHat(ctx, hat, color, paper, facing); if (art) drawArt(ctx, art, color, facing); ctx.restore(); ctx.restore();
+}
+
+export function drawBag(ctx, x, y, color, k = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.strokeStyle = '#222736'; ctx.lineWidth = 2.8; ctx.lineJoin = 'round'; ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(0, -34, 7, Math.PI, 0); ctx.stroke(); ctx.beginPath(); ctx.roundRect(-16, -35, 32, 35, 9); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.roundRect(-11, -16, 22, 12, 3); ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); ctx.beginPath(); ctx.moveTo(-15, -23); ctx.lineTo(15, -23); ctx.stroke(); ctx.restore();
+}
+
 export function drawPose(ctx, P, { color, paper, hat, art = null, facing, seed = 0, weapon = null, line = 6.2, ko = false, hurt = false, fury = 0 }) {
   const j = (i) => jitter(seed + i * 3.7, 0.8);
   const seg = (ax, ay, bx, by, cx, cy, i) => { ctx.moveTo(ax, ay); ctx.lineTo(bx + j(i), by + j(i + 1)); ctx.lineTo(cx + j(i + 2), cy); };
@@ -184,6 +198,19 @@ export function drawHat(ctx, hat, color, paper, facing, seed = 0) {
     ctx.lineWidth = 3.4; ctx.strokeStyle = '#d9dde6'; poly([[-2, 7], [3, 5], [8, 7]], null, false);
     ctx.strokeStyle = color; ctx.lineWidth = 2; poly([[-4, -9], [1, -7]], null, false); poly([[6, -7], [11, -9]], null, false);
     ctx.lineWidth = 1.6; poly([[-2, 15], [2, 15], [4, 30], [0, 35], [-4, 30]], '#e0263a');
+  }
+  if (hat === 98) { // ginnastica: fascia, fischietto e basette
+    disc(-2, -1.5, 1.9, color); disc(6.5, -1.5, 1.9, color); ctx.strokeStyle = '#e0263a'; ctx.lineWidth = 5.5; poly([[-13, -7], [13, -9]], null, false); ctx.strokeStyle = color; ctx.lineWidth = 3; poly([[-2, 7], [8, 6]], null, false);
+    ctx.lineWidth = 1.8; ctx.strokeStyle = '#222736'; poly([[-6, 14], [2, 26], [8, 14]], null, false); disc(2, 28, 4, '#ffd42e'); ctx.stroke();
+  }
+  if (hat === 97) { // scienze: capelli elettrici e occhialoni
+    ctx.lineWidth = 2; ctx.strokeStyle = color; poly([[-13, 4], [-27, 2], [-19, -5], [-30, -14], [-18, -15], [-20, -30], [-8, -22], [0, -36], [6, -22], [19, -31], [17, -16], [28, -13], [16, -6], [13, -9], [0, -14], [-11, -9]], '#ff9ad1');
+    ctx.lineWidth = 2.6; ctx.strokeStyle = '#222736'; poly([[-14, -3], [14, -3]], null, false); for (const q of [-3.5, 7.5]) { disc(q, -2, 5.6, '#bff3ff'); ctx.stroke(); disc(q + 1, -2, 1.9, color); } ctx.strokeStyle = color; ctx.lineWidth = 2; poly([[-1, 8], [3, 9.5], [8, 7]], null, false);
+  }
+  if (hat === 96) { // la Preside: chignon, occhiali a gatto e perle
+    ctx.lineWidth = 2; ctx.strokeStyle = color; disc(-4, -25, 9, '#c9cfdb'); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -3, 15, Math.PI * 0.96, Math.PI * 1.96); ctx.quadraticCurveTo(2, -12, -14, 0); ctx.closePath(); ctx.fillStyle = '#c9cfdb'; ctx.fill(); ctx.stroke();
+    ctx.lineWidth = 2.6; ctx.strokeStyle = '#d3202f'; poly([[-8, -7], [2, -3], [1, 2], [-5, 2]], '#ffffff'); poly([[4, -3], [14, -7], [11, 2], [5, 2]], '#ffffff'); disc(-1.5, -0.6, 1.8, color); disc(8, -0.6, 1.8, color); ctx.strokeStyle = '#d3202f'; ctx.lineWidth = 2.6; poly([[0, 8], [7, 7.5]], null, false);
+    ctx.strokeStyle = color; ctx.lineWidth = 1; for (let i = 0; i < 5; i++) { disc(-7 + i * 3.6, 16 + Math.sin((i / 4) * Math.PI) * 5, 2.2, '#ffffff'); ctx.stroke(); }
   }
   ctx.restore();
 }

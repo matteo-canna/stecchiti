@@ -140,16 +140,16 @@ export const AULA = {
 // Re della cattedra: conta il tempo passato, da soli, sopra la cattedra (`desk`).
 export const KING = {
   facile: [
-    { name: 'La cattedra', theme: 'quadretti', solids: [...box(780), { x: 640, y: 660, w: 320, h: 120, desk: true }], plats: [{ x: 230, y: 620, w: 260 }, { x: 1110, y: 620, w: 260 }, { x: 440, y: 470, w: 200 }, { x: 960, y: 470, w: 200 }], spikes: [], inkY: null, closed: CLOSED, spawns: [[160, 770], [1440, 770], [340, 770], [1260, 770]] },
-    { name: 'Cattedra ventilata', theme: 'millimetrata', hint: 'Il ventilatore soffia verso la cattedra', solids: [...box(780), { x: 640, y: 560, w: 320, h: 220, desk: true }], plats: [{ x: 440, y: 640, w: 150 }, { x: 1010, y: 640, w: 150 }], fans: [{ x: 60, y: 480, w: 300, h: 300, up: 1, on: 4, off: 2 }, { x: 1240, y: 480, w: 300, h: 300, up: 1, on: 4, off: 2 }], spikes: [], inkY: null, closed: CLOSED, spawns: [[420, 770], [1180, 770], [500, 770], [1100, 770]] },
+    { name: 'La cattedra', theme: 'quadretti', solids: [...box(780), { x: 640, y: 660, w: 320, h: 120, desk: true, spots: [640, 240, 1040] }], plats: [{ x: 230, y: 620, w: 260 }, { x: 1110, y: 620, w: 260 }, { x: 440, y: 470, w: 200 }, { x: 960, y: 470, w: 200 }], spikes: [], inkY: null, closed: CLOSED, spawns: [[160, 770], [1440, 770], [340, 770], [1260, 770]] },
+    { name: 'Cattedra ventilata', theme: 'millimetrata', hint: 'Il ventilatore soffia verso la cattedra', solids: [...box(780), { x: 640, y: 560, w: 320, h: 220, desk: true, spots: [640, 400, 880] }], plats: [{ x: 440, y: 640, w: 150 }, { x: 1010, y: 640, w: 150 }], fans: [{ x: 60, y: 480, w: 300, h: 300, up: 1, on: 4, off: 2 }, { x: 1240, y: 480, w: 300, h: 300, up: 1, on: 4, off: 2 }], spikes: [], inkY: null, closed: CLOSED, spawns: [[420, 770], [1180, 770], [500, 770], [1100, 770]] },
   ],
   normale: [
-    { name: 'Cattedra sul vuoto', theme: 'protocollo', solids: [{ x: 640, y: 640, w: 320, h: 330, desk: true }, { x: 110, y: 740, w: 320, h: 240 }, { x: 1170, y: 740, w: 320, h: 240 }], plats: [{ x: 460, y: 700, w: 150 }, { x: 990, y: 700, w: 150 }, { x: 230, y: 570, w: 220 }, { x: 1150, y: 570, w: 220 }, { x: 460, y: 440, w: 170 }, { x: 970, y: 440, w: 170 }], spikes: [], inkY: null, spawns: [[180, 730], [1420, 730], [350, 730], [1250, 730]] },
-    { name: 'Lavagna da pulire', theme: 'lavagna', hint: 'Il cancellino passa anche sulla cattedra', solids: [{ x: 160, y: 760, w: 1280, h: 220 }, { x: 650, y: 650, w: 300, h: 110, desk: true }], plats: [{ x: 230, y: 600, w: 240 }, { x: 1130, y: 600, w: 240 }], wiper: { y: 650, h: 110, w: 90, every: 11, speed: 620 }, spikes: [], inkY: null, spawns: [[240, 750], [1360, 750], [420, 750], [1180, 750]] },
+    { name: 'Cattedra sul vuoto', theme: 'protocollo', solids: [{ x: 640, y: 640, w: 320, h: 330, desk: true, spots: [640, 480, 800] }, { x: 110, y: 740, w: 320, h: 240 }, { x: 1170, y: 740, w: 320, h: 240 }], plats: [{ x: 460, y: 700, w: 150 }, { x: 990, y: 700, w: 150 }, { x: 230, y: 570, w: 220 }, { x: 1150, y: 570, w: 220 }, { x: 460, y: 440, w: 170 }, { x: 970, y: 440, w: 170 }], spikes: [], inkY: null, spawns: [[180, 730], [1420, 730], [350, 730], [1250, 730]] },
+    { name: 'Lavagna da pulire', theme: 'lavagna', hint: 'Il cancellino passa anche sulla cattedra', solids: [{ x: 160, y: 760, w: 1280, h: 220 }, { x: 650, y: 650, w: 300, h: 110, desk: true, spots: [650, 250, 1050] }], plats: [{ x: 230, y: 600, w: 240 }, { x: 1130, y: 600, w: 240 }], wiper: { y: 650, h: 110, w: 90, every: 11, speed: 620 }, spikes: [], inkY: null, spawns: [[240, 750], [1360, 750], [420, 750], [1180, 750]] },
   ],
   difficile: [
-    { name: 'Cattedra col compasso', theme: 'righe', hint: 'Il compasso passa sopra la cattedra', solids: [{ x: 630, y: 660, w: 340, h: 310, desk: true }, { x: 120, y: 740, w: 260, h: 240 }, { x: 1220, y: 740, w: 260, h: 240 }], plats: [{ x: 430, y: 700, w: 150, crumble: true }, { x: 1020, y: 700, w: 150, crumble: true }, { x: 200, y: 560, w: 200 }, { x: 1200, y: 560, w: 200 }], spinners: [{ x: 800, y: 480, len: 140, speed: 2 }], spikes: [], inkY: null, spawns: [[170, 730], [1430, 730], [310, 730], [1290, 730]] },
-    { name: 'Isola tra gli inchiostri', theme: 'millimetrata', hint: 'I banchi si ribaltano sull’inchiostro', solids: [{ x: 650, y: 640, w: 300, h: 60, desk: true }, { x: 130, y: 680, w: 230, h: 44 }, { x: 1240, y: 680, w: 230, h: 44 }], plats: [{ x: 400, y: 660, w: 200, flip: { every: 7, at: 4 } }, { x: 1000, y: 660, w: 200, flip: { every: 7, at: 7 } }, { x: 240, y: 520, w: 180 }, { x: 1180, y: 520, w: 180 }], rain: { every: 3 }, spikes: [], inkY: 840, spawns: [[180, 670], [1420, 670], [310, 670], [1290, 670]] },
+    { name: 'Cattedra col compasso', theme: 'righe', hint: 'Il compasso passa sopra la cattedra', solids: [{ x: 630, y: 660, w: 340, h: 310, desk: true, spots: [630, 480, 780] }, { x: 120, y: 740, w: 260, h: 240 }, { x: 1220, y: 740, w: 260, h: 240 }], plats: [{ x: 430, y: 700, w: 150, crumble: true }, { x: 1020, y: 700, w: 150, crumble: true }, { x: 200, y: 560, w: 200 }, { x: 1200, y: 560, w: 200 }], spinners: [{ x: 800, y: 480, len: 140, speed: 2 }], spikes: [], inkY: null, spawns: [[170, 730], [1430, 730], [310, 730], [1290, 730]] },
+    { name: 'Isola tra gli inchiostri', theme: 'millimetrata', hint: 'I banchi si ribaltano sull’inchiostro', solids: [{ x: 650, y: 640, w: 300, h: 60, desk: true, spots: [650, 420, 880] }, { x: 130, y: 680, w: 230, h: 44 }, { x: 1240, y: 680, w: 230, h: 44 }], plats: [{ x: 400, y: 660, w: 200, flip: { every: 7, at: 4 } }, { x: 1000, y: 660, w: 200, flip: { every: 7, at: 7 } }, { x: 240, y: 520, w: 180 }, { x: 1180, y: 520, w: 180 }], rain: { every: 3 }, spikes: [], inkY: 840, spawns: [[180, 670], [1420, 670], [310, 670], [1290, 670]] },
   ],
 };
 
@@ -208,11 +208,14 @@ export const MODES = {
   difficile: { name: 'Difficile', note: 'Compassi, matite dal cielo, righelli che si spezzano', arenas: HARD, suddenAt: 38, skill: 0.85 },
 };
 
+// Ruba lo zaino: arene simmetriche, gli zaini stanno sulle prime due partenze.
+export const ZAINO = { facile: [EASY[0], EASY[2], EASY[3]], normale: [ARENAS[0], ARENAS[3], ARENAS[4]], difficile: [{ ...ARENAS[3], name: 'Pioggia sul foglio', hint: 'Dove lampeggia, cade una matita', rain: { every: 1.8 } }, { ...EASY[0], name: 'Corridoio in pulizia', hint: 'Il cancellino passa e fa perdere tutto', wiper: { y: 770, h: 120, w: 90, every: 9, speed: 680 } }, HARD[3]] };
+
 export const fanOn = (f, time) => time % (f.on + f.off) < f.on;
 
 /** Stessa arena, più grande: serve quando si gioca in più di quattro. */
 export function enlarge(a, z) {
-  const m = (v) => Math.round(v * z), big = (o) => { const q = { ...o }; for (const k of ['x', 'y', 'w', 'h', 'len']) if (q[k] !== undefined) q[k] = m(q[k]); if (q.move) q.move = { ...q.move, dx: m(q.move.dx), dy: m(q.move.dy) }; return q; };
+  const m = (v) => Math.round(v * z), big = (o) => { const q = { ...o }; for (const k of ['x', 'y', 'w', 'h', 'len']) if (q[k] !== undefined) q[k] = m(q[k]); if (q.spots) q.spots = q.spots.map(m); if (q.move) q.move = { ...q.move, dx: m(q.move.dx), dy: m(q.move.dy) }; return q; };
   const pt = ([x, y]) => [m(x), m(y)];
   return {
     ...a, size: z, solids: a.solids.map(big), plats: a.plats.map(big), spikes: a.spikes.map(big), spawns: a.spawns.map(pt), inkY: a.inkY === null ? null : m(a.inkY),

@@ -1,9 +1,9 @@
 // Telefono: crea l'omino e fa da controller.
 import { createPad, cleanCode, newId } from './net.js';
-import { INKS, HATS, FREE_HATS, EMOTES, LESSONS, TEAMS, ART, cleanName, cleanArt } from './looks.js';
+import { INKS, HATS, FREE_HATS, TALENTI, cleanTal, EMOTES, LESSONS, TEAMS, ART, cleanName, cleanArt } from './looks.js';
 import { pose, drawPose, drawHat, drawArt, drawIcon, drawLock } from './stickman.js';
 import { BTN, WEAPONS, ITEMS } from './sim.js';
-import { cleanCareer, addMatch, unlocked, progress } from './carriera.js';
+import { cleanCareer, addMatch, unlocked, progress, top } from './carriera.js';
 import { showFoto } from './foto.js';
 import { layout, pick, slide, onStickSide, cleanCfg } from './padlayout.js';
 
@@ -11,11 +11,11 @@ const $ = (id) => document.getElementById(id);
 const store = { get(k) { try { return localStorage.getItem('stecchiti.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('stecchiti.' + k, v); } catch { /* navigazione privata */ } } };
 let pid = store.get('pid'); if (!pid) { pid = newId(); store.set('pid', pid); }
 let career = cleanCareer(null); try { career = cleanCareer(JSON.parse(store.get('carriera'))); } catch { /* prima partita */ }
-let me = { name: '', ink: Math.floor(Math.random() * INKS.length), hat: 1 + Math.floor(Math.random() * (FREE_HATS - 1)), art: null };
-try { const s = JSON.parse(store.get('me')); if (s) me = { name: cleanName(s.name), ink: INKS[s.ink] ? s.ink : 0, hat: unlocked(s.hat, career) ? s.hat : 0, art: cleanArt(s.art) }; } catch { /* niente di salvato */ }
+let me = { name: '', ink: Math.floor(Math.random() * INKS.length), hat: 1 + Math.floor(Math.random() * (FREE_HATS - 1)), art: null, tal: TALENTI[0].id };
+try { const s = JSON.parse(store.get('me')); if (s) me = { name: cleanName(s.name), ink: INKS[s.ink] ? s.ink : 0, hat: unlocked(s.hat, career) ? s.hat : 0, art: cleanArt(s.art), tal: cleanTal(s.tal) }; } catch { /* niente di salvato */ }
 
 let net = null, joined = false, wantBack = true, st = null, used = [], linked = false, watching = false, full = false, fresh = []; // watching: nel pubblico; fresh: cappelli appena sbloccati
-const show = (id) => { for (const p of ['p-codice', 'p-crea', 'p-pubblico', 'p-disegna', 'p-imp', 'comandi']) $(p).hidden = p !== id; };
+const show = (id) => { for (const p of ['p-codice', 'p-crea', 'p-pubblico', 'p-talento', 'p-record', 'p-disegna', 'p-imp', 'comandi']) $(p).hidden = p !== id; };
 const veil = (t, p = '', b = false) => { $('velo').hidden = !t; $('v-t').textContent = t || ''; $('v-p').textContent = p; $('v-b').hidden = !b; };
 
 // ---------- collegamento
@@ -32,11 +32,11 @@ function connect(code) {
     onMsg, onRtt: paintSignal,
   });
 }
-const rejoin = () => net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat: me.hat, art: me.art });
-function form() { if (!$('p-disegna').hidden) return; joined = false; setOpen = false; show('p-crea'); if (!$('nome').value) $('nome').value = me.name; paintForm(); }
+const rejoin = () => net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat: me.hat, art: me.art, tal: me.tal });
+function form() { if (!$('p-disegna').hidden || !$('p-talento').hidden) return; joined = false; setOpen = false; show('p-crea'); if (!$('nome').value) $('nome').value = me.name; paintForm(); }
 
 function onMsg(m) {
-  if (m.t === 'ciao') { used = m.used || []; setFull(m.full); if (watching) { net.send({ t: 'guarda' }); return; } if (joined) rejoin(); /* lo schermo si è ricaricato */ else if (used.includes(me.ink)) me.ink = INKS.findIndex((_, i) => !used.includes(i)); paintForm(); }
+  if (m.t === 'ciao') { used = m.used || []; setFull(m.full); if (watching) { net.send({ t: 'guarda' }); return; } if (joined) rejoin(); /* lo schermo si è ricaricato */ else if (used.includes(me.ink)) me.ink = Math.max(0, INKS.findIndex((_, i) => !used.includes(i))); /* tutti presi: classe piena */ paintForm(); }
   if (m.t === 'fuori') { wantBack = false; form(); }
   if (m.t === 'pieno') { setFull(true); }
   if (m.t === 'pubblico' && watching) { crowd = m; paintCrowd(); }
@@ -95,6 +95,7 @@ $('hats').append(...HATS.map((h, i) => {
   b.setAttribute('aria-label', h.name); c.style.width = c.style.height = '46px'; b.append(c); b.onclick = () => { if (unlocked(i, career)) { me.hat = i; $('cappello').textContent = ''; } else $('cappello').textContent = progress(i, career); paintForm(); }; return b;
 }));
 function paintForm() {
+  $('b-talento').textContent = `Talento: ${TALENTI.find((t) => t.id === me.tal).name}`;
   if (!editing) setFullLabel();
   $('b-guarda').hidden = full || editing; $('b-disegna').textContent = me.art ? 'Ritocca il disegno' : 'Disegna la faccia';
   [...$('inks').children].forEach((b, i) => { b.setAttribute('aria-pressed', i === me.ink); b.disabled = used.includes(i); });
@@ -112,10 +113,19 @@ $('f-crea').onsubmit = (e) => {
   me.name = cleanName($('nome').value);
   if (!me.name) { $('nota').textContent = 'Scrivi un nome.'; $('nome').focus(); return; }
   unlockSound(); $('nome').blur(); store.set('me', JSON.stringify(me)); editing = false; joined = false;
-  net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat: me.hat, art: me.art });
+  net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat: me.hat, art: me.art, tal: me.tal });
   document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
   navigator.wakeLock?.request('screen').catch(() => {});
 };
+// ---------- talento e record
+$('talenti').append(...TALENTI.map((t) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', onclick: () => { me.tal = t.id; show('p-crea'); paintForm(); } }); b.dataset.t = t.id; b.append(Object.assign(document.createElement('b'), { textContent: t.name }), Object.assign(document.createElement('span'), { textContent: t.note })); return b; }));
+$('b-talento').onclick = () => { $('nome').blur(); for (const b of $('talenti').children) b.setAttribute('aria-pressed', b.dataset.t === me.tal); show('p-talento'); };
+const armaName = (k) => (k === 'mani' ? 'Mani nude' : WEAPONS[k]?.name ?? k);
+$('b-record').onclick = () => {
+  const c = career, a = top(c.armi), v = top(c.vittime), rows = [['Partite', c.partite], ['Vinte', c.partite ? `${c.vinte} (${Math.round((c.vinte * 100) / c.partite)}%)` : 0], ['Avversari stesi', c.ko], ['Danni fatti', c.danni], ['Arma preferita', a ? `${armaName(a[0])}, ${a[1]} danni` : 'Ancora nessuna'], ['Vittima preferita', v ? `${v[0]}, ${v[1]} volte` : 'Ancora nessuna'], ['Voto più alto', c.meglio ? `${Math.floor(c.meglio / 2)}${c.meglio % 2 ? '½' : ''}` : '-'], ['Colpi della Furia', c.furia], ['Tornei vinti', c.tornei], ['Professori battuti', c.prof], ['Cappelli', `${HATS.filter((_, i) => unlocked(i, c)).length} di ${HATS.length}`]];
+  $('record').replaceChildren(...rows.flatMap(([k, x]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: String(x) })])); show('p-record');
+};
+$('b-rec-ok').onclick = () => { show('p-imp'); paintSettings(); };
 function preview(t) {
   if (!$('p-crea').hidden) {
     const cv = $('anteprima'), d = Math.min(3, devicePixelRatio || 1);
@@ -260,9 +270,10 @@ function paintState() {
   // Le mosse da provare in classe, finché non le ha fatte tutte una volta.
   const done = st.prova >= LESSONS.length; if (done) store.set('imparato', '1');
   const teach = st.fase === 'lobby' && !st.pronto && (!learned || done), tip = teach ? (done ? 'Le sai tutte!' : `Prova ${st.prova + 1} di ${LESSONS.length}: ${LESSONS[st.prova].text}`)
-    : st.fase === 'fight' && st.vivo && st.furia >= 100 ? (st.arma ? 'Furia pronta! Lancia l’arma: funziona solo a mani nude' : '') : '';
-  $('prova').hidden = !tip || st.pausa !== null; $('prova').textContent = tip;
-  const key = [st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, st.vivo, st.n, st.esito, st.torna, st.servono, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth].join();
+    : st.fase === 'fight' && st.vivo && st.furia >= 100 ? (st.arma ? 'Furia pronta! Lancia l’arma: funziona solo a mani nude' : '') : st.zaino ? 'Hai lo zaino: corri dalla tua parte!' : '';
+  const say = st.guida || tip;
+  $('prova').hidden = !say || st.pausa !== null; $('prova').textContent = say;
+  const key = [st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, st.vivo, st.n, st.esito, st.torna, st.spettro, st.servono, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth].join();
   if (key === centerKey) return; centerKey = key;
   const box = $('centro'), els = [];
   const btn = (t, f, cl = '') => { const b = Object.assign(document.createElement('button'), { textContent: t, className: cl, onclick: f }); els.push(b); };
@@ -276,8 +287,8 @@ function paintState() {
   } else if (st.fase === 'final') { p(`${st.esito}${st.voto ? ` Il tuo voto: ${st.voto.v}, «${st.voto.t}»` : ''}`); if (fresh.length) p(`${fresh.length > 1 ? 'Nuovi cappelli' : 'Nuovo cappello'}: ${fresh.map((i) => HATS[i].name).join(', ')}. ${fresh.length > 1 ? 'Li' : 'Lo'} trovi in «Cambia omino»`); else if (st.serie) p(st.serie); btn(st.ancora || 'Rivincita', () => net.send({ t: 'ancora' })); btn('Foto ricordo', () => net.send({ t: 'foto' }), 'piano'); btn('Torna in classe', () => net.send({ t: 'classe' }), 'piano'); }
   else if (st.fase === 'replay') { p('Guarda il replay'); btn('Salta', () => net.send({ t: 'salta' }), 'piano'); }
   else if (!st.vivo && st.torna) p('Stecchito! Torni tra un attimo');
-  else if (!st.vivo && st.urna) { p(st.urna.m === null ? 'Stecchito! Intanto vota: cosa cade?' : 'Votato!'); const d = Object.assign(document.createElement('div'), { className: 'urna' }); d.append(...ballotButtons(st.urna)); els.push(d); }
-  else if (!st.vivo) p(st.fase === 'fight' ? 'Stecchito! Tra poco voti cosa far cadere' : 'Stecchito! Aspetta il prossimo round');
+  else if (!st.vivo && st.urna) { p(st.urna.m === null ? st.spettro ? 'Sei un fantasma: vola, e con Colpisci fai BUU. Intanto vota' : 'Stecchito! Intanto vota: cosa cade?' : 'Votato!'); const d = Object.assign(document.createElement('div'), { className: 'urna' }); d.append(...ballotButtons(st.urna)); els.push(d); }
+  else if (!st.vivo) p(st.spettro ? 'Sei un fantasma: vola con la levetta, e con Colpisci fai BUU!' : st.fase === 'fight' ? 'Stecchito! Tra poco voti cosa far cadere' : 'Stecchito! Aspetta il prossimo round');
   else if (st.fase === 'count') p('Guarda lo schermo grande');
   box.replaceChildren(...els);
 }

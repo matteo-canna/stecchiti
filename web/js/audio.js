@@ -69,6 +69,15 @@ export class Sfx {
         if (e.id === 'saluta') { this.tone('triangle', 880, 880, 0.14, 0.2); this.tone('triangle', 660, 660, 0.22, 0.2, 0.17); }
         if (e.id === 'dormi') { this.noise(0.7, 180, 3, 0.7, 'bandpass', 420); this.tone('sine', 700, 1500, 0.35, 0.07, 0.75); }
         break;
+      case 'evento': if (e.k === 'luce') this.tone('sawtooth', 300, 40, 0.7, 0.3); else if (e.k === 'incendio') for (let i = 0; i < 6; i++) this.tone('square', i % 2 ? 880 : 1180, i % 2 ? 880 : 1180, 0.16, 0.12, i * 0.17); else [660, 880, 990].forEach((n, i) => this.tone('triangle', n, n, 0.12, 0.2, i * 0.1)); break;
+      case 'trasloco': this.noise(0.8, 140, 0.8, 0.6, 'lowpass', 90); break;
+      case 'buu': this.tone('sine', 320, 120, 0.7, 0.3); this.tone('sine', 326, 124, 0.7, 0.3); break;
+      case 'preso': this.tone('square', 440, 660, 0.12, 0.12); break;
+      case 'segna': [523, 659, 784, 1047].forEach((n, i) => this.tone('square', n, n, 0.12, 0.13, i * 0.08)); break;
+      case 'tornato': this.tone('triangle', 660, 440, 0.16, 0.18); break;
+      case 'acido': this.noise(0.3, 2600, 1.2, 0.4, 'bandpass', 900); break;
+      case 'zap': this.noise(0.28, 4200, 0.6, 0.9, 'highpass', 900); this.tone('sawtooth', 1600, 70, 0.22, 0.25); break;
+      case 'ondata': [392, 392, 523].forEach((n, i) => this.tone('sawtooth', n, n, 0.13, 0.12, i * 0.13)); break;
       case 'slam': this.noise(0.45, 260, 0.6, 1, 'lowpass', 40); this.tone('sine', 90, 30, 0.4, 0.8); break;
       case 'flip': this.tone('square', 260, 110, 0.14, 0.14); this.noise(0.12, 700, 1, 0.3); break;
       case 'king': [523, 784].forEach((n, i) => this.tone('square', n, n, 0.1, 0.1, i * 0.09)); break;

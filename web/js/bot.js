@@ -5,7 +5,7 @@ import { BTN, WEAPONS, ITEMS } from './sim.js';
 export const CHARS = {
   attacca: { note: 'attacca sempre', aggr: 1.35, loot: 0.55, guard: 0.3, flee: 0 },
   scappa: { note: 'se la dà a gambe', aggr: 0.9, loot: 1.3, guard: 1, flee: 1 },
-  ruba: { note: 'arraffa le armi', aggr: 1, loot: 2.6, guard: 0.7, flee: 0.15 },
+  ruba: { note: 'arraffa le armi', aggr: 1.1, loot: 1.7, guard: 0.7, flee: 0.15 },
   para: { note: 'para e risponde', aggr: 1, loot: 1, guard: 2.4, flee: 0 },
 };
 // Da che distanza conviene usare le armi che non arrivano lontano.
@@ -20,6 +20,10 @@ export class Bot {
 
   think(sim, dt, skill = 0.6) {
     const f = sim.fighters.find((g) => g.slot === this.slot);
+    if (f?.ghost) { // fantasma: ronza attorno a qualcuno e ogni tanto fa BUU
+      const o = sim.fighters.filter((q) => q.alive && sim.foes(f, q)).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0]; if (!o) return { x: 0, y: 0, held: 0 };
+      const dx = o.x - f.x, dy = o.y - 40 - f.y, d = Math.hypot(dx, dy) || 1; return { x: (dx / d) * 0.6, y: (dy / d) * 0.6, held: d < 110 && f.boo <= 0 && this.rng() < 0.03 ? BTN.ATK : 0 };
+    }
     if (!f || !f.alive) return { x: 0, y: 0, held: 0 };
     this.t -= dt; this.jumpT -= dt; this.block -= dt; this.lastJump -= dt; this.ch -= dt; this.brave -= dt;
     const C = this.c;
@@ -37,6 +41,16 @@ export class Bot {
     // Re della cattedra: si va lassù, e ci si resta finché non arriva qualcuno.
     const K = sim.desk, onDesk = K && f.x > K.x + 10 && f.x < K.x + K.w - 10 && f.y <= K.y + 6;
     if (K && !forWeapon && !(onDesk && fd < 240)) { goal = { x: K.x + K.w / 2 + this.strafe * 40, y: K.y }; gd = 1e4; }
+    // Zaino: chi ce l'ha corre a casa; gli altri vanno a prenderlo, o riprendono il proprio.
+    let quick = false;
+    if (sim.bags && f.team !== null) {
+      const mine = sim.bags[f.team], theirs = sim.bags[1 - f.team], thief = mine.by !== null ? sim.fighters.find((o) => o.slot === mine.by) : null;
+      if (theirs.by === f.slot) { goal = { x: mine.hx, y: mine.hy }; quick = true; }
+      else if (thief && (this.slot >> 1) % 2 === 0) goal = foe = thief;
+      else if (mine.t > 0) { goal = mine; quick = fd > 120; }
+      else if (theirs.by === null && !(fd < 110 && this.slot % 3 === 0)) { goal = theirs; quick = fd > 90; }
+      if (goal !== foe) forWeapon = false;
+    }
     const range = f.weapon && RANGE[f.weapon.kind];
     if (this.t <= 0) { this.t = 0.25 + this.rng() * 0.4; this.strafe = this.rng() < 0.5 ? -1 : 1; this.fire = this.rng() < skill * C.aggr; }
 
@@ -52,7 +66,7 @@ export class Bot {
     }
 
     // Chi è pauroso, o messo male, gira al largo: poi prende coraggio per un attimo.
-    if (foe && !K && !gun && !furious && C.flee && fd < 300 && this.brave < 0 && (C.flee >= 1 || f.hp < 35)) {
+    if (foe && !K && !quick && !gun && !furious && C.flee && fd < 300 && this.brave < 0 && (C.flee >= 1 || f.hp < 35)) {
       if (this.brave < -2.2) this.brave = 1.6;
       const away = f.x < foe.x ? -1 : 1; if (!forWeapon && this.ground(sim, f.x + away * 90, f.y) && !sim.bodyHits(f, f.x + away * 40, f.y)) x = away;
       else this.brave = Math.max(this.brave, 0.8);
@@ -96,7 +110,7 @@ export class Bot {
     }
 
     // Attacco e parata.
-    if (foe) {
+    if (foe && !quick) {
       const dx = foe.x - f.x, dy = foe.y - f.y, d = Math.hypot(dx, dy);
       if (gun) {
         const ok = d - foe.HW < (range || 850) && (Math.abs(dy) < 70 || d < 400);

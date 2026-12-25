@@ -29,13 +29,17 @@ Apri http://localhost:3000 sullo schermo grande. Computer e telefoni devono star
 
 Le armi si raccolgono passandoci sopra. Se il round va per le lunghe suona la campanella e sale l'inchiostro rosso.
 
-Dal pulsante in alto a destra sul telefono si aprono le **impostazioni**: levetta a sinistra o a destra, sensibilità, grandezza e distanza dei pulsanti, vibrazione, suoni. Le tre tacche accanto dicono quanto è veloce il collegamento. Restano salvate su quel telefono.
+Dal pulsante in alto a destra sul telefono si aprono le **impostazioni**: levetta a sinistra o a destra, sensibilità, grandezza e distanza dei pulsanti, vibrazione, suoni. Da lì si aprono anche **i tuoi record**. Le tre tacche accanto dicono quanto è veloce il collegamento. Restano salvate su quel telefono.
 
 ## Che si gioca
 
+**Gioca subito** sceglie tutto da solo e insegna una cosa nuova a ogni round. Altrimenti:
+
 - **Botte**: vince il round chi resta in piedi.
-- **Re della cattedra**: conta il tempo passato da soli sopra la cattedra; chi viene steso ritorna. Dopo un minuto il tempo vale doppio, dopo quasi due il triplo.
-- **Il Professore**: tutti insieme (anche in uno solo) contro un omino gigante. Ogni attacco si annuncia: righellata, salto, gessetti, nota sul registro, verifica a sorpresa. Una parata perfetta sul righello lo stordisce. Chi viene steso torna finché ci sono vite.
+- **Re della cattedra**: conta il tempo passato da soli sopra la cattedra; chi viene steso ritorna. Se lassù ci sono più squadre, comanda chi c'è da più tempo ma i secondi vanno a metà. Ogni tanto la cattedra si sposta. Dopo un minuto il tempo vale doppio, dopo quasi due il triplo.
+- **Ruba lo zaino**: due squadre; si prende lo zaino degli altri e lo si porta dalla propria parte. Se chi ce l'ha viene steso, lo zaino resta a terra per qualche secondo.
+- **L'anno scolastico**: dieci mesi di sfide da affrontare insieme, da settembre agli esami: ondate di bulli, cattedre da tenere, una gita sotto le matite e quattro professori. Superato un mese si apre il successivo; voti e progressi restano in quel browser.
+- **I professori**: gli stessi quattro (matematica, ginnastica, scienze, Preside), da sfidare quando si vuole. Ogni attacco si annuncia; una parata perfetta sul righello, o sulla carica di quello di ginnastica, li stordisce. Chi viene steso torna finché ci sono vite.
 
 Si gioca fino in otto (dalle regole si possono limitare i posti a 4 o 6): sopra i quattro le arene si allargano da sole. I bot hanno un carattere: c'è chi attacca sempre, chi scappa, chi arraffa le armi e chi para.
 
@@ -51,6 +55,14 @@ Ogni giocatore ha una barra che si riempie con il danno che fa (servono 140 punt
 
 Cadono insieme alle armi, su macchia rosa: **gomma** (cancella righelli e matite per qualche secondo), **colla** (chi ci passa resta appiccicato), **calamita** (strappa le armi agli avversari e le attira), **caffè** (corri e picchi più in fretta).
 
+## Talenti, fantasmi, imprevisti
+
+- **Talento**: si sceglie sul telefono quando si crea l'omino. Molla (triplo salto), Roccia (30% di vita in più), Testa calda (Furia più veloce), Anguilla (schivate più spesso), Mani lunghe (armi con metà colpi in più).
+- **Fantasmi**: nelle Botte chi viene steso vola per l'arena e con Colpisci fa BUU: spinge un po', ma non toglie vita.
+- **Imprevisti**: a metà round salta la luce, scatta l'antincendio, passa il bidello col mocio, arriva la merenda o una verifica.
+
+Si spengono dalle regole, voce «Extra».
+
 ## Pubblico
 
 Chi trova la classe piena, o preme «Guardo e basta», entra nel pubblico: ogni pochi secondi vota dal telefono che cosa far cadere tra tre proposte (un'arma, un oggetto pazzo, una merenda che ridà 30 di vita o tre matite dal cielo). Vota anche chi è già stato steso, fino alla fine del round.
@@ -58,6 +70,8 @@ Chi trova la classe piena, o preme «Guardo e basta», entra nel pubblico: ogni 
 ## Torneo e classifica
 
 La **classifica** resta salvata in quel browser: un punto per ogni avversario che ti finisce dietro, due in più a chi vince la partita. Dalle regole si può scegliere un **torneo** di 3 o 5 partite, con una classifica a parte. I bot contano nei tornei ma non nella classifica generale.
+
+«Copia il riepilogo», nella classifica, copia i numeri delle ultime partite (durata dei round, armi, KO, ritardo dei telefoni; nessun nome): servono a regolare il gioco.
 
 ## Mutatori
 
@@ -74,7 +88,7 @@ La telecronaca usa la voce italiana del browser, se c'è, e una scritta in basso
 ## Prima di iniziare
 
 - **Regole**: punti per vincere, Penne contro Matite (squadre, senza fuoco amico), oggetti pazzi, replay, torneo, mutatori.
-- **Disegna un'arena**: blocchi, righelli, matite, compassi e partenze; si salva da sola in quel browser e compare come modalità «Le mie». Con **Condividi** diventa un link, un codice o un QR: il disegno è tutto lì dentro, quindi si apre su qualsiasi computer.
+- **Disegna un'arena**: blocchi, righelli, matite, compassi, banchi che si ribaltano, ventilatori, cancellino, cattedra (così vale anche per il Re della cattedra) e partenze; si salva da sola in quel browser e compare come modalità «Le mie». Con **Condividi** diventa un link, un codice o un QR: il disegno è tutto lì dentro, quindi si apre su qualsiasi computer.
 - **Disegna la faccia**: sul telefono, col dito, quando crei l'omino.
 
 ## Modalità
@@ -93,9 +107,9 @@ A ogni push su `main` il workflow `pages.yml` esegue i test e aggiorna il sito.
 
 ## Com'è fatto
 
-- `web/js/sim.js` regole e fisica, senza grafica; `arenas.js` arene; `match.js` round e punteggi; `bot.js` bot; `boss.js` il Professore; `commento.js` frasi della telecronaca; `foto.js` foto ricordo; `replay.js` replay; `pagella.js` voti e titoli; `custom.js` arene disegnate e codici per condividerle; `torneo.js` classifica e tornei; `carriera.js` cappelli da sbloccare
+- `web/js/sim.js` regole e fisica, senza grafica; `arenas.js` arene; `match.js` round e punteggi; `bot.js` bot; `boss.js` i professori; `anno.js` l'anno scolastico; `diario.js` riepilogo tecnico; `commento.js` frasi della telecronaca; `foto.js` foto ricordo; `replay.js` replay; `pagella.js` voti e titoli; `custom.js` arene disegnate e codici per condividerle; `torneo.js` classifica e tornei; `carriera.js` cappelli da sbloccare
 - `web/js/render.js`, `stickman.js`, `audio.js`, `music.js` disegno, suoni e musica; `editor.js` editor di arene
 - `web/js/main.js` schermo grande; `pad.js` telefono; `padlayout.js` disposizione dei comandi; `net.js` collegamento (WebSocket o WebRTC)
 - `server.js` server locale, riutilizzabile così com'è dentro l'app Mac
 
-Test: `npm test` (regole), `node test/bilancia.mjs armi|mutatori|arene|prof|cattedra|caratteri [partite] [seme]` (misura l'equilibrio con i bot), `npm run e2e` (browser veri, richiede Playwright).
+Test: `npm test` (regole), `node test/bilancia.mjs armi|mutatori|arene|prof|anno|cattedra|zaino|caratteri [partite] [seme]` (misura l'equilibrio con i bot), `npm run e2e` (browser veri, richiede Playwright).

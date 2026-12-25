@@ -19,7 +19,7 @@
     <div><label for="nome">Nome</label><input type="text" id="nome" maxlength="12" autocomplete="off" spellcheck="false" enterkeyhint="done"></div>
     <fieldset><legend>Inchiostro</legend><div class="scelte" id="inks"></div></fieldset>
     <fieldset><legend>In testa <span id="cappello" role="status"></span></legend><div class="scelte" id="hats"></div></fieldset>
-    <div class="mano"><button type="button" class="btn" id="b-disegna">Disegna la faccia</button></div>
+    <div class="mano"><button type="button" class="btn" id="b-disegna">Disegna la faccia</button><button type="button" class="btn" id="b-talento"></button></div>
     <div class="invio"><button class="entra" id="b-entra">Entra in classe</button><button type="button" class="btn" id="b-guarda">Guardo e basta</button><span class="nota" id="nota" role="status"></span></div>
   </form>
 </div>
@@ -30,6 +30,12 @@
     <div class="urna" id="pu-urna"></div>
     <div class="fine"><button class="btn" id="pu-bravi">Applaudi</button><button class="btn" id="pu-buu">Fischia</button><button class="entra" id="pu-gioca">Voglio giocare</button></div>
   </div>
+</div>
+<div class="foglio" id="p-talento" hidden>
+  <div class="scheda"><h1>Il tuo talento</h1><p>Uno solo, sempre attivo. Puoi cambiarlo quando vuoi.</p><div class="talenti" id="talenti"></div></div>
+</div>
+<div class="foglio" id="p-record" hidden>
+  <div class="scheda"><div class="capo"><h1>I tuoi record</h1><button class="entra" id="b-rec-ok">Fatto</button></div><dl class="record" id="record"></dl></div>
 </div>
 <div class="foglio" id="p-disegna" hidden>
   <div class="disegna">
@@ -45,7 +51,7 @@
 </div>
 <div class="foglio" id="p-imp" hidden>
   <form class="imp" id="f-imp">
-    <div class="capo"><h1>Impostazioni</h1><button class="entra">Fatto</button></div>
+    <div class="capo"><h1>Impostazioni</h1><button type="button" class="btn" id="b-record">I tuoi record</button><button class="entra">Fatto</button></div>
     <div class="campi">
       <fieldset><legend>Levetta di movimento</legend><div class="due"><button type="button" id="i-sx">A sinistra</button><button type="button" id="i-dx">A destra</button></div></fieldset>
       <label for="i-sens">Sensibilità della levetta <output id="o-sens"></output></label><input type="range" id="i-sens" min="0" max="100" step="5">
