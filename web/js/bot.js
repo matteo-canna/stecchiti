@@ -7,7 +7,7 @@ export class Bot {
     this.t = 0; this.hold = 0; this.jumpT = 0; this.strafe = 1; this.block = 0; this.lastJump = 0;
   }
 
-  think(sim, dt) {
+  think(sim, dt, skill = 0.6) {
     const f = sim.fighters.find((g) => g.slot === this.slot);
     if (!f || !f.alive) return { x: 0, y: 0, held: 0 };
     this.t -= dt; this.jumpT -= dt; this.block -= dt; this.lastJump -= dt;
@@ -19,7 +19,7 @@ export class Bot {
       const d = Math.hypot(p.x - f.x, (p.y - f.y) * 1.3);
       if (d < gd * 0.9 && p.y > 0) { gd = d; goal = p; forWeapon = true; }
     }
-    if (this.t <= 0) { this.t = 0.25 + this.rng() * 0.4; this.strafe = this.rng() < 0.5 ? -1 : 1; this.fire = this.rng() < 0.6; }
+    if (this.t <= 0) { this.t = 0.25 + this.rng() * 0.4; this.strafe = this.rng() < 0.5 ? -1 : 1; this.fire = this.rng() < skill; }
 
     let x = 0, y = 0, held = 0;
     const gun = f.weapon && WEAPONS[f.weapon.kind].gun;
@@ -51,6 +51,10 @@ export class Bot {
     if (f.onGround && f.vx === 0 && Math.abs(x) > 0.5 && this.jumpT <= 0) this.wantJump(0.5);
     if (this.hold > 0) { held |= BTN.JUMP; this.hold -= dt; }
 
+    // Scansati se sta per cadere una matita.
+    const drop = sim.rain.find((q) => !q.stuck && q.warn < 0.55 && Math.abs(q.x - f.x) < 34);
+    if (drop && f.onGround && this.rng() < skill) { const d = f.x < drop.x ? -1 : 1; x = this.ground(sim, f.x + d * 60, f.y) ? d : -d; }
+
     // Attacco e parata.
     if (foe) {
       const dx = foe.x - f.x, dy = foe.y - f.y, d = Math.hypot(dx, dy);
@@ -63,7 +67,7 @@ export class Bot {
         }
       } else if (d < (f.weapon ? 118 : 84)) {
         x = Math.sign(dx) * 0.4;
-        if (foe.atk && this.block <= -0.6 && this.rng() < 0.05) this.block = 0.25 + this.rng() * 0.25;
+        if (foe.atk && this.block <= -0.6 && this.rng() < skill * 0.085) this.block = 0.25 + this.rng() * 0.25;
         if (this.block <= 0 && Math.floor(sim.time * 6 + this.slot * 0.37) % 2 && this.fire) held |= BTN.ATK;
       } else if (f.weapon && this.rng() < 0.002 && Math.abs(dy) < 60) held |= BTN.THROW;
     }

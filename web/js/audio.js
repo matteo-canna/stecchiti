@@ -52,6 +52,9 @@ export class Sfx {
       case 'throw': this.noise(0.16, 700, 1.4, 0.25, 'bandpass', 2000); break;
       case 'empty': case 'break': this.tone('square', 210, 120, 0.12, 0.12); break;
       case 'splash': this.noise(0.35, 500, 0.8, 0.5, 'bandpass', 1500); break;
+      case 'crack': this.noise(0.08, 1800, 3, 0.3); break;
+      case 'crumble': this.noise(0.25, 900, 0.8, 0.5, 'lowpass', 150); this.tone('square', 200, 70, 0.15, 0.15); break;
+      case 'warn': this.tone('square', 1300, 1300, 0.05, 0.07); this.tone('square', 1300, 1300, 0.05, 0.07, 0.12); break;
       case 'spark': this.noise(0.04, 3800, 2, 0.14); break;
       case 'thud': this.noise(0.12, 300, 0.7, 0.5, 'lowpass', 70); break;
       case 'tick': this.tone('square', 520, 510, 0.09, 0.14); break;

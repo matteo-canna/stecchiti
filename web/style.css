@@ -34,9 +34,8 @@ body.arena { height: 100dvh; background: var(--scuro); color: var(--scuro); font
 .posti li button { border: 0; background: none; font-size: calc(var(--u) * 24); text-decoration: underline; padding: 0.2em; }
 .barra { position: absolute; left: calc(var(--u) * 128); bottom: calc(var(--u) * 26); display: flex; align-items: center; gap: calc(var(--u) * 16); }
 .btn { border: calc(var(--u, 1px) * 3) solid var(--scuro); background: var(--carta); border-radius: calc(var(--u, 1px) * 10); padding: 0.32em 0.7em; font-family: var(--mano); line-height: 1.2; white-space: nowrap; }
-.btn:hover { background: var(--evid); }
+@media (hover: hover) { .btn:hover { background: var(--evid); } .btn.forte:hover { background: #142e96; } }
 .btn.forte { background: var(--blu); color: #fff; border-color: var(--blu); font: 400 calc(var(--u) * 40) / 1.1 var(--titolo); }
-.btn.forte:hover { background: #142e96; }
 .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
 .angolo { position: absolute; right: calc(var(--u) * 20); bottom: calc(var(--u) * 20); display: flex; gap: calc(var(--u) * 8); font-size: calc(var(--u) * 22); transition: opacity 0.2s; }
 body.lotta .angolo:not(:focus-within) { opacity: 0; }
@@ -87,3 +86,41 @@ body.pad { height: 100dvh; overflow: hidden; font: 18px/1.3 var(--mano); color: 
 .velo h2 { font: 900 38px/1.05 var(--titolo); }
 @media (prefers-reduced-motion: no-preference) { .sotto-qr b { animation: entra 0.5s both; } @keyframes entra { from { scale: 0.6; } 60% { scale: 1.08; } } }
 .sotto-qr.dentro { left: 41.5%; right: 41.5%; top: calc(var(--u) * 340); } .sotto-qr.dentro span { font-size: calc(var(--u) * 32); }
+
+/* --- modalità di gioco --- */
+.modi { position: absolute; left: calc(var(--u) * 128); top: calc(var(--u) * 470); width: calc(var(--u) * 480); border: 0; padding: 0; }
+.modi legend { font: 400 calc(var(--u) * 34) / 1.1 var(--titolo); padding: 0; }
+.modi div { display: flex; gap: calc(var(--u) * 8); margin-top: calc(var(--u) * 6); }
+.modi .btn { padding: 0.18em 0.6em; }
+.modi .btn[aria-pressed=true] { background: var(--scuro); color: #fff; }
+.modi p { font-size: calc(var(--u) * 23); margin-top: calc(var(--u) * 4); }
+.passi ol { font-size: calc(var(--u) * 26); line-height: 1.25; }
+
+/* --- impostazioni del controller --- */
+.testa button { pointer-events: auto; width: 48px; height: 44px; margin: -6px -6px -6px 0; flex: none; display: grid; place-items: center; border: 0; border-radius: 10px; background: rgb(255 255 255 / 0.18); color: #fff; }
+#bordi { position: absolute; visibility: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#centro { z-index: 2; }
+.foglio form.imp { align-content: start; gap: 10px 28px; }
+.capo { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+.foglio .capo h1 { font-size: 34px; }
+.capo .entra { padding: 8px 24px; min-height: 44px; font-size: 24px; }
+.campi { display: grid; gap: 2px; align-content: start; }
+.campi label { display: flex; justify-content: space-between; align-items: baseline; margin-top: 6px; }
+.campi output { font: 18px var(--mano); }
+.campi input[type=range] { width: 100%; height: 36px; margin: 0; accent-color: var(--blu); touch-action: none; }
+.due { display: grid; grid-template-columns: 1fr 1fr; margin-top: 4px; border: 3px solid var(--scuro); border-radius: 12px; overflow: hidden; }
+.due button { min-height: 44px; border: 0; background: var(--carta); }
+.due button[aria-pressed=true] { background: var(--scuro); color: #fff; }
+.prova canvas { width: 100%; display: block; border-radius: 12px; }
+.prova p { font-size: 16px; line-height: 1.2; margin-top: 6px; }
+.fine { display: flex; gap: 16px; align-items: center; justify-content: space-between; margin-top: 8px; }
+.fine .btn { min-height: 44px; margin-left: auto; }
+.spunta { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.spunta input { width: 24px; height: 24px; accent-color: var(--blu); }
+.testa .arma, .testa #t-vit { white-space: nowrap; }
+@media (orientation: portrait) { .prova canvas { width: 46%; margin: 0 auto; } }
+@media (orientation: landscape) {
+  .foglio form.imp { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 28px; }
+  .imp .campi label, .imp legend { font-size: 20px; margin-top: 2px; } .campi input[type=range] { height: 32px; } .due button { min-height: 40px; }
+  #centro { display: flex; align-items: center; gap: 12px; left: 35%; width: max-content; } .girato #centro { left: 65%; } #centro button { white-space: nowrap; } #centro p { font-size: 18px; line-height: 1.15; }
+}

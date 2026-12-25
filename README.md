@@ -23,7 +23,17 @@ Apri http://localhost:3000 sullo schermo grande. Computer e telefoni devono star
 | Para | G | Ferma i colpi davanti; al momento giusto stordisce o rimanda i proiettili |
 | Lancia | H | Scaglia l'arma; vicino a un'altra arma la scambia |
 
-Le armi si raccolgono passandoci sopra. Dopo 50 secondi suona la campanella e sale l'inchiostro rosso.
+Le armi si raccolgono passandoci sopra. Se il round va per le lunghe suona la campanella e sale l'inchiostro rosso.
+
+Dal pulsante in alto a destra sul telefono si aprono le **impostazioni**: levetta a sinistra o a destra, sensibilità, grandezza e distanza dei pulsanti, vibrazione. Restano salvate su quel telefono.
+
+## Modalità
+
+| | Arene | Campanella |
+|---|---|---|
+| Facile | Chiuse da muri e soffitto: non si cade fuori. Bot tranquilli | 70 secondi |
+| Normale | Con il vuoto, le matite appuntite e l'inchiostro | 50 secondi |
+| Difficile | Righelli che si spezzano, compassi che girano, matite dal cielo, marea d'inchiostro. Bot svegli | 38 secondi |
 
 ## Online, senza server
 
@@ -33,7 +43,7 @@ Le armi si raccolgono passandoci sopra. Dopo 50 secondi suona la campanella e sa
 
 - `web/js/sim.js` regole e fisica, senza grafica; `arenas.js` arene; `match.js` round e punteggi; `bot.js` bot
 - `web/js/render.js`, `stickman.js`, `audio.js` disegno e suoni
-- `web/js/main.js` schermo grande; `pad.js` telefono; `net.js` collegamento (WebSocket o WebRTC)
+- `web/js/main.js` schermo grande; `pad.js` telefono; `padlayout.js` disposizione dei comandi; `net.js` collegamento (WebSocket o WebRTC)
 - `server.js` server locale, riutilizzabile così com'è dentro l'app Mac
 
 Test: `npm test` (regole), `npm run e2e` (browser veri, richiede Playwright).

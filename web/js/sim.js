@@ -47,7 +47,11 @@ export class Sim {
     this.events = [];
     this.nextDrop = lobby ? 4 : 1.2;
     this.uid = 1;
-    this.plats = arena.plats.map((p) => ({ ...p, bx: p.x, by: p.y, dx: 0, dy: 0 }));
+    this.allPlats = arena.plats.map((p) => ({ ...p, bx: p.x, by: p.y, dx: 0, dy: 0, wear: 0, gone: 0 }));
+    this.plats = this.allPlats; // solo quelle che ora reggono
+    this.spinners = (arena.spinners || []).map((s, i) => ({ ...s, a: i * 2 }));
+    this.rain = [];
+    this.nextRain = 2.5;
   }
 
   emit(type, data) { this.events.push({ type, ...data }); }
@@ -101,8 +105,12 @@ export class Sim {
       this.emit('sudden', {});
     }
     if (this.sudden) this.inkY = Math.max(200, this.inkY - 24 * DT);
+    else if (this.arena.tide) this.inkY = this.arena.inkY - this.arena.tide.amp * Math.sin((this.time * Math.PI * 2) / this.arena.tide.period);
     for (const f of this.fighters) this.stepFighter(f);
     this.separate();
+    this.crumble();
+    this.stepSpinners();
+    this.stepRain();
     this.stepShots();
     this.stepPickups();
   }
@@ -114,6 +122,69 @@ export class Sim {
       const nx = p.bx + p.move.dx * s, ny = p.by + p.move.dy * s;
       p.dx = nx - p.x; p.dy = ny - p.y; p.x = nx; p.y = ny;
     }
+  }
+
+  // Un righello crepato regge poco, poi sparisce e più tardi ritorna.
+  crumble() {
+    let changed = false;
+    for (const p of this.allPlats) {
+      if (!p.crumble) continue;
+      if (p.gone > 0) { if ((p.gone -= DT) <= 0) { p.gone = 0; p.wear = 0; changed = true; } continue; }
+      if (p.wear === 0 && !this.fighters.some((f) => f.alive && f.plat === p)) continue;
+      if (p.wear === 0) this.emit('crack', { x: p.x + p.w / 2, y: p.y });
+      p.wear += DT;
+      if (p.wear > 0.75) {
+        p.gone = 3.2; changed = true;
+        for (const f of this.fighters) if (f.plat === p) { f.plat = null; f.onGround = false; }
+        this.emit('crumble', { x: p.x, y: p.y, w: p.w });
+      }
+    }
+    if (changed) {
+      this.plats = this.allPlats.filter((p) => !p.gone);
+      for (const q of this.pickups) if (q.rest?.gone) q.rest = null;
+    }
+  }
+
+  stepSpinners() {
+    for (const s of this.spinners) {
+      s.a += s.speed * DT;
+      const cx = Math.cos(s.a), cy = Math.sin(s.a);
+      for (const f of this.fighters) {
+        if (!f.alive || f.inkCool > 0 || f.invuln > 0) continue;
+        for (let k = 1; k <= 6; k++) {
+          const x = s.x + (cx * s.len * k) / 6, y = s.y + (cy * s.len * k) / 6;
+          if (x < f.x - HW - 5 || x > f.x + HW + 5 || y < f.y - BODY_H - 5 || y > f.y + 5) continue;
+          const d = Math.sign(s.speed);
+          f.inkCool = 0.6;
+          this.hurt(f, null, 15, -cy * d * 620, cx * d * 380 - 260, { unblockable: true, x, y });
+          break;
+        }
+      }
+    }
+  }
+
+  stepRain() {
+    const R = this.arena.rain;
+    if (R && (this.nextRain -= DT) <= 0) {
+      this.nextRain = R.every * (0.7 + this.rng() * 0.6);
+      const a = this.alive(), t = a[Math.floor(this.rng() * a.length)];
+      const x = clamp(t && this.rng() < 0.7 ? t.x + (this.rng() - 0.5) * 160 : 80 + this.rng() * (W - 160), 60, W - 60);
+      this.rain.push({ id: this.uid++, x, y: -60, warn: 0.95, stuck: 0 });
+      this.emit('warn', { x });
+    }
+    this.rain = this.rain.filter((q) => {
+      if (q.warn > 0) { q.warn -= DT; return true; }
+      if (q.stuck > 0) return (q.stuck -= DT) > 0;
+      const oy = q.y; q.y += 980 * DT;
+      for (const f of this.fighters) {
+        if (!f.alive || f.invuln > 0 || Math.abs(f.x - q.x) > HW + 9 || q.y < f.y - BODY_H || oy - 50 > f.y) continue;
+        this.hurt(f, null, 20, (f.x < q.x ? -1 : 1) * 320, -240, { unblockable: true, x: q.x, y: f.y - BODY_H + 10 });
+        return false;
+      }
+      const s = [...this.arena.solids, ...this.plats].find((r) => q.x > r.x && q.x < r.x + r.w && oy <= r.y && q.y >= r.y);
+      if (s) { q.y = s.y + 6; q.stuck = 0.8; this.emit('spark', { x: q.x, y: s.y }); return true; }
+      return q.y < 1050;
+    });
   }
 
   stepFighter(f) {
@@ -456,6 +527,11 @@ export class Sim {
       if (f.x + HW <= s.x || f.x - HW >= s.x + s.w || f.y <= s.y || f.y - BODY_H >= s.y + s.h) continue;
       if (f.vy >= 0 && oy <= s.y + 16) { f.y = s.y; ground = s; }
       else if (f.vy < 0 && oy - BODY_H >= s.y + s.h - 16) { f.y = s.y + s.h + BODY_H; f.vy = 0; }
+    }
+    const C = this.arena.closed;
+    if (C) {
+      if (f.y - BODY_H < C.top) { f.y = C.top + BODY_H; f.vy = Math.max(0, f.vy); }
+      f.x = clamp(f.x, C.x0 + HW, C.x1 - HW);
     }
     f.plat = null;
     if (!ground && f.vy >= 0 && f.dropT <= 0) {

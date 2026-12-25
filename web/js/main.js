@@ -4,6 +4,7 @@ import { Renderer } from './render.js';
 import { Sfx } from './audio.js';
 import { createHost, DEAD_AFTER } from './net.js';
 import { BTN, DT } from './sim.js';
+import { MODES } from './arenas.js';
 import { INKS, HATS, cleanName, cleanIndex } from './looks.js';
 import qrcode from '../vendor/qrcode.mjs';
 
@@ -116,6 +117,8 @@ function refresh() {
   $('b-start').disabled = n < 2; $('b-start').textContent = n < 2 ? 'Servono 2 giocatori' : 'Inizia la partita';
   $('b-bot').disabled = match.freeSlot() < 0; $('b-key').disabled = keySlot !== null || match.freeSlot() < 0;
   $('b-key').hidden = keySlot !== null; $('tasti').hidden = keySlot === null;
+  for (const b of $('modi').children) b.setAttribute('aria-pressed', b.dataset.m === match.mode);
+  $('modo-nota').textContent = MODES[match.mode].note;
   $('b-target').textContent = `Vince chi arriva a ${match.target}`;
   if (ph === 'final') {
     const w = match.get(match.champion);
@@ -124,6 +127,9 @@ function refresh() {
   }
   pushState();
 }
+function setMode(m) { if (!Object.hasOwn(MODES, m) || match.phase !== 'lobby') return; match.mode = m; try { localStorage.setItem('stecchiti.modo', m); } catch { /* fa niente */ } refresh(); }
+$('modi').append(...Object.entries(MODES).map(([id, M]) => { const b = Object.assign(document.createElement('button'), { className: 'btn', type: 'button', textContent: M.name, onclick: () => setMode(id) }); b.dataset.m = id; return b; }));
+try { const m = localStorage.getItem('stecchiti.modo'); if (Object.hasOwn(MODES, m)) match.mode = m; } catch { /* resta Normale */ }
 $('b-bot').onclick = () => match.addBot();
 $('b-target').onclick = () => { match.target = { 3: 5, 5: 10, 10: 3 }[match.target]; refresh(); };
 $('b-start').onclick = () => match.start();

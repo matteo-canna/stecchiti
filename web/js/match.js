@@ -1,5 +1,5 @@
 // Regia della partita: posti, fasi (lobby, conto alla rovescia, lotta, fine round, finale), punteggio.
-import { ARENAS, LOBBY } from './arenas.js';
+import { MODES, LOBBY } from './arenas.js';
 import { Sim, DT } from './sim.js';
 import { Bot } from './bot.js';
 import { INKS, HATS, BOT_NAMES } from './looks.js';
@@ -12,6 +12,7 @@ export class Match {
     this.onEvent = onEvent; this.onPhase = onPhase; this.onPlayers = onPlayers;
     this.players = [];
     this.target = 5;
+    this.mode = 'normale';
     this.round = 0;
     this.bag = [];
     this.toLobby();
@@ -90,14 +91,14 @@ export class Match {
     for (const p of [...this.players]) if (!p.connected) this.remove(p.slot);
     if (this.players.length < 2) return this.toLobby();
     if (!this.bag.length) {
-      this.bag = ARENAS.map((_, i) => i);
+      this.bag = MODES[this.mode].arenas.map((_, i) => i);
       for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; }
       if (this.bag[this.bag.length - 1] === this.last && this.bag.length > 1) this.bag.reverse();
     }
     this.last = this.bag.pop();
     this.round++;
     this.winner = null;
-    this.sim = new Sim(ARENAS[this.last], { rng: this.rng });
+    this.sim = new Sim(MODES[this.mode].arenas[this.last], { rng: this.rng, suddenAt: MODES[this.mode].suddenAt });
     for (const p of this.players) this.sim.addFighter(p.slot);
     for (let i = 0; i < 12; i++) this.sim.step(); // appoggia tutti a terra
     this.sim.drain();
@@ -149,7 +150,7 @@ export class Match {
 
   simStep() {
     for (const p of this.players) {
-      if (p.bot && this.phase === 'fight') { const i = p.bot.think(this.sim, DT); this.sim.setInput(p.slot, i.x, i.y, i.held); }
+      if (p.bot && this.phase === 'fight') { const i = p.bot.think(this.sim, DT, MODES[this.mode].skill); this.sim.setInput(p.slot, i.x, i.y, i.held); }
       if (!p.connected || (p.bot && this.phase !== 'fight')) this.sim.setInput(p.slot, 0, 0, 0);
     }
     this.sim.step();

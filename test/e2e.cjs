@@ -41,25 +41,38 @@ const ok = (t) => console.log(`  ok  [${mode}] ${t}`);
     // multitouch vero: levetta + salto insieme
     const slot = await S(() => __stecchiti.match.players.find((p) => p.name === 'Anna').slot);
     const cdp = await a.context().newCDPSession(a), vp = a.viewportSize();
-    const btn = await a.evaluate(() => { const c = document.getElementById('tasti').getBoundingClientRect(), R = Math.min(c.height * 0.155, c.width * 0.075, 64), gap = R * 1.55; return { x: c.width - gap - R - 28, y: c.height * 0.58, gap }; });
+    const spots = (pg) => pg.evaluate(async () => { const m = await import('./js/padlayout.js'); const r = document.getElementById('tasti').getBoundingClientRect(); let cfg = null; try { cfg = JSON.parse(localStorage.getItem('stecchiti.comandi')); } catch { /* */ } const g = m.layout(r.width, r.height, { t: 0, r: 0, b: 0, l: 0 }, m.cleanCfg(cfg)); return { stick: g.stick, throwR: g.throwR, jump: g.btns.find((b) => b.name === 'Salta') }; });
+    const btn = (await spots(a)).jump;
     const F = (s) => S((q) => { const f = __stecchiti.match.sim.fighters.find((g) => g.slot === q); return { x: f.x, y: f.y, vx: f.vx, vy: f.vy }; }, s);
     const L = { x: 120, y: vp.height * 0.6, id: 1 }, before = await F(slot);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [L] });
     const L2 = { ...L, x: L.x + 90 }; await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [L2] });
     await until(([s, x]) => __stecchiti.match.sim.fighters.find((g) => g.slot === s).x > x + 60, [slot, before.x]);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [L2, { x: btn.x, y: btn.y + btn.gap, id: 2 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [L2, { x: btn.x, y: btn.y, id: 2 }] });
     await until((s) => __stecchiti.match.sim.fighters.find((g) => g.slot === s).y < 740, slot);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await until((s) => Math.abs(__stecchiti.match.sim.fighters.find((g) => g.slot === s).vx) < 5, slot); ok('levetta e salto insieme muovono l’omino; al rilascio si ferma');
 
+
+    // impostazioni: levetta a destra, poi il lato destro muove e il sinistro salta
+    await a.click('#b-imp'); await a.click('#i-dx'); await a.fill('#i-sens', '100'); await a.click('#f-imp .entra');
+    const sp = await spots(a); assert.ok(sp.stick.x > vp.width / 2 && sp.jump.x < vp.width / 2);
+    const b2 = await F(slot), R1 = { x: sp.stick.x, y: sp.stick.y, id: 1 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [R1] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...R1, x: R1.x - 40 }] });
+    await until(([s, x]) => __stecchiti.match.sim.fighters.find((g) => g.slot === s).x < x - 60, [slot, b2.x]);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...R1, x: R1.x - 40 }, { x: sp.jump.x, y: sp.jump.y, id: 2 }] });
+    await until((s) => __stecchiti.match.sim.fighters.find((g) => g.slot === s).y < 740, slot);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); ok('impostazioni: comandi invertiti e sensibilità cambiata');
 
     const [c, d] = await Promise.all([phone('Carla'), phone('Dino')]); await until(() => __stecchiti.match.players.length === 4);
     const e = await phone('Elena'); await e.waitForFunction(() => /piena/.test(document.getElementById('nota').textContent)); assert.equal(await S(() => __stecchiti.match.players.length), 4); ok('quattro dentro, il quinto viene avvisato');
     await e.context().close(); await c.context().close(); await d.context().close();
     await host.waitForFunction(() => __stecchiti.match.players.length === 2, null, { timeout: 20000 }); ok('chi se ne va libera il posto');
 
+    await host.click('#modi button[data-m=facile]'); await host.click('#modi button[data-m=difficile]');
     await a.click('text=Sono pronto'); await b.click('text=Sono pronto');
-    await until(() => __stecchiti.match.phase === 'fight'); ok('tutti pronti: la partita parte da sola');
+    await until(() => __stecchiti.match.phase === 'fight'); assert.ok(await S(() => !!__stecchiti.match.sim.arena.hint)); ok('tutti pronti: la partita parte da sola, in modalità difficile');
 
     await S(() => { __stecchiti.match.get(__stecchiti.match.players[0].slot).wins = 2; });
     await a.reload(); await a.waitForSelector('#comandi:not([hidden])');
@@ -69,7 +82,7 @@ const ok = (t) => console.log(`  ok  [${mode}] ${t}`);
     await until(() => __stecchiti.match.phase === 'final'); await a.click('text=Rivincita'); await until(() => __stecchiti.match.phase === 'fight'); ok('vittoria, schermata finale e rivincita dal telefono');
 
     await host.reload(); await until(() => window.__stecchiti?.match.players.length === 2);
-    assert.equal(await S(() => __stecchiti.net.url), real); ok('schermo ricaricato: stesso codice, i telefoni rientrano da soli');
+    assert.equal(await S(() => __stecchiti.net.url), real); assert.equal(await S(() => __stecchiti.match.mode), 'difficile'); ok('schermo ricaricato: stesso codice, i telefoni rientrano da soli');
     assert.deepEqual(errors, []); ok('nessun errore JavaScript');
   } finally { for (const f of closers.reverse()) await f(); }
   process.exit(0);

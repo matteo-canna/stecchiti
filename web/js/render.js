@@ -64,7 +64,7 @@ export class Renderer {
     c.lineCap = c.lineJoin = 'round';
     for (const s of A.solids) this.paintSolid(c, s, rnd);
     for (const s of A.spikes) this.paintPencils(c, s);
-    for (const p of A.plats) if (!p.move) this.paintRuler(c, p);
+    for (const p of A.plats) if (!p.move && !p.crumble) this.paintRuler(c, p);
     const d = this.decal.getContext('2d');
     d.setTransform(1, 0, 0, 1, 0, 0); d.clearRect(0, 0, this.decal.width, this.decal.height);
     d.setTransform(this.s, 0, 0, this.s, 0, 0);
@@ -116,6 +116,46 @@ export class Renderer {
     c.stroke();
   }
 
+  // Righello crepato: trema quando ci sali, poi si spezza; dove tornerà resta un tratteggio.
+  paintCracked(c, p) {
+    const th = this.th, h = 20;
+    if (p.gone) {
+      c.strokeStyle = th.hatch; c.lineWidth = 2.4; c.setLineDash([9, 9]); c.globalAlpha = p.gone < 0.8 ? 1 : 0.5; c.strokeRect(p.x, p.y, p.w, h); c.setLineDash([]); c.globalAlpha = 1; return;
+    }
+    const k = p.wear > 0 ? 1 + p.wear * 4 : 0, x = p.x + (this.calm ? 0 : (Math.random() - 0.5) * k), y = p.y + (this.calm ? 0 : (Math.random() - 0.5) * k);
+    c.fillStyle = p.wear > 0 ? '#ff7a5c' : th.chalk ? '#8d4a43' : '#ffb59e'; c.strokeStyle = th.line; c.lineWidth = 2.8;
+    c.beginPath(); c.roundRect(x, y, p.w, h, 3); c.fill(); c.stroke();
+    c.lineWidth = 2; c.beginPath();
+    for (const q of [0.24, 0.52, 0.78]) { const a = x + p.w * q; c.moveTo(a, y); c.lineTo(a + 6, y + 7); c.lineTo(a - 3, y + 12); c.lineTo(a + 4, y + h); }
+    c.stroke();
+  }
+
+  // Compasso che gira: la punta e il braccio pungono.
+  paintSpinner(c, s) {
+    const th = this.th;
+    c.strokeStyle = th.red; c.globalAlpha = 0.4; c.lineWidth = 2; c.setLineDash([6, 12]); c.beginPath(); c.arc(s.x, s.y, s.len, 0, TAU); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
+    c.save(); c.translate(s.x, s.y); c.rotate(s.a); c.strokeStyle = th.line; c.lineWidth = 2.8; c.lineJoin = 'round';
+    c.fillStyle = '#c3ccda'; c.beginPath(); c.moveTo(0, -8); c.lineTo(s.len - 28, -5); c.lineTo(s.len - 28, 5); c.lineTo(0, 8); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = th.red; c.beginPath(); c.moveTo(s.len - 28, -6); c.lineTo(s.len, 0); c.lineTo(s.len - 28, 6); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#ffdf4f'; c.beginPath(); c.arc(0, 0, 14, 0, TAU); c.fill(); c.stroke(); c.fillStyle = th.line; c.beginPath(); c.arc(0, 0, 4, 0, TAU); c.fill();
+    c.restore();
+  }
+
+  paintRain(c, q) {
+    const th = this.th;
+    if (q.warn > 0) {
+      const on = this.calm || Math.floor(q.warn * 9) % 2 === 0;
+      c.strokeStyle = th.red; c.globalAlpha = 0.45; c.lineWidth = 2; c.setLineDash([8, 14]); c.beginPath(); c.moveTo(q.x, 170); c.lineTo(q.x, H); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
+      c.fillStyle = on ? th.red : th.paper; c.strokeStyle = th.red; c.lineWidth = 4; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(q.x - 24, 112); c.lineTo(q.x + 24, 112); c.lineTo(q.x, 156); c.closePath(); c.fill(); c.stroke();
+      return;
+    }
+    c.save(); c.translate(q.x, q.y); c.strokeStyle = th.line; c.lineWidth = 2.6; c.lineJoin = 'round';
+    c.fillStyle = '#ffbf2e'; c.fillRect(-9, -92, 18, 68); c.strokeRect(-9, -92, 18, 68); c.fillStyle = '#ff9db4'; c.fillRect(-9, -104, 18, 13); c.strokeRect(-9, -104, 18, 13);
+    c.fillStyle = '#ffe3b8'; c.beginPath(); c.moveTo(-9, -24); c.lineTo(0, 0); c.lineTo(9, -24); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = th.red; c.beginPath(); c.moveTo(-3.5, -9); c.lineTo(0, 0); c.lineTo(3.5, -9); c.fill(); c.restore();
+  }
+
   // Quelle che si muovono sono matite.
   paintPencil(c, p) {
     const th = this.th, h = 20, tip = 30, y = p.y;
@@ -151,7 +191,7 @@ export class Renderer {
 
   // --- reazione agli eventi della simulazione
   onEvent(e, match) {
-    const pl = e.slot !== undefined ? match.get(e.slot) : null, col = pl ? this.ink(pl) : this.th.line;
+    const th = this.th, pl = e.slot !== undefined ? match.get(e.slot) : null, col = pl ? this.ink(pl) : this.th.line;
     const burst = (n, x, y, color, sp, up = 0, size = 5, stain = 0) => {
       for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = sp * (0.3 + Math.random()); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - up, r: size * (0.4 + Math.random()), color, life: 0.35 + Math.random() * 0.5, g: 1300, stain: Math.random() < stain }); }
     };
@@ -192,6 +232,7 @@ export class Renderer {
       case 'break': case 'empty': burst(8, e.x, e.y, this.th.line, 200, 120, 4); break;
       case 'splash': burst(20, e.x, e.y, this.th.red, 420, 420, 7, 0.4); break;
       case 'spawn': burst(12, e.x, e.y - 45, col, 260, 0, 5); break;
+      case 'crumble': for (let i = 0; i < 12; i++) this.parts.push({ x: e.x + Math.random() * e.w, y: e.y + 8, vx: (Math.random() - 0.5) * 220, vy: -Math.random() * 160, r: 4 + Math.random() * 6, color: '#ff7a5c', life: 0.8, g: 1500 }); word('CRAC!', e.x + e.w / 2, e.y - 20, th.red, 40); break;
       case 'thud': this.bump(5); burst(5, e.x, e.y, this.th.hatch, 180, 0, 4); break;
     }
   }
@@ -219,7 +260,7 @@ export class Renderer {
     if (sh > 0.5) c.drawImage(this.base, 0, 0, W, H);
     c.drawImage(this.decal, 0, 0, W, H);
     c.lineCap = c.lineJoin = 'round';
-    for (const p of sim.plats) if (p.move) this.paintPencil(c, p);
+    for (const p of sim.allPlats) if (p.crumble) this.paintCracked(c, p); else if (p.move) this.paintPencil(c, p);
 
     for (const p of sim.pickups) {
       if (p.life < 4 && Math.floor(p.life * 6) % 2) continue;
@@ -250,6 +291,8 @@ export class Renderer {
       if (g.y < 8) { c.fillStyle = col; c.beginPath(); c.moveTo(g.x, 104); c.lineTo(g.x - 14, 126); c.lineTo(g.x + 14, 126); c.fill(); }
     }
 
+    for (const s of sim.spinners) this.paintSpinner(c, s);
+    for (const q of sim.rain) this.paintRain(c, q);
     this.drawShots(c, sim, th, alpha, match);
     this.drawInk(c, sim, th);
     this.drawFx(c, dt, sim);
@@ -377,7 +420,8 @@ export class Renderer {
     const big = (txt, y, size, col, rot = 0) => { c.save(); c.translate(W / 2, y); c.rotate(rot); c.font = `900 ${size}px ${DISPLAY}`; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = size * 0.16; c.strokeStyle = th.paper; c.strokeText(txt, 0, 0); c.fillStyle = col; c.fillText(txt, 0, 0); c.restore(); };
     if (match.phase === 'count') {
       const n = Math.ceil(match.t / 0.8), k = (match.t % 0.8) / 0.8;
-      big(match.sim.arena.name, 250, 62, th.text);
+      big(match.sim.arena.name, 236, 62, th.text);
+      if (match.sim.arena.hint) big(match.sim.arena.hint, 292, 38, th.red);
       if (n >= 1 && n <= 3) big(String(n), 470, 190 + k * 60, th.red);
     }
     if (match.phase === 'fight' && match.sim.time < 0.7) big('Botte!', 460, 210, th.red, -0.06);

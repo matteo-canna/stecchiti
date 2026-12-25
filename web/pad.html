@@ -22,9 +22,23 @@
     <div><button class="entra" id="b-entra">Entra in classe</button> <span class="nota" id="nota" role="status"></span></div>
   </form>
 </div>
+<div class="foglio" id="p-imp" hidden>
+  <form class="imp" id="f-imp">
+    <div class="capo"><h1>Impostazioni</h1><button class="entra">Fatto</button></div>
+    <div class="campi">
+      <fieldset><legend>Levetta di movimento</legend><div class="due"><button type="button" id="i-sx">A sinistra</button><button type="button" id="i-dx">A destra</button></div></fieldset>
+      <label for="i-sens">Sensibilità della levetta <output id="o-sens"></output></label><input type="range" id="i-sens" min="0" max="100" step="5">
+      <label for="i-size">Grandezza dei pulsanti</label><input type="range" id="i-size" min="0" max="100" step="5">
+      <label for="i-dist">Distanza tra i pulsanti</label><input type="range" id="i-dist" min="0" max="100" step="5">
+    </div>
+    <div class="prova"><canvas id="mini" role="img" aria-label="Anteprima dei comandi"></canvas><p>L’anello è quanto devi spostare il pollice per correre al massimo.</p>
+      <div class="fine"><label class="spunta" id="l-vibe"><input type="checkbox" id="i-vibe"> Vibrazione</label><button type="button" class="btn" id="i-reset">Ripristina</button></div></div>
+  </form>
+</div>
 <div id="comandi" hidden>
   <canvas id="tasti"></canvas>
-  <div class="testa"><span class="nome" id="t-nome"></span><div class="vita" role="img" aria-label="Vita"><i id="t-vita"></i></div><span id="t-vit"></span><span class="arma" id="t-arma"></span></div>
+  <div class="testa"><span class="nome" id="t-nome"></span><div class="vita" role="img" aria-label="Vita"><i id="t-vita"></i></div><span id="t-vit"></span><span class="arma" id="t-arma"></span><button id="b-imp" aria-label="Impostazioni"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.8"/><circle cx="8" cy="17" r="2.8"/></svg></button></div>
+  <div id="bordi" aria-hidden="true"></div>
   <div id="centro"></div>
 </div>
 <div class="velo" id="velo" role="status"><h2 id="v-t">Mi collego…</h2><p id="v-p"></p><button class="btn" id="v-b" hidden>Scrivi un altro codice</button></div>

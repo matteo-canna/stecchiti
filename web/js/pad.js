@@ -3,6 +3,7 @@ import { createPad, cleanCode, newId } from './net.js';
 import { INKS, HATS, cleanName } from './looks.js';
 import { pose, drawPose, drawHat } from './stickman.js';
 import { BTN, WEAPONS } from './sim.js';
+import { layout, pick, slide, onStickSide, cleanCfg } from './padlayout.js';
 
 const $ = (id) => document.getElementById(id);
 const store = { get(k) { try { return localStorage.getItem('stecchiti.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('stecchiti.' + k, v); } catch { /* navigazione privata */ } } };
@@ -11,7 +12,7 @@ let me = { name: '', ink: Math.floor(Math.random() * INKS.length), hat: 1 + Math
 try { const s = JSON.parse(store.get('me')); if (s) me = { name: cleanName(s.name), ink: INKS[s.ink] ? s.ink : 0, hat: HATS[s.hat] ? s.hat : 0 }; } catch { /* niente di salvato */ }
 
 let net = null, joined = false, wantBack = true, st = null, used = [], linked = false;
-const show = (id) => { for (const p of ['p-codice', 'p-crea', 'comandi']) $(p).hidden = p !== id; };
+const show = (id) => { for (const p of ['p-codice', 'p-crea', 'p-imp', 'comandi']) $(p).hidden = p !== id; };
 const veil = (t, p = '', b = false) => { $('velo').hidden = !t; $('v-t').textContent = t || ''; $('v-p').textContent = p; $('v-b').hidden = !b; };
 
 // ---------- collegamento
@@ -29,16 +30,17 @@ function connect(code) {
   });
 }
 const rejoin = () => net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat: me.hat });
-function form() { joined = false; show('p-crea'); if (!$('nome').value) $('nome').value = me.name; paintForm(); }
+function form() { joined = false; setOpen = false; show('p-crea'); if (!$('nome').value) $('nome').value = me.name; paintForm(); }
 
 function onMsg(m) {
   if (m.t === 'ciao') { used = m.used || []; $('nota').textContent = m.full ? 'La classe è piena: 4 giocatori.' : ''; if (joined) rejoin(); /* lo schermo si è ricaricato */ else if (used.includes(me.ink)) me.ink = INKS.findIndex((_, i) => !used.includes(i)); paintForm(); }
   if (m.t === 'fuori') { wantBack = false; form(); }
   if (m.t === 'pieno') { $('nota').textContent = 'La classe è piena: 4 giocatori.'; }
-  if (m.t === 'buzz') { try { navigator.vibrate?.(Math.min(400, m.ms | 0)); } catch { /* non disponibile */ } flash = 1; }
+  if (m.t === 'buzz') { buzz(Math.min(400, m.ms | 0)); flash = 1; }
   if (m.t === 'stato') {
+    if (setOpen && st?.fase === 'lobby' && m.fase !== 'lobby') closeSettings(); // si comincia!
     st = m; used = (m.used || []).filter((i) => i !== m.ink);
-    if (!joined) { joined = true; wantBack = true; if (!editing) show('comandi'); resizePad(); }
+    if (!joined) { joined = true; wantBack = true; if (!editing && !setOpen) { show('comandi'); resizePad(); } }
     me.ink = m.ink; me.hat = m.hat; me.name = m.nome;
     if (editing && m.fase !== 'lobby') { editing = false; show('comandi'); resizePad(); }
     paintState();
@@ -84,41 +86,35 @@ requestAnimationFrame(preview);
 
 // ---------- controller
 const cv = $('tasti'), cx = cv.getContext('2d');
-const BTNS = [
-  { b: BTN.JUMP, name: 'Salta', dx: 0, dy: 1 }, { b: BTN.ATK, name: 'Colpisci', dx: 1, dy: 0 },
-  { b: BTN.BLOCK, name: 'Para', dx: -1, dy: 0 }, { b: BTN.THROW, name: 'Lancia', dx: 0, dy: -1 },
-];
 let PW = 1, PH = 1, D = 1, flash = 0, geo = null;
 const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, fingers = new Map();
 let lastSent = '', lastT = 0;
+let cfg = cleanCfg(null); try { cfg = cleanCfg(JSON.parse(store.get('comandi'))); } catch { /* valori di partenza */ }
+const buzz = (ms) => { if (cfg.vibe) try { navigator.vibrate?.(ms); } catch { /* non disponibile */ } };
 
+// Margini del telefono (tacca, barra in basso).
+function insets() { const s = getComputedStyle($('bordi')), n = (k) => parseFloat(s[k]) || 0; return { t: n('paddingTop'), r: n('paddingRight'), b: n('paddingBottom'), l: n('paddingLeft') }; }
 function resizePad() {
   const r = $('comandi').getBoundingClientRect(); if (!r.width) return;
   D = Math.min(2, devicePixelRatio || 1); PW = r.width; PH = r.height; cv.width = PW * D; cv.height = PH * D;
-  const land = PW > PH, R = land ? Math.min(PH * 0.155, PW * 0.075, 64) : Math.min(PW * 0.115, 56), gap = R * 1.55;
-  geo = { R, gap, land, bx: PW - gap - R - (land ? 28 : 12), by: land ? PH * 0.58 : PH * 0.72, sx: land ? PW * 0.18 : PW * 0.25, sy: land ? PH * 0.6 : PH * 0.72, S: land ? Math.min(PH * 0.24, 92) : Math.min(PW * 0.19, 84) };
+  geo = layout(PW, PH, insets(), cfg); $('comandi').classList.toggle('girato', cfg.swap);
 }
-addEventListener('resize', () => { reset(); resizePad(); });
+addEventListener('resize', () => { reset(); sendInput(); resizePad(); if (st) paintState(); if (setOpen) paintSettings(); });
 
-function which(x, y) {
-  let best = null, bd = geo.R * 2.1;
-  for (const k of BTNS) { const d = Math.hypot(x - geo.bx - k.dx * geo.gap, y - geo.by - k.dy * geo.gap); if (d < bd) { bd = d; best = k.b; } }
-  return best;
-}
 function moveStick(x, y) {
-  let dx = x - stick.ox, dy = y - stick.oy; const d = Math.hypot(dx, dy), S = geo.S * 0.8;
-  if (d > S * 1.5) { stick.ox += dx * (1 - (S * 1.5) / d); stick.oy += dy * (1 - (S * 1.5) / d); } // la base segue il pollice
+  const S = geo.throwR; let dx = x - stick.ox, dy = y - stick.oy; const d = Math.hypot(dx, dy);
+  if (d > S * 1.35) { stick.ox += dx * (1 - (S * 1.35) / d); stick.oy += dy * (1 - (S * 1.35) / d); } // la base segue il pollice
   const k = Math.max(d, S); stick.x = dx / k; stick.y = dy / k;
 }
 cv.addEventListener('pointerdown', (e) => {
   e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { /* puntatore già finito */ }
   const x = e.clientX, y = e.clientY;
-  if (x < PW * 0.5) { if (stick.id === null) { stick.id = e.pointerId; stick.ox = x; stick.oy = y; stick.x = stick.y = 0; } }
-  else { const b = which(x, y); fingers.set(e.pointerId, b); if (b) try { navigator.vibrate?.(8); } catch { /* */ } }
+  if (onStickSide(geo, x)) { if (stick.id === null) { stick.id = e.pointerId; stick.ox = x; stick.oy = y; stick.x = stick.y = 0; } }
+  else { const b = pick(geo, x, y); fingers.set(e.pointerId, b); if (b) buzz(12); }
   sendInput();
 });
 cv.addEventListener('pointermove', (e) => {
-  if (e.pointerId === stick.id) moveStick(e.clientX, e.clientY); else if (fingers.has(e.pointerId)) fingers.set(e.pointerId, which(e.clientX, e.clientY)); else return;
+  if (e.pointerId === stick.id) moveStick(e.clientX, e.clientY); else if (fingers.has(e.pointerId)) { const was = fingers.get(e.pointerId), b = slide(geo, e.clientX, e.clientY, was); if (b !== was) { fingers.set(e.pointerId, b); buzz(12); } } else return;
   sendInput();
 });
 const lift = (e) => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; } fingers.delete(e.pointerId); sendInput(); };
@@ -142,20 +138,27 @@ function sendInput() {
 
 function drawPad() {
   if (!geo) return;
-  const c = cx, col = INKS[me.ink].ink, b = held(), { R, gap, S } = geo;
-  c.setTransform(D, 0, 0, D, 0, 0); c.clearRect(0, 0, PW, PH);
-  if (flash > 0) { c.fillStyle = `rgba(255,255,255,${flash * 0.35})`; c.fillRect(0, 0, PW, PH); flash = Math.max(0, flash - 0.08); }
-  c.strokeStyle = '#fff'; c.lineWidth = 3; c.lineCap = c.lineJoin = 'round';
-  const on = stick.id !== null, sx = on ? stick.ox : geo.sx, sy = on ? stick.oy : geo.sy;
-  c.globalAlpha = 0.55; c.beginPath(); c.arc(sx, sy, S, 0, 7); c.stroke(); c.globalAlpha = 1;
-  c.fillStyle = '#fff'; c.beginPath(); c.arc(sx + stick.x * S * 0.8, sy + stick.y * S * 0.8, S * 0.46, 0, 7); c.fill();
+  cx.setTransform(D, 0, 0, D, 0, 0); cx.clearRect(0, 0, PW, PH);
+  if (flash > 0) { cx.fillStyle = `rgba(255,255,255,${flash * 0.35})`; cx.fillRect(0, 0, PW, PH); flash = Math.max(0, flash - 0.08); }
+  drawControls(cx, geo, INKS[me.ink].ink, held(), stick, !!st?.arma);
+}
+// I due pulsanti principali sono pieni, gli altri due solo contorno; premuti si ingrandiscono.
+function drawControls(c, g, col, b, s, armed) {
+  c.strokeStyle = c.fillStyle = '#fff'; c.lineWidth = 3; c.lineCap = c.lineJoin = 'round';
+  const on = s.id !== null, sx = on ? s.ox : g.stick.x, sy = on ? s.oy : g.stick.y, S = g.throwR;
+  c.globalAlpha = on ? 0.9 : 0.55; c.beginPath(); c.arc(sx, sy, S, 0, 7); c.stroke(); c.globalAlpha = 1;
+  c.beginPath(); c.arc(sx + s.x * S, sy + s.y * S, Math.max(24, Math.min(36, S * 0.55)), 0, 7); c.fill();
   c.textAlign = 'center'; c.textBaseline = 'middle';
-  for (const k of BTNS) {
-    const x = geo.bx + k.dx * gap, y = geo.by + k.dy * gap, dn = b & k.b;
-    c.beginPath(); c.arc(x, y, R * (dn ? 0.94 : 1), 0, 7); if (dn) { c.fillStyle = '#fff'; c.fill(); } c.stroke();
-    c.fillStyle = c.strokeStyle = dn ? col : '#fff'; if (k.b === BTN.THROW && !st?.arma && !dn) c.globalAlpha = 0.45; icon(c, k.b, x, y - R * 0.2, R * 0.42);
-    c.font = `${Math.max(14, R * 0.34)}px "Patrick Hand", sans-serif`; c.fillText(k.name, x, y + R * 0.52); c.strokeStyle = '#fff'; c.globalAlpha = 1;
+  for (const k of g.btns) {
+    const dn = b & k.b, R = k.r * (dn ? 1.12 : 1), solid = !!k.main !== !!dn, off = k.b === BTN.THROW && !armed && !dn;
+    c.globalAlpha = off ? 0.5 : 1; c.fillStyle = c.strokeStyle = '#fff';
+    c.beginPath(); c.arc(k.x, k.y, R, 0, 7); if (solid) c.fill(); c.stroke();
+    if (dn) { c.globalAlpha = 0.5; c.beginPath(); c.arc(k.x, k.y, R + 7, 0, 7); c.stroke(); c.globalAlpha = 1; }
+    c.fillStyle = c.strokeStyle = solid ? col : '#fff';
+    icon(c, k.b, k.x, k.y - R * 0.2, R * 0.42);
+    c.font = `${Math.max(13, R * 0.36)}px "Patrick Hand", sans-serif`; c.fillText(k.name, k.x, k.y + R * 0.52);
   }
+  c.globalAlpha = 1;
 }
 function icon(c, b, x, y, r) {
   c.beginPath();
@@ -172,12 +175,13 @@ function paintState() {
   $('t-nome').textContent = me.name; $('t-vita').style.transform = `scaleX(${st.hp / 100})`;
   $('t-vit').textContent = st.fase === 'lobby' ? '' : `${st.vit} ${st.vit === 1 ? 'punto' : 'punti'}`;
   $('t-arma').textContent = st.arma ? `${WEAPONS[st.arma]?.name ?? ''} ×${st.colpi}` : 'Mani nude';
-  const key = [st.fase, st.pronto, st.vivo, st.n, st.vince, st.io].join();
+  const key = [st.fase, st.pronto, st.vivo, st.n, st.vince, st.io, innerHeight > innerWidth].join();
   if (key === centerKey) return; centerKey = key;
   const box = $('centro'), els = [];
   const btn = (t, f, cl = '') => { const b = Object.assign(document.createElement('button'), { textContent: t, className: cl, onclick: f }); els.push(b); };
   const p = (t) => els.push(Object.assign(document.createElement('p'), { textContent: t }));
   if (st.fase === 'lobby') {
+    if (innerHeight > innerWidth) p('Gira il telefono: in orizzontale si gioca più comodi');
     if (st.pronto) { p(st.n < 2 ? 'Pronto! Serve almeno un altro giocatore' : 'Pronto! Aspetto gli altri'); btn('Aspetta, non ancora', () => net.send({ t: 'pronto', v: false }), 'piano'); }
     else { btn('Sono pronto', () => net.send({ t: 'pronto', v: true })); btn('Cambia omino', () => { editing = true; $('nome').value = me.name; $('b-entra').textContent = 'Salva'; show('p-crea'); paintForm(); }, 'piano'); }
   } else if (st.fase === 'final') { p(st.io ? 'Hai vinto tu!' : `Vince ${st.vince}`); btn('Rivincita', () => net.send({ t: 'ancora' })); btn('Torna in classe', () => net.send({ t: 'classe' }), 'piano'); }
@@ -185,6 +189,31 @@ function paintState() {
   else if (st.fase === 'count') p('Guarda lo schermo grande');
   box.replaceChildren(...els);
 }
+
+// ---------- impostazioni
+let setOpen = false;
+function openSettings() {
+  reset(); sendInput(); setOpen = true;
+  $('i-sens').value = cfg.sens; $('i-size').value = cfg.size; $('i-dist').value = cfg.dist; $('i-vibe').checked = cfg.vibe;
+  $('l-vibe').hidden = !navigator.vibrate; show('p-imp'); paintSettings();
+}
+function closeSettings() { setOpen = false; show('comandi'); resizePad(); }
+function setCfg(c) { cfg = cleanCfg({ ...cfg, ...c }); store.set('comandi', JSON.stringify(cfg)); paintSettings(); }
+function paintSettings() {
+  $('o-sens').textContent = cfg.sens < 35 ? 'morbida' : cfg.sens > 65 ? 'scattante' : 'media';
+  $('i-sx').setAttribute('aria-pressed', !cfg.swap); $('i-dx').setAttribute('aria-pressed', cfg.swap);
+  const W = innerWidth, H = innerHeight, m = $('mini'), w = m.clientWidth, d = Math.min(3, devicePixelRatio || 1), k = (w / W) * d;
+  if (!w) return;
+  m.style.aspectRatio = `${W} / ${H}`; m.width = w * d; m.height = (w * d * H) / W;
+  const c = m.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); c.fillStyle = INKS[me.ink].ink; c.fillRect(0, 0, W, H);
+  drawControls(c, layout(W, H, insets(), cfg), INKS[me.ink].ink, 0, { id: null, x: 0, y: 0 }, true);
+}
+for (const k of ['sens', 'size', 'dist']) $('i-' + k).oninput = (e) => setCfg({ [k]: Number(e.target.value) });
+$('i-sx').onclick = () => setCfg({ swap: false }); $('i-dx').onclick = () => setCfg({ swap: true });
+$('i-vibe').onchange = (e) => { setCfg({ vibe: e.target.checked }); buzz(40); };
+$('i-reset').onclick = () => { cfg = cleanCfg(null); store.set('comandi', JSON.stringify(cfg)); openSettings(); };
+$('f-imp').onsubmit = (e) => { e.preventDefault(); closeSettings(); };
+$('b-imp').onclick = openSettings;
 
 // ---------- avvio
 $('codice').addEventListener('input', () => { $('codice').value = cleanCode($('codice').value); });
