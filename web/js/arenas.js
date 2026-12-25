@@ -76,7 +76,7 @@ export const ARENAS = [
 ];
 
 // Modalità facile: pavimento intero e muri altissimi, da qui non si cade fuori.
-const CLOSED = { x0: 36, x1: 1564, top: 0 }; // pareti e soffitto invalicabili
+export const CLOSED = { x0: 36, x1: 1564, top: 0 }; // pareti e soffitto invalicabili
 const box = (y) => [{ x: -200, y, w: 2000, h: 400 }, { x: -200, y: -6000, w: 236, h: 7000 }, { x: 1564, y: -6000, w: 236, h: 7000 }];
 export const EASY = [
   {

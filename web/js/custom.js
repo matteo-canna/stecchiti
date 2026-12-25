@@ -1,0 +1,69 @@
+// Arene disegnate da chi gioca: pulizia dei dati e conversione in arene giocabili.
+import { W, H, CLOSED } from './arenas.js';
+
+export const THEME_NAMES = { quadretti: 'Quadretti', righe: 'Righe', millimetrata: 'Millimetrata', protocollo: 'Protocollo', lavagna: 'Lavagna' };
+export const LIMITS = { solids: 16, plats: 18, spikes: 8, spinners: 4 };
+export const GRID = 20;
+const TOP = 160, BOTTOM = 860;
+const num = (v, a, b) => { const n = Math.round((Number(v) || 0) / GRID) * GRID; return Math.max(a, Math.min(b, n)); };
+const list = (v, n) => (Array.isArray(v) ? v.filter((o) => o && typeof o === 'object').slice(0, n) : []);
+
+export const blank = () => ({
+  name: 'La mia arena', theme: 'quadretti', closed: false, ink: false,
+  solids: [{ x: 300, y: 720, w: 1000, h: 180 }], plats: [{ x: 400, y: 560, w: 200, kind: 'fisso' }, { x: 1000, y: 560, w: 200, kind: 'fisso' }],
+  spikes: [], spinners: [], spawns: [[380, 720], [1220, 720], [640, 720], [960, 720]],
+});
+
+export function cleanDraft(a) {
+  const d = a && typeof a === 'object' ? a : blank();
+  return {
+    name: Array.from(String(d.name ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e]/g, '').trim()).slice(0, 24).join('') || 'La mia arena',
+    theme: Object.hasOwn(THEME_NAMES, d.theme) ? d.theme : 'quadretti', closed: d.closed === true, ink: d.ink === true,
+    solids: list(d.solids, LIMITS.solids).map((s) => { const x = num(s.x, 0, W - 40), y = num(s.y, TOP + 40, BOTTOM); return { x, y, w: num(s.w, 40, W - x), h: num(s.h, 40, H - y) }; }),
+    plats: list(d.plats, LIMITS.plats).map((p) => { const x = num(p.x, 0, W - 80); return { x, y: num(p.y, TOP + 40, BOTTOM - 20), w: num(p.w, 80, Math.min(700, W - x)), kind: ['fisso', 'crepato', 'mobile'].includes(p.kind) ? p.kind : 'fisso' }; }),
+    spikes: list(d.spikes, LIMITS.spikes).map((s) => { const x = num(s.x, 0, W - 40); return { x, y: num(s.y, TOP + 40, H), w: num(s.w, 40, Math.min(700, W - x)) }; }),
+    spinners: list(d.spinners, LIMITS.spinners).map((s) => ({ x: num(s.x, 60, W - 60), y: num(s.y, 240, BOTTOM - 60) })),
+    spawns: [0, 1, 2, 3].map((i) => { const s = Array.isArray(d.spawns?.[i]) ? d.spawns[i] : [300 + i * 300, 700]; return [num(s[0], 40, W - 40), num(s[1], TOP, H)]; }),
+  };
+}
+
+const INK_Y = 850;
+const inSolid = (d, x, y) => d.solids.some((s) => x + 17 > s.x && x - 17 < s.x + s.w && y > s.y + 1 && y - 88 < s.y + s.h);
+const onSpikes = (d, x, y) => d.spikes.some((s) => x > s.x - 20 && x < s.x + s.w + 20 && Math.abs(y - s.y) < 60);
+/** Appoggi su cui si può nascere, dal più alto al più basso sotto al punto dato. */
+function tops(d) {
+  const t = [...d.solids, ...d.plats.filter((p) => p.kind === 'fisso')].filter((s) => !d.ink || s.y < INK_Y - 20);
+  if (d.closed) t.push({ x: 40, y: 880, w: W - 80 });
+  return t;
+}
+export function support(d, x, y) {
+  const s = tops(d).filter((q) => x > q.x + 5 && x < q.x + q.w - 5 && q.y >= y - GRID && !inSolid(d, x, q.y) && !onSpikes(d, x, q.y)).sort((a, b) => a.y - b.y)[0];
+  return s ? s.y : null;
+}
+/** Partenze valide: quelle scelte, appoggiate per terra; se una è nel vuoto ne cerca un'altra. */
+export function fixSpawns(d) {
+  const spots = [];
+  for (const s of tops(d)) for (let x = s.x + 30; x <= s.x + s.w - 30; x += 40) if (!inSolid(d, x, s.y) && !onSpikes(d, x, s.y)) spots.push([x, s.y]);
+  if (!spots.length) return null;
+  const out = [];
+  for (const [x, y] of d.spawns) {
+    const g = support(d, x, y); let at = g === null ? null : [x, g];
+    if (!at) at = spots.map((p) => [p, Math.min(1e9, ...out.map((o) => Math.hypot(o[0] - p[0], o[1] - p[1])), 2000 - Math.hypot(p[0] - x, p[1] - y))]).sort((a, b) => b[1] - a[1])[0][0];
+    out.push(at);
+  }
+  return out;
+}
+
+/** Da disegno ad arena per la simulazione; null se non c'è nemmeno un appoggio sicuro. */
+export function buildArena(draft) {
+  const d = cleanDraft(draft), spawns = fixSpawns(d);
+  if (!spawns) return null;
+  const solids = d.solids.map((s) => ({ ...s, h: s.y + s.h >= H ? s.h + 200 : s.h }));
+  if (d.closed) solids.push({ x: -200, y: 880, w: 2000, h: 400 }, { x: -200, y: -6000, w: 236, h: 7000 }, { x: 1564, y: -6000, w: 236, h: 7000 });
+  return {
+    name: d.name, theme: d.theme, solids, spawns: spawns.map(([x, y]) => [x, y - 6]),
+    plats: d.plats.map((p) => ({ x: p.x, y: p.y, w: p.w, ...(p.kind === 'crepato' && { crumble: true }), ...(p.kind === 'mobile' && { move: { dx: 120, dy: 0, period: 5 } }) })),
+    spikes: d.spikes, spinners: d.spinners.map((s, i) => ({ ...s, len: 130, speed: i % 2 ? -1.8 : 1.8 })),
+    inkY: d.ink ? INK_Y : null, ...(d.closed && { closed: CLOSED }),
+  };
+}

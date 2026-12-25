@@ -1,0 +1,142 @@
+// Editor di arene sullo schermo grande: si disegna con mouse, trackpad o dito. Salva da solo.
+import { W, H } from './arenas.js';
+import { Sim } from './sim.js';
+import { INKS } from './looks.js';
+import { pose, drawPose } from './stickman.js';
+import { blank, buildArena, cleanDraft, support, THEME_NAMES, LIMITS, GRID } from './custom.js';
+
+const MAX_ARENAS = 20;
+const TOOLS = [
+  { id: 'sposta', name: 'Sposta', tip: 'Trascina un pezzo o un omino di partenza. Dall’angolo in basso a destra lo allarghi.' },
+  { id: 'blocco', name: 'Blocco', tip: 'Trascina per disegnare un blocco pieno.' },
+  { id: 'fisso', name: 'Righello', tip: 'Trascina per disegnare un righello: ci si passa attraverso da sotto.' },
+  { id: 'crepato', name: 'Righello crepato', tip: 'Si spezza sotto i piedi e poi ritorna.' },
+  { id: 'mobile', name: 'Matita mobile', tip: 'Va avanti e indietro.' },
+  { id: 'punte', name: 'Matite appuntite', tip: 'Pungono chi ci cade sopra. Appoggiale su un blocco.' },
+  { id: 'compasso', name: 'Compasso', tip: 'Tocca dove vuoi un compasso che gira.' },
+  { id: 'cancella', name: 'Cancella', tip: 'Tocca un pezzo per toglierlo.' },
+];
+const snap = (v) => Math.round(v / GRID) * GRID;
+
+export class Editor {
+  constructor({ renderer, canvas, root, onChange, onPlay, onClose }) {
+    Object.assign(this, { renderer, canvas, root, onChange, onPlay, onClose, open: false, tool: 'sposta', undo: [], drag: null });
+    try { this.list = JSON.parse(localStorage.getItem('stecchiti.arene')) || []; } catch { this.list = []; }
+    if (!Array.isArray(this.list)) this.list = [];
+    this.list = this.list.slice(0, MAX_ARENAS).map(cleanDraft);
+    this.i = 0;
+    const $ = (id) => (this[id] = root.querySelector('#ed-' + id));
+    for (const id of ['nome', 'lista', 'nuova', 'elimina', 'gioca', 'fatto', 'strumenti', 'tema', 'chiusa', 'ink', 'annulla', 'nota']) $(id);
+    this.strumenti.append(...TOOLS.map((t) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: t.name }); b.dataset.tool = t.id; b.onclick = () => { this.tool = t.id; this.paint(); }; return b; }));
+    this.tema.append(...Object.entries(THEME_NAMES).map(([value, textContent]) => Object.assign(document.createElement('option'), { value, textContent })));
+    this.nome.oninput = () => { this.d.name = this.nome.value; this.save(); this.paintList(); };
+    this.tema.onchange = () => this.change((d) => { d.theme = this.tema.value; });
+    this.chiusa.onchange = () => this.change((d) => { d.closed = this.chiusa.checked; });
+    this.ink.onchange = () => this.change((d) => { d.ink = this.ink.checked; });
+    this.lista.onchange = () => this.load(Number(this.lista.value));
+    this.nuova.onclick = () => { if (this.list.length < MAX_ARENAS) { this.list.push({ ...blank(), name: `Arena ${this.list.length + 1}` }); this.save(); this.load(this.list.length - 1); } };
+    this.elimina.onclick = () => {
+      if (!this.sure) { this.sure = true; this.elimina.textContent = 'Sicuro?'; setTimeout(() => { this.sure = false; this.elimina.textContent = 'Elimina'; }, 2500); return; }
+      this.sure = false; this.elimina.textContent = 'Elimina'; this.list.splice(this.i, 1); this.save(); this.load(Math.max(0, this.i - 1));
+    };
+    this.annulla.onclick = () => { const p = this.undo.pop(); if (p) { this.d = this.list[this.i] = JSON.parse(p); this.save(); this.rebuild(); this.paint(); } };
+    this.gioca.onclick = () => { if (!buildArena(this.d)) return; this.commit(); this.onPlay(this.d); };
+    this.fatto.onclick = () => { this.hide(); this.onClose(); };
+    canvas.addEventListener('pointerdown', (e) => this.down(e));
+    canvas.addEventListener('pointermove', (e) => this.move(e));
+    for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, () => this.up());
+  }
+
+  show() { this.open = true; this.root.hidden = false; this.load(Math.min(this.i, Math.max(0, this.list.length - 1))); }
+  hide() { this.open = false; this.root.hidden = true; this.drag = null; }
+  arenas() { return this.list.map((d) => buildArena(d)).filter(Boolean); }
+  indexOf(d) { return this.list.slice(0, this.list.indexOf(d)).filter((x) => buildArena(x)).length; }
+
+  load(i) {
+    this.i = i; this.d = this.list[i] || { ...blank(), name: 'Arena 1' }; this.undo = [];
+    this.nome.value = this.d.name; this.rebuild(); this.paint(); this.paintList();
+  }
+  commit() { if (!this.list.includes(this.d)) { this.list[this.i] = this.d; } this.save(); this.paintList(); }
+  save() { try { localStorage.setItem('stecchiti.arene', JSON.stringify(this.list)); } catch { /* resta solo per ora */ } this.onChange(); }
+  change(fn) { this.undo.push(JSON.stringify(this.d)); if (this.undo.length > 60) this.undo.shift(); fn(this.d); this.clean(); this.commit(); this.rebuild(); this.paint(); }
+  clean() { const name = this.d.name; Object.assign(this.d, cleanDraft(this.d), { name }); }
+  rebuild() {
+    const sim = new Sim(buildArena(this.d) || buildArena({ ...this.d, closed: true }) || buildArena(blank()), {});
+    this.fake = { sim, phase: 'lobby', players: [], get: () => null, view: null, replay: null, paused: null, wait: 0 };
+  }
+
+  paintList() {
+    this.lista.replaceChildren(...this.list.map((d, i) => Object.assign(document.createElement('option'), { value: i, textContent: cleanDraft(d).name })));
+    this.lista.value = this.i; this.lista.hidden = this.list.length < 2; this.elimina.hidden = !this.list.length; this.nuova.disabled = this.list.length >= MAX_ARENAS;
+  }
+  paint() {
+    for (const b of this.strumenti.children) b.setAttribute('aria-pressed', b.dataset.tool === this.tool);
+    this.tema.value = this.d.theme; this.chiusa.checked = this.d.closed; this.ink.checked = this.d.ink; this.annulla.disabled = !this.undo.length;
+    const ok = !!buildArena(this.d); this.gioca.disabled = !ok;
+    this.nota.textContent = ok ? this.full ? 'Hai raggiunto il massimo per questo tipo di pezzo.' : TOOLS.find((t) => t.id === this.tool).tip : 'Serve almeno un appoggio sicuro: disegna un blocco o un righello.';
+    this.full = false;
+  }
+
+  at(e) { const r = this.canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]; }
+  hit(x, y) {
+    const d = this.d, i = d.spawns.findIndex(([a, b]) => Math.abs(a - x) < 24 && y > b - 100 && y < b + 10);
+    if (i >= 0) return { type: 'spawns', i };
+    const c = d.spinners.findIndex((s) => Math.hypot(s.x - x, s.y - y) < 40); if (c >= 0) return { type: 'spinners', i: c };
+    const box = (k, up, dn) => { for (let n = d[k].length - 1; n >= 0; n--) { const s = d[k][n]; if (x > s.x - 8 && x < s.x + s.w + 12 && y > s.y - up && y < s.y + (dn ?? s.h) + 10) return n; } return -1; };
+    for (const [k, up, dn] of [['plats', 10, 20], ['spikes', 54, 0], ['solids', 4]]) { const n = box(k, up, dn); if (n >= 0) return { type: k, i: n }; }
+    return null;
+  }
+
+  down(e) {
+    if (!this.open || this.drag) return;
+    e.preventDefault(); document.activeElement?.blur?.(); try { this.canvas.setPointerCapture(e.pointerId); } catch { /* */ }
+    const [x, y] = this.at(e), h = this.hit(x, y);
+    if (this.tool === 'cancella') { if (h && h.type !== 'spawns') this.change((d) => d[h.type].splice(h.i, 1)); return; }
+    if (this.tool === 'sposta') {
+      if (!h) return;
+      const o = this.d[h.type][h.i], p = Array.isArray(o) ? { x: o[0], y: o[1] } : o;
+      this.undo.push(JSON.stringify(this.d));
+      this.drag = { h, o, dx: x - p.x, dy: y - p.y, size: o.w && x > o.x + o.w - 22 && (h.type !== 'solids' || y > o.y + o.h - 30) };
+      return;
+    }
+    const kind = { blocco: 'solids', punte: 'spikes', compasso: 'spinners' }[this.tool] || 'plats';
+    if (this.d[kind].length >= LIMITS[kind]) { this.full = true; this.paint(); return; }
+    if (kind === 'spinners') { this.change((d) => d.spinners.push({ x, y })); return; }
+    this.drag = { make: kind, x0: snap(x), y0: snap(y), x: snap(x), y: snap(y) };
+  }
+  move(e) {
+    if (!this.open || !this.drag) return;
+    const g = this.drag, [x, y] = this.at(e);
+    if (g.make) { g.x = snap(x); g.y = snap(y); return; }
+    if (Array.isArray(g.o)) { g.o[0] = snap(x - g.dx); g.o[1] = snap(y - g.dy); return; }
+    if (g.size) { g.o.w = Math.max(40, snap(x - g.o.x)); if (g.h.type === 'solids') g.o.h = Math.max(40, snap(y - g.o.y)); } else { g.o.x = snap(x - g.dx); g.o.y = snap(y - g.dy); }
+    this.rebuild();
+  }
+  up() {
+    const g = this.drag; this.drag = null; if (!g || !this.open) return;
+    if (!g.make) {
+      if (g.h.type === 'spawns') { const y = support(this.d, g.o[0], g.o[1]); if (y !== null) g.o[1] = y; }
+      this.clean(); this.commit(); this.rebuild(); this.paint(); return;
+    }
+    const r = this.rect(g); this.change((d) => d[g.make].push(r));
+  }
+  rect(g) {
+    const small = Math.abs(g.x - g.x0) < 40, x = Math.min(g.x0, g.x), w = small ? (g.make === 'solids' ? 200 : 180) : Math.abs(g.x - g.x0), y = g.make === 'solids' ? Math.min(g.y0, g.y) : g.y0;
+    return { x, y, w, ...(g.make === 'solids' && { h: Math.max(40, Math.abs(g.y - g.y0) || 60) }), ...(g.make === 'plats' && { kind: this.tool }) };
+  }
+
+  draw(dt) {
+    this.renderer.draw(this.fake, dt, 1);
+    const c = this.renderer.ctx, r = this.renderer, th = r.th;
+    this.d.spawns.forEach(([x, y], i) => {
+      const ok = support(this.d, x, y) !== null, f = { x, y, vx: 0, vy: 0, facing: x < W / 2 ? 1 : -1, onGround: ok, runPhase: 0, aimX: 1, aimY: 0, atk: null, stun: 0, broken: 0, slot: i }, col = th.chalk ? INKS[i].chalk : INKS[i].ink;
+      c.globalAlpha = ok ? 0.75 : 0.35; drawPose(c, pose(f, r.time), { color: col, paper: th.paper, hat: 0, facing: f.facing, seed: i }); c.globalAlpha = 1;
+      r.label(c, ok ? `Partenza ${i + 1}` : 'Nel vuoto: la sposto io', x, y - 106, col);
+    });
+    const g = this.drag;
+    c.strokeStyle = th.red; c.lineWidth = 3; c.setLineDash([10, 8]);
+    if (g?.make) { const q = this.rect(g); c.strokeRect(q.x, q.y - (g.make === 'spikes' ? 50 : 0), q.w, g.make === 'spikes' ? 50 : q.h || 20); }
+    c.setLineDash([]);
+    if (this.tool === 'sposta') { c.fillStyle = th.red; for (const s of [...this.d.solids, ...this.d.plats, ...this.d.spikes]) { c.beginPath(); c.arc(s.x + s.w - 4, s.y + (s.h ?? 20) - 4 - (this.d.spikes.includes(s) ? 20 : 0), 7, 0, 7); c.fill(); } }
+  }
+}

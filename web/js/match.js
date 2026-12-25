@@ -2,7 +2,9 @@
 import { MODES, LOBBY } from './arenas.js';
 import { Sim, DT } from './sim.js';
 import { Bot } from './bot.js';
-import { INKS, HATS, BOT_NAMES } from './looks.js';
+import { INKS, HATS, BOT_NAMES, LESSONS } from './looks.js';
+import { Recorder, Replay } from './replay.js';
+import { newStats, record, pagella } from './pagella.js';
 
 export const MAX_PLAYERS = 4;
 
@@ -13,10 +15,33 @@ export class Match {
     this.players = [];
     this.target = 5;
     this.mode = 'normale';
+    this.custom = []; // arene disegnate da chi gioca
+    this.teams = false; this.crazy = true; this.replays = true;
+    this.paused = null; this.wait = 0; this.view = null; this.replay = null; this.grades = null;
     this.round = 0;
     this.bag = [];
     this.toLobby();
   }
+
+  get rules() { return this.mode === 'mie' && this.custom.length ? { ...MODES.normale, arenas: this.custom } : MODES[this.mode] || MODES.normale; }
+
+  // --- squadre
+  setTeams(on) {
+    if (this.phase !== 'lobby') return;
+    this.teams = !!on;
+    this.players.forEach((p, i) => { p.team = on ? i % 2 : null; });
+    this.syncTeams();
+  }
+  swapTeam(slot) { const p = this.get(slot); if (p && this.teams && this.phase === 'lobby') { p.team = 1 - p.team; this.syncTeams(); } }
+  syncTeams() { for (const p of this.players) { const f = this.sim.fighters.find((g) => g.slot === p.slot); if (f) f.team = p.team; } this.onPlayers(); }
+  smallTeam() { const n = [0, 1].map((t) => this.players.filter((p) => p.team === t).length); return n[1] < n[0] ? 1 : 0; }
+  canStart() { const on = this.active(); return on.length >= 2 && (!this.teams || (on.some((p) => p.team === 0) && on.some((p) => p.team === 1))); }
+  isWinner(slot) { const p = this.get(slot); return this.winner !== null && this.winner !== undefined && !!p && (p.slot === this.winner || (this.teams && p.team === this.winTeam)); }
+  isChamp(p) { return this.champion !== null && this.champion !== undefined && (p.slot === this.champion || (this.teams && p.team === this.winTeam)); }
+
+  // --- pausa
+  pause(name) { if (this.paused || !['count', 'fight', 'end', 'replay'].includes(this.phase)) return; this.paused = { name }; this.onPlayers(); }
+  resume() { if (!this.paused) return; this.paused = null; this.wait = 1; this.applyInputs(); this.onPlayers(); }
 
   get(slot) { return this.players.find((p) => p.slot === slot); }
   freeSlot() { for (let i = 0; i < MAX_PLAYERS; i++) if (!this.get(i)) return i; return -1; }
@@ -28,7 +53,7 @@ export class Match {
   }
 
   // Un telefono ha sempre la precedenza su un bot.
-  add({ type, name, ink, hat, pid = null }) {
+  add({ type, name, ink, hat, art = null, pid = null }) {
     let slot = this.freeSlot();
     if (slot < 0 && type !== 'bot') {
       const bot = this.players.find((p) => p.type === 'bot');
@@ -36,12 +61,14 @@ export class Match {
     }
     if (slot < 0) return null;
     const p = {
-      slot, type, pid, name, ink: this.freeInk(ink), hat: hat || 0, wins: 0, kos: 0,
+      slot, type, pid, name, ink: this.freeInk(ink), hat: hat || 0, art, wins: 0, kos: 0, fury: 0, st: newStats(), learned: new Set(),
+      team: this.teams ? this.smallTeam() : null,
       ready: type !== 'phone', connected: true, bot: type === 'bot' ? new Bot(slot, this.rng) : null,
     };
+    if (this.teams) p.wins = this.players.find((q) => q.team === p.team)?.wins ?? 0;
     this.players.push(p);
     this.players.sort((a, b) => a.slot - b.slot);
-    if (this.phase === 'lobby') { this.sim.addFighter(slot); this.onEvent({ type: 'spawn', slot, x: LOBBY.spawns[slot][0], y: LOBBY.spawns[slot][1] }); }
+    if (this.phase === 'lobby') { this.sim.addFighter(slot).team = p.team; this.onEvent({ type: 'spawn', slot, x: LOBBY.spawns[slot][0], y: LOBBY.spawns[slot][1] }); }
     this.onPlayers();
     return p;
   }
@@ -75,13 +102,16 @@ export class Match {
   checkReady() {
     if (this.phase !== 'lobby') return;
     const on = this.active();
-    if (on.length >= 2 && on.every((p) => p.ready) && on.some((p) => p.type === 'phone')) this.start();
+    if (this.canStart() && on.every((p) => p.ready) && on.some((p) => p.type === 'phone')) this.start();
   }
 
   start() {
-    if (this.active().length < 2) return false;
-    for (const p of this.players) { p.wins = 0; p.kos = 0; }
+    if (!this.canStart()) return false;
+    for (const p of this.players) { p.wins = 0; p.kos = 0; p.fury = 0; p.st = newStats(); }
+    this.grades = null;
     this.round = 0; this.bag = []; this.last = null; this.champion = null;
+    if (this.first !== undefined && this.rules.arenas[this.first]) { this.bag = [this.first]; } // arena appena disegnata
+    this.first = undefined;
     this.nextRound();
     return true;
   }
@@ -89,35 +119,42 @@ export class Match {
   nextRound() {
     // Chi si è scollegato e non è tornato lascia il posto.
     for (const p of [...this.players]) if (!p.connected) this.remove(p.slot);
-    if (this.players.length < 2) return this.toLobby();
+    if (!this.canStart()) return this.toLobby();
+    const R = this.rules;
     if (!this.bag.length) {
-      this.bag = MODES[this.mode].arenas.map((_, i) => i);
+      this.bag = R.arenas.map((_, i) => i);
       for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; }
       if (this.bag[this.bag.length - 1] === this.last && this.bag.length > 1) this.bag.reverse();
     }
     this.last = this.bag.pop();
     this.round++;
     this.winner = null;
-    this.sim = new Sim(MODES[this.mode].arenas[this.last], { rng: this.rng, suddenAt: MODES[this.mode].suddenAt });
-    for (const p of this.players) this.sim.addFighter(p.slot);
+    this.winTeam = null; this.view = this.replay = null;
+    this.sim = new Sim(R.arenas[this.last] || R.arenas[0], { rng: this.rng, suddenAt: R.suddenAt, crazy: this.crazy });
+    this.rec = new Recorder(this.sim);
+    for (const p of this.players) { const f = this.sim.addFighter(p.slot); f.team = p.team; f.fury = p.fury; }
     for (let i = 0; i < 12; i++) this.sim.step(); // appoggia tutti a terra
     this.sim.drain();
     this.setPhase('count', 2.6);
   }
 
   toLobby() {
-    this.sim = new Sim(LOBBY, { rng: this.rng, lobby: true });
+    this.view = this.replay = null; this.rec = null;
+    this.sim = new Sim(LOBBY, { rng: this.rng, lobby: true, crazy: this.crazy });
     for (const p of [...this.players]) if (!p.connected) this.players = this.players.filter((q) => q !== p);
-    for (const p of this.players) { this.sim.addFighter(p.slot); p.ready = p.type !== 'phone'; p.wins = 0; p.kos = 0; }
+    for (const p of this.players) { this.sim.addFighter(p.slot).team = p.team; p.ready = p.type !== 'phone'; p.wins = 0; p.kos = 0; }
     this.setPhase('lobby', 0);
     this.applyInputs();
     this.onPlayers();
   }
 
-  setPhase(phase, t) { this.phase = phase; this.t = t; this.slow = 1; this.onPhase(phase); }
+  setPhase(phase, t) { this.phase = phase; this.t = t; this.el = 0; this.slow = 1; if (phase === 'lobby' || phase === 'final') { this.paused = null; this.wait = 0; } this.onPhase(phase); }
 
   // Avanza di un passo fisso di tempo reale.
   tick() {
+    if (this.paused) return;
+    if (this.wait > 0) { this.wait -= DT; return; }
+    this.el += DT;
     if (this.phase === 'lobby' || this.phase === 'fight' || this.phase === 'end') {
       this.acc = (this.acc || 0) + this.slow;
       if (this.acc >= 1) { this.acc -= 1; this.simStep(); }
@@ -130,33 +167,70 @@ export class Match {
       if (this.t <= 0) { this.setPhase('fight', 0); this.applyInputs(); this.onEvent({ type: 'go' }); }
     } else if (this.phase === 'fight') {
       const alive = this.sim.alive();
-      if (alive.length <= 1) {
+      if (new Set(alive.map((f) => f.team ?? 'da solo ' + f.slot)).size <= 1) {
         this.winner = alive.length ? alive[0].slot : null;
-        const p = this.winner !== null && this.get(this.winner);
-        if (p) { p.wins++; if (p.wins >= this.target) this.champion = p.slot; }
-        this.setPhase('end', 3.4);
+        this.winTeam = alive.length ? alive[0].team : null;
+        for (const p of this.players) if (this.isWinner(p.slot)) { p.wins++; if (p.wins >= this.target) this.champion ??= p.slot; }
+        this.setPhase('end', this.replays && this.rec.ko ? 2.5 : 3.4);
         this.slow = 0.28;
         this.onPlayers();
       }
     } else if (this.phase === 'end') {
       this.t -= DT;
-      if (this.t < 2.5) this.slow = 1;
+      if (this.el > 0.9) this.slow = 1;
       if (this.t <= 0) {
-        if (this.champion !== null && this.get(this.champion)) this.setPhase('final', 0);
-        else this.nextRound();
+        if (this.replays && this.rec.ko && this.rec.frames.length > 20) {
+          this.replay = new Replay(this.rec); this.view = this.replay.view;
+          this.setPhase('replay', 0);
+        } else this.closeRound();
       }
+    } else if (this.phase === 'replay') {
+      const more = this.replay.step((e) => { this.view = this.replay.view; this.onEvent({ ...e, replay: true }); });
+      this.view = this.replay.view;
+      if (!more) this.closeRound();
     }
+  }
+
+  skipReplay() { if (this.phase === 'replay' && !this.paused) this.closeRound(); }
+
+  closeRound() {
+    this.view = this.replay = null;
+    for (const f of this.sim.fighters) { const p = this.get(f.slot); if (p) p.fury = f.fury; } // la Furia passa al round dopo
+    if (this.champion !== null && this.get(this.champion)) {
+      this.grades = pagella(this.players.map((p) => ({ slot: p.slot, wins: p.wins, kos: p.kos, st: p.st, champ: this.isChamp(p) })), this.target);
+      this.setPhase('final', 0);
+    } else this.nextRound();
   }
 
   simStep() {
     for (const p of this.players) {
-      if (p.bot && this.phase === 'fight') { const i = p.bot.think(this.sim, DT, MODES[this.mode].skill); this.sim.setInput(p.slot, i.x, i.y, i.held); }
+      if (p.bot && this.phase === 'fight') { const i = p.bot.think(this.sim, DT, this.rules.skill); this.sim.setInput(p.slot, i.x, i.y, i.held, true); if (i.dash) this.sim.fighters.find((f) => f.slot === p.slot).wantDash = i.dash; }
       if (!p.connected || (p.bot && this.phase !== 'fight')) this.sim.setInput(p.slot, 0, 0, 0);
     }
     this.sim.step();
-    for (const e of this.sim.drain()) {
-      if (e.type === 'ko' && this.phase === 'fight' && e.by !== null) { const k = this.get(e.by); if (k) k.kos++; }
+    const events = this.sim.drain();
+    if (this.phase === 'fight' || this.phase === 'end') {
+      const over = this.phase === 'fight' && new Set(this.sim.alive().map((f) => f.team ?? 'da solo ' + f.slot)).size <= 1;
+      this.rec.push(events, over ? [...events].reverse().find((e) => e.type === 'ko') : null);
+    }
+    for (const e of events) {
+      if (this.phase === 'fight') {
+        if (e.type === 'ko' && e.by !== null) { const k = this.get(e.by); if (k) k.kos++; }
+        record(e, (s) => this.get(s)?.st ?? null);
+      }
+      if (this.phase === 'lobby') this.learn(e);
       this.onEvent(e);
     }
+    if (this.phase === 'lobby') for (const f of this.sim.fighters) { if (Math.abs(f.vx) > 300 && f.stun <= 0) this.learnt(f.slot, 'muovi'); if (f.blocking && f.blockT > 0.2) this.learnt(f.slot, 'para'); }
   }
+
+  // Le mosse provate in classe: il telefono suggerisce la prossima.
+  learn(e) {
+    if (e.type === 'jump' && e.dbl) this.learnt(e.slot, 'salto');
+    if (e.type === 'swing') this.learnt(e.slot, e.heavy ? 'carica' : 'colpo');
+    if (e.type === 'dash') this.learnt(e.slot, 'schivata');
+    if (e.type === 'throw') this.learnt(e.slot, 'lancio');
+  }
+  learnt(slot, id) { this.get(slot)?.learned.add(id); }
+  lesson(p) { const i = LESSONS.findIndex((l) => !p.learned.has(l.id)); return i < 0 ? LESSONS.length : i; }
 }

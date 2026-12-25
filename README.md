@@ -22,10 +22,27 @@ Apri http://localhost:3000 sullo schermo grande. Computer e telefoni devono star
 | Colpisci | F | Pugno, pugno, calcio; in aria calcio volante; con un'arma la usa |
 | Para | G | Ferma i colpi davanti; al momento giusto stordisce o rimanda i proiettili |
 | Lancia | H | Scaglia l'arma; vicino a un'altra arma la scambia |
+| Due colpetti di levetta dalla stessa parte | Due volte A o D | Schivata: uno scatto in cui non ti colpisce niente |
+| Tieni premuto Colpisci, poi lascia | F tenuto | Colpo caricato (mani nude, spada, mazza): più forte e sfonda la guardia |
+| Pausa | P o Esc | Ferma la partita per tutti; chiunque può riprenderla |
 
 Le armi si raccolgono passandoci sopra. Se il round va per le lunghe suona la campanella e sale l'inchiostro rosso.
 
 Dal pulsante in alto a destra sul telefono si aprono le **impostazioni**: levetta a sinistra o a destra, sensibilità, grandezza e distanza dei pulsanti, vibrazione. Restano salvate su quel telefono.
+
+## Furia
+
+Ogni giocatore ha una barra che si riempie con il danno che fa (servono 140 punti) e resta carica da un round all'altro. Quando è piena, il primo colpo **a mani nude** che va a segno toglie il 90% della vita e la svuota. Con un'arma in mano non scatta: prima va lanciata. Chi para si salva, ma resta con la guardia rotta.
+
+## Oggetti pazzi
+
+Cadono insieme alle armi, su macchia rosa: **gomma** (cancella righelli e matite per qualche secondo), **colla** (chi ci passa resta appiccicato), **calamita** (strappa le armi agli avversari e le attira), **caffè** (corri e picchi più in fretta).
+
+## Prima di iniziare
+
+- **Regole**: punti per vincere, Penne contro Matite (squadre, senza fuoco amico), oggetti pazzi, replay.
+- **Disegna un'arena**: blocchi, righelli, matite, compassi e partenze; si salva da sola in quel browser e compare come modalità «Le mie».
+- **Disegna la faccia**: sul telefono, col dito, quando crei l'omino.
 
 ## Modalità
 
@@ -37,12 +54,14 @@ Dal pulsante in alto a destra sul telefono si aprono le **impostazioni**: levett
 
 ## Online, senza server
 
-`web/` è un sito statico: pubblicato in HTTPS, telefoni e schermo si collegano direttamente via WebRTC. Il servizio pubblico PeerJS serve solo a farli incontrare. A ogni push su `main` il workflow `pages.yml` esegue i test e aggiorna il sito.
+`web/` è un sito statico: pubblicato in HTTPS, telefoni e schermo si collegano direttamente via WebRTC. Il servizio pubblico PeerJS serve solo a farli incontrare. Con molti giocatori conviene un server proprio: `server.js` serve il gioco e smista i messaggi, senza passare da PeerJS. Ci sono già `Dockerfile` e `render.yaml` per metterlo online; funziona anche dietro HTTPS. In questo modo i comandi passano dal server, quindi va scelto vicino a chi gioca.
+
+A ogni push su `main` il workflow `pages.yml` esegue i test e aggiorna il sito.
 
 ## Com'è fatto
 
-- `web/js/sim.js` regole e fisica, senza grafica; `arenas.js` arene; `match.js` round e punteggi; `bot.js` bot
-- `web/js/render.js`, `stickman.js`, `audio.js` disegno e suoni
+- `web/js/sim.js` regole e fisica, senza grafica; `arenas.js` arene; `match.js` round e punteggi; `bot.js` bot; `replay.js` replay; `pagella.js` voti e titoli; `custom.js` arene disegnate
+- `web/js/render.js`, `stickman.js`, `audio.js`, `music.js` disegno, suoni e musica; `editor.js` editor di arene
 - `web/js/main.js` schermo grande; `pad.js` telefono; `padlayout.js` disposizione dei comandi; `net.js` collegamento (WebSocket o WebRTC)
 - `server.js` server locale, riutilizzabile così com'è dentro l'app Mac
 

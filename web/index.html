@@ -22,17 +22,37 @@
       <div class="barra">
         <button class="btn" id="b-bot">Aggiungi un bot</button>
         <button class="btn" id="b-key">Gioca con la tastiera</button>
-        <button class="btn" id="b-target">Vince chi arriva a 5</button>
+        <button class="btn" id="b-regole" aria-expanded="false">Regole</button>
+        <button class="btn" id="b-arene">Disegna un’arena</button>
         <button class="btn forte" id="b-start">Inizia la partita</button>
       </div>
     </section>
+    <section class="foglietto" id="regole" role="dialog" aria-label="Regole" hidden>
+      <h2>Regole</h2>
+      <fieldset><legend>Vince chi arriva a</legend><div data-regola="target"><button class="btn" data-v="3">3 punti</button><button class="btn" data-v="5">5 punti</button><button class="btn" data-v="10">10 punti</button></div></fieldset>
+      <fieldset><legend>Squadre</legend><div data-regola="teams"><button class="btn" data-v="0">Tutti contro tutti</button><button class="btn" data-v="1">Penne contro Matite</button></div></fieldset>
+      <fieldset><legend>Oggetti pazzi</legend><div data-regola="crazy"><button class="btn" data-v="1">Sì</button><button class="btn" data-v="0">Solo armi</button></div></fieldset>
+      <fieldset><legend>Replay del colpo decisivo</legend><div data-regola="replays"><button class="btn" data-v="1">Sì</button><button class="btn" data-v="0">No</button></div></fieldset>
+      <button class="btn forte" id="b-regole-ok">Fatto</button>
+    </section>
+    <section id="editor" aria-label="Editor di arene" hidden>
+      <div class="ed-riga"><input id="ed-nome" type="text" maxlength="24" aria-label="Nome dell’arena" autocomplete="off" spellcheck="false"><select id="ed-lista" aria-label="Le mie arene"></select><button class="btn" id="ed-nuova">Nuova</button><button class="btn" id="ed-elimina">Elimina</button><button class="btn" id="ed-annulla">Annulla</button>
+        <label>Sfondo <select id="ed-tema"></select></label><label><input type="checkbox" id="ed-chiusa"> Chiusa, non si cade</label><label><input type="checkbox" id="ed-ink"> Inchiostro sotto</label>
+        <span class="ed-fine"><button class="btn" id="ed-fatto">Fatto</button><button class="btn forte" id="ed-gioca">Gioca qui</button></span></div>
+      <div class="ed-riga" id="ed-strumenti" role="toolbar" aria-label="Pezzi"></div>
+      <p id="ed-nota" role="status"></p>
+    </section>
+    <section class="foglietto" id="pausa" role="dialog" aria-label="Pausa" hidden>
+      <h2>Pausa</h2><p id="pausa-chi"></p>
+      <div class="riga"><button class="btn forte" id="b-riprendi">Riprendi</button><button class="btn" id="b-lascia">Torna in classe</button></div>
+    </section>
     <section class="finale" id="finale" hidden>
       <h2 id="fin-t"></h2>
-      <table><thead><tr><th>Giocatore</th><th>Vittorie</th><th>KO</th></tr></thead><tbody id="fin-r"></tbody></table>
+      <table><thead><tr><th>Voto</th><th>Giocatore</th><th>Vittorie</th><th>KO</th><th>Danni</th></tr></thead><tbody id="fin-r"></tbody></table>
       <div class="riga"><button class="btn forte" id="b-again">Rivincita</button><button class="btn" id="b-lobby">Torna in classe</button></div>
     </section>
     <p class="avviso" id="avviso" role="status" hidden></p>
-    <div class="angolo"><button class="btn" id="b-quit" hidden>Interrompi</button><button class="btn" id="b-snd" aria-pressed="true">Audio sì</button><button class="btn" id="b-full">Schermo intero</button></div>
+    <div class="angolo"><button class="btn" id="b-skip" hidden>Salta il replay</button><button class="btn" id="b-pause" hidden>Pausa</button><button class="btn" id="b-mus" aria-pressed="true">Musica sì</button><button class="btn" id="b-snd" aria-pressed="true">Effetti sì</button><button class="btn" id="b-full">Schermo intero</button></div>
   </div>
 </main>
 <script type="module" src="js/main.js"></script>

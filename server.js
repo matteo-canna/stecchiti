@@ -37,6 +37,7 @@ export function createServer() {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ app: 'stecchiti', lan: ip ? `http://${ip}:${port}` : null }));
       return;
     }
+    if (p === '/salute') { res.writeHead(200, { 'content-type': 'text/plain' }).end('ok'); return; } // per i servizi di hosting
     if (p.endsWith('/')) p += 'index.html';
     const file = path.join(ROOT, p);
     if (!file.startsWith(ROOT + path.sep) || !MIME[path.extname(file)]) { res.writeHead(404).end('Non trovato'); return; }
@@ -46,7 +47,7 @@ export function createServer() {
     } catch { res.writeHead(404).end('Non trovato'); }
   });
 
-  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
+  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 8192 });
   const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(typeof o === 'string' ? o : JSON.stringify(o)); };
 
   wss.on('connection', (ws, req) => {

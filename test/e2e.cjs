@@ -32,11 +32,14 @@ const ok = (t) => console.log(`  ok  [${mode}] ${t}`);
 
     const phone = async (name) => {
       const { defaultBrowserType, ...d } = devices['iPhone 13 landscape']; const c = await prep(await browser.newContext(d)), p = await c.newPage(); watch(p, name); p.setDefaultTimeout(15000);
-      await p.goto(url); await p.waitForSelector('#p-crea:not([hidden])'); await p.fill('#nome', name); await p.click('#b-entra'); return p;
+      await p.goto(url); await p.waitForSelector('#p-crea:not([hidden])'); await p.fill('#nome', name);
+      if (name === 'Anna') { await p.click('#b-disegna'); const r = await p.locator('#tela').boundingBox(); await p.mouse.move(r.x + r.width * 0.3, r.y + r.height * 0.3); await p.mouse.down(); await p.mouse.move(r.x + r.width * 0.7, r.y + r.height * 0.4, { steps: 6 }); await p.mouse.up(); await p.click('#d-fatto'); }
+      await p.click('#b-entra'); return p;
     };
     const [a, b] = await Promise.all([phone('Anna'), phone('Bruno')]);
     await until(() => __stecchiti.match.players.length === 2); await a.waitForSelector('#comandi:not([hidden])'); await b.waitForSelector('#comandi:not([hidden])');
     assert.equal(await S(() => new Set(__stecchiti.match.players.map((p) => p.ink)).size), 2); ok('due telefoni entrano, con inchiostri diversi');
+    assert.ok(await S(() => { const [x, y] = ['Anna', 'Bruno'].map((n) => __stecchiti.match.players.find((p) => p.name === n)); return x.art.s[0].length > 7 && y.art === null; })); ok('la faccia disegnata sul telefono arriva sullo schermo');
 
     // multitouch vero: levetta + salto insieme
     const slot = await S(() => __stecchiti.match.players.find((p) => p.name === 'Anna').slot);
@@ -51,7 +54,7 @@ const ok = (t) => console.log(`  ok  [${mode}] ${t}`);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [L2, { x: btn.x, y: btn.y, id: 2 }] });
     await until((s) => __stecchiti.match.sim.fighters.find((g) => g.slot === s).y < 740, slot);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await until((s) => Math.abs(__stecchiti.match.sim.fighters.find((g) => g.slot === s).vx) < 5, slot); ok('levetta e salto insieme muovono l’omino; al rilascio si ferma');
+    await until((s) => Math.abs(__stecchiti.match.sim.fighters.find((g) => g.slot === s).vx) < 5, slot); await a.waitForFunction(() => /Prova 2 di 7/.test(document.getElementById('prova').textContent)); ok('levetta e salto insieme muovono l’omino; al rilascio si ferma');
 
 
     // impostazioni: levetta a destra, poi il lato destro muove e il sinistro salta
@@ -74,12 +77,15 @@ const ok = (t) => console.log(`  ok  [${mode}] ${t}`);
     await a.click('text=Sono pronto'); await b.click('text=Sono pronto');
     await until(() => __stecchiti.match.phase === 'fight'); assert.ok(await S(() => !!__stecchiti.match.sim.arena.hint)); ok('tutti pronti: la partita parte da sola, in modalità difficile');
 
-    await S(() => { __stecchiti.match.get(__stecchiti.match.players[0].slot).wins = 2; });
+    await a.click('#b-pausa'); await until(() => __stecchiti.match.paused?.name === 'Anna'); await host.waitForSelector('#pausa:not([hidden])'); const t0 = await S(() => __stecchiti.match.sim.time);
+    await b.click('text=Riprendi'); await until((t) => __stecchiti.match.sim.time > t, t0); ok('pausa da un telefono, ripresa dall’altro');
+
+    await S(() => { __stecchiti.match.get(__stecchiti.match.players[0].slot).wins = 2; __stecchiti.match.sim.fighters[0].fury = 100; });
     await a.reload(); await a.waitForSelector('#comandi:not([hidden])');
     assert.deepEqual(await S(() => __stecchiti.match.players.map((p) => [p.name, p.connected]).sort()), [['Anna', true], ['Bruno', true]]); assert.equal(await S(() => __stecchiti.match.players[0].wins), 2); ok('telefono ricaricato: rientra nello stesso posto con i suoi punti');
 
     await S(() => { const m = __stecchiti.match; m.target = 3; m.sim.kill(m.sim.fighters[1], 'colpo'); });
-    await until(() => __stecchiti.match.phase === 'final'); await a.click('text=Rivincita'); await until(() => __stecchiti.match.phase === 'fight'); ok('vittoria, schermata finale e rivincita dal telefono');
+    await until(() => __stecchiti.match.phase === 'replay'); await b.click('text=Salta'); await until(() => __stecchiti.match.phase === 'final'); await a.waitForSelector('text=/Il tuo voto/'); await a.click('text=Rivincita'); await until(() => __stecchiti.match.phase === 'fight'); ok('vittoria, replay saltato, pagella e rivincita dal telefono');
 
     await host.reload(); await until(() => window.__stecchiti?.match.players.length === 2);
     assert.equal(await S(() => __stecchiti.net.url), real); assert.equal(await S(() => __stecchiti.match.mode), 'difficile'); ok('schermo ricaricato: stesso codice, i telefoni rientrano da soli');

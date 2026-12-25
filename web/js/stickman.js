@@ -1,4 +1,6 @@
 // Disegno dell'omino: posa procedurale, cappelli, armi. Usato sia dall'arena sia dal telefono.
+import { ART } from './looks.js';
+
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -80,7 +82,7 @@ export function pose(f, time) {
   return { head, neck: [nx, ny], sh: [sx, sy], hip: [hx, hy], k1: L1, k2: L2, e1: A1, e2: A2, hand: h1, wAng, tilt: lean * 0.025 };
 }
 
-export function drawPose(ctx, P, { color, paper, hat, facing, seed = 0, weapon = null, line = 6.2, ko = false, hurt = false }) {
+export function drawPose(ctx, P, { color, paper, hat, art = null, facing, seed = 0, weapon = null, line = 6.2, ko = false, hurt = false, fury = 0 }) {
   const j = (i) => jitter(seed + i * 3.7, 0.8);
   const seg = (ax, ay, bx, by, cx, cy, i) => { ctx.moveTo(ax, ay); ctx.lineTo(bx + j(i), by + j(i + 1)); ctx.lineTo(cx + j(i + 2), cy); };
   ctx.lineCap = ctx.lineJoin = 'round';
@@ -104,18 +106,37 @@ export function drawPose(ctx, P, { color, paper, hat, facing, seed = 0, weapon =
     ctx.beginPath();
     for (const ex of [-5, 5]) { ctx.moveTo(ex - 3, -4); ctx.lineTo(ex + 3, 2); ctx.moveTo(ex + 3, -4); ctx.lineTo(ex - 3, 2); }
     ctx.stroke();
-  } else {
+  } else if (!art || art.eyes) {
     const ex = facing * 4;
     ctx.beginPath();
     if (hurt) { ctx.moveTo(ex - 6, -3); ctx.lineTo(ex - 1, -1); ctx.moveTo(ex + 6, -3); ctx.lineTo(ex + 1, -1); ctx.stroke(); }
     else { ctx.arc(ex - 3.6, -1.5, 2.1, 0, TAU); ctx.arc(ex + 4, -1.5, 2.1, 0, TAU); ctx.fill(); }
   }
   drawHat(ctx, hat, color, paper, facing, seed);
+  if (art) drawArt(ctx, art, color, facing);
   ctx.restore();
   // braccio davanti e arma
   if (weapon && P.wAng !== null && P.hand) drawWeapon(ctx, weapon, P.hand[0], P.hand[1], P.wAng, color, paper);
   ctx.strokeStyle = color; ctx.lineWidth = line;
   ctx.beginPath(); seg(P.sh[0], P.sh[1], ...P.e1, 17); ctx.stroke();
+  if (fury) for (const e of [P.e2, P.e1]) { // pugni infuocati
+    const r = 9 + Math.sin(fury * 17) * 2; ctx.beginPath();
+    for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8 + fury * 3, q = i % 2 ? r : r * 1.75; ctx[i ? 'lineTo' : 'moveTo'](e[2] + Math.cos(a) * q, e[3] + Math.sin(a) * q); }
+    ctx.closePath(); ctx.fillStyle = '#ffd42e'; ctx.strokeStyle = '#e0263a'; ctx.lineWidth = 3; ctx.fill(); ctx.stroke();
+  }
+}
+
+// Il disegno fatto a mano dal giocatore, nello spazio della testa.
+export function drawArt(ctx, art, color, facing = 1) {
+  const k = 14.2 / ART.r;
+  ctx.save(); ctx.scale(facing * k, k); ctx.translate(-ART.cx, -ART.cy); ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = 6;
+  for (const t of art.s) {
+    ctx.strokeStyle = ART.colors[t[0]] || color; ctx.beginPath(); ctx.moveTo(t[1], t[2]);
+    if (t.length < 5) ctx.lineTo(t[1] + 0.1, t[2]);
+    for (let i = 3; i < t.length; i += 2) ctx.lineTo(t[i], t[i + 1]);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 export function drawHat(ctx, hat, color, paper, facing, seed = 0) {
@@ -147,6 +168,10 @@ export function drawWeapon(ctx, kind, x, y, ang, color, paper) {
   if (kind === 'pompa') { poly([[-20, -3], [-4, -8], [44, -8], [44, -2], [0, -1], [-19, 8]], paper); poly([[16, -2], [32, -2], [32, 4], [16, 4]], color); }
   if (kind === 'mitra') { poly([[-20, -8], [30, -8], [30, -1], [14, -1], [17, 13], [9, 13], [6, -1], [0, 8], [-6, 7], [-4, -1], [-20, 2]], paper); ctx.beginPath(); ctx.moveTo(30, -5); ctx.lineTo(42, -5); ctx.stroke(); }
   if (kind === 'bazooka') { poly([[-26, -13], [40, -13], [48, -18], [48, 4], [40, -1], [-26, -1], [-32, 3], [-32, -17]], paper); poly([[2, -1], [8, -1], [6, 9], [0, 9]], color); }
+  if (kind === 'gomma') { poly([[-4, -10], [14, -10], [14, 8], [-4, 8]], '#ff9db4'); poly([[14, -10], [30, -10], [30, 8], [14, 8]], '#5b8def'); }
+  if (kind === 'colla') { poly([[-6, -9], [22, -9], [22, 9], [-6, 9]], '#ffffff'); poly([[22, -6], [32, -2], [32, 2], [22, 6]], '#ff8a1f'); ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(14, 0); ctx.stroke(); }
+  if (kind === 'caffe') { poly([[-10, -10], [10, -10], [8, 10], [-8, 10]], '#ffffff'); ctx.beginPath(); ctx.arc(11, -1, 6, -1.4, 1.4); ctx.stroke(); ctx.fillStyle = '#7a4a21'; ctx.fillRect(-8, -8, 16, 5); ctx.beginPath(); for (const q of [-4, 4]) { ctx.moveTo(q, -15); ctx.quadraticCurveTo(q + 5, -20, q, -25); } ctx.stroke(); }
+  if (kind === 'calamita') { ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(-10, 10); ctx.lineTo(-10, 0); ctx.arc(0, 0, 10, Math.PI, 0); ctx.lineTo(10, 10); ctx.lineCap = 'butt'; ctx.stroke(); ctx.lineWidth = 7.5; ctx.strokeStyle = '#e0263a'; ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.strokeStyle = color; ctx.lineWidth = 2.4; for (const q of [-16, 4]) { ctx.fillRect(q, 7, 12, 8); ctx.strokeRect(q, 7, 12, 8); } }
   if (kind === 'bombe') { ctx.beginPath(); ctx.arc(8, -3, 10, 0, TAU); ctx.fillStyle = color; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(14, -11); ctx.quadraticCurveTo(18, -19, 24, -16); ctx.stroke(); }
   ctx.restore();
 }

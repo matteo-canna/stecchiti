@@ -1,0 +1,57 @@
+// Pagella di fine partita: voti e titoli ricavati da quello che ognuno ha combinato.
+export const newStats = () => ({ dmg: 0, bare: 0, taken: 0, parry: 0, falls: 0, alone: 0, dash: 0, jumps: 0, shots: 0, throws: 0, picks: 0, fury: 0, best: 0, heavy: 0 });
+
+/** Aggiorna le statistiche con un evento della lotta. `of(slot)` ritorna le statistiche del giocatore. */
+export function record(e, of) {
+  const me = e.slot !== undefined ? of(e.slot) : null, by = e.by !== undefined && e.by !== null && e.by !== e.slot ? of(e.by) : null;
+  if (e.type === 'hit') { if (me) me.taken += e.dealt; if (by) { by.dmg += e.dealt; by.best = Math.max(by.best, e.dealt); if (e.bare) by.bare += e.dealt; } }
+  if (!me) return;
+  if (e.type === 'parry') me.parry++;
+  if (e.type === 'ko' && e.cause === 'vuoto') { me.falls++; if (e.by === null) me.alone++; }
+  if (e.type === 'dash') me.dash++;
+  if (e.type === 'jump') me.jumps++;
+  if (e.type === 'shoot') me.shots++;
+  if (e.type === 'throw') me.throws++;
+  if (e.type === 'pickup' || e.type === 'item') me.picks++;
+  if (e.type === 'fury' && e.res === 'colpito') me.fury++;
+  if (e.type === 'swing' && e.heavy) me.heavy++;
+}
+
+// k: valore, min: soglia per meritarlo, unit: quanto vale "tanto". Vince chi si distingue di più.
+const TITLES = [
+  { t: 'Vola da solo', k: 'alone', min: 2, unit: 2, n: (v) => `${v} voli nel vuoto senza l’aiuto di nessuno.` },
+  { t: 'Furia scatenata', k: 'fury', min: 1, unit: 1.2, n: (v) => (v === 1 ? 'Un colpo della Furia andato a segno.' : `${v} colpi della Furia andati a segno.`) },
+  { t: 'Re delle parate', k: 'parry', min: 3, unit: 4, n: (v) => `${v} parate perfette.` },
+  { t: 'Mani di pietra', k: 'bare', min: 60, unit: 150, n: (v) => `${v} danni a mani nude.` },
+  { t: 'Grilletto facile', k: 'shots', min: 15, unit: 30, n: (v) => `${v} colpi sparati.` },
+  { t: 'Martello pneumatico', k: 'heavy', min: 3, unit: 6, n: (v) => `${v} colpi caricati.` },
+  { t: 'Lancia tutto', k: 'throws', min: 3, unit: 5, n: (v) => `${v} armi scagliate.` },
+  { t: 'Anguilla', k: 'dash', min: 6, unit: 14, n: (v) => `${v} schivate.` },
+  { t: 'Sacco da boxe', k: 'taken', min: 150, unit: 380, n: (v) => `${v} danni incassati.` },
+  { t: 'Cavalletta', k: 'jumps', min: 25, unit: 80, n: (v) => `${v} salti.` },
+  { t: 'Raccoglitutto', k: 'picks', min: 5, unit: 12, n: (v) => `${v} oggetti raccolti.` },
+];
+
+/** players: [{slot, wins, kos, st, champ}] -> Map(slot -> {voto, titolo, nota}) */
+export function pagella(players, target) {
+  const out = new Map(), maxDmg = Math.max(1, ...players.map((p) => p.st.dmg)), maxKo = Math.max(1, ...players.map((p) => p.kos));
+  const all = [];
+  for (const p of players) for (const T of TITLES) {
+    const v = Math.round(p.st[T.k]); if (v < T.min) continue;
+    const others = players.filter((q) => q !== p).map((q) => q.st[T.k]), lead = v / Math.max(1, ...others);
+    all.push({ p, T, v, score: (v / T.unit) * Math.min(2, lead) });
+  }
+  all.sort((a, b) => b.score - a.score);
+  const used = new Set();
+  for (const { p, T, v } of all) {
+    if (out.has(p.slot) || used.has(T.t)) continue;
+    used.add(T.t); out.set(p.slot, { titolo: T.t, nota: T.n(v) });
+  }
+  for (const p of players) {
+    const x = 4 + 3 * Math.min(1, p.wins / target) + 1.8 * (p.st.dmg / maxDmg) + (p.kos / maxKo) + Math.min(0.5, p.st.parry * 0.1) - Math.min(1, p.st.alone * 0.25);
+    const voto = Math.max(3, Math.min(10, Math.round((p.champ ? Math.max(8, x) : Math.min(9, x)) * 2) / 2));
+    out.set(p.slot, { titolo: 'Presente', nota: 'Ha risposto all’appello, ed è già qualcosa.', ...out.get(p.slot), voto });
+  }
+  return out;
+}
+export const votoText = (v) => (v % 1 ? `${Math.floor(v)}½` : String(v));

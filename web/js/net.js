@@ -81,7 +81,7 @@ export async function createHost(cb) {
       peer.on('connection', (dc) => {
         const id = n++;
         dc.on('open', () => { conns.set(id, dc); cb.onOpen(id); });
-        dc.on('data', (d) => { let m = d; if (typeof d === 'string') { if (d.length > 4096) return; try { m = JSON.parse(d); } catch { return; } } cb.onMsg(id, m); });
+        dc.on('data', (d) => { let m = d; if (typeof d === 'string') { if (d.length > 8192) return; try { m = JSON.parse(d); } catch { return; } } cb.onMsg(id, m); });
         const bye = () => { if (conns.delete(id)) cb.onClose(id); };
         dc.on('close', bye); dc.on('error', bye);
       });

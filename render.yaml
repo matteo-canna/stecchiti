@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: stecchiti
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /salute

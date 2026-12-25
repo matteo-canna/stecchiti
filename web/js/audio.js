@@ -52,6 +52,13 @@ export class Sfx {
       case 'throw': this.noise(0.16, 700, 1.4, 0.25, 'bandpass', 2000); break;
       case 'empty': case 'break': this.tone('square', 210, 120, 0.12, 0.12); break;
       case 'splash': this.noise(0.35, 500, 0.8, 0.5, 'bandpass', 1500); break;
+      case 'dash': this.noise(0.16, 900, 1.2, 0.3, 'bandpass', 3400); break;
+      case 'charged': this.tone('square', 600, 1200, 0.1, 0.1); break;
+      case 'furyfull': [330, 415, 494, 660].forEach((n, i) => this.tone('sawtooth', n, n * 1.02, 0.14, 0.13, i * 0.06)); break;
+      case 'fury': if (e.res !== 'colpito') break; this.noise(0.9, 1800, 0.4, 1.1, 'lowpass', 50); this.tone('sine', 150, 24, 0.8, 1); this.tone('sawtooth', 880, 60, 0.5, 0.25); break;
+      case 'item': this.tone('triangle', 660, 1320, 0.14, 0.2); this.tone('triangle', 990, 1980, 0.16, 0.16, 0.1); break;
+      case 'erase': for (let i = 0; i < 4; i++) this.tone('sine', 700 + i * 120, 500, 0.05, 0.14, i * 0.05); break;
+      case 'blob': case 'glued': this.tone('sine', 260, 90, 0.16, 0.25); break;
       case 'crack': this.noise(0.08, 1800, 3, 0.3); break;
       case 'crumble': this.noise(0.25, 900, 0.8, 0.5, 'lowpass', 150); this.tone('square', 200, 70, 0.15, 0.15); break;
       case 'warn': this.tone('square', 1300, 1300, 0.05, 0.07); this.tone('square', 1300, 1300, 0.05, 0.07, 0.12); break;

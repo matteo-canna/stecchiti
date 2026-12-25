@@ -19,8 +19,21 @@
     <div><label for="nome">Nome</label><input type="text" id="nome" maxlength="12" autocomplete="off" spellcheck="false" enterkeyhint="done"></div>
     <fieldset><legend>Inchiostro</legend><div class="scelte" id="inks"></div></fieldset>
     <fieldset><legend>In testa</legend><div class="scelte" id="hats"></div></fieldset>
+    <div class="mano"><button type="button" class="btn" id="b-disegna">Disegna la faccia</button></div>
     <div><button class="entra" id="b-entra">Entra in classe</button> <span class="nota" id="nota" role="status"></span></div>
   </form>
+</div>
+<div class="foglio" id="p-disegna" hidden>
+  <div class="disegna">
+    <canvas id="tela" aria-label="Foglio per disegnare sulla testa"></canvas>
+    <div class="matite">
+      <h1>Disegna con il dito</h1>
+      <div class="scelte" id="colori"></div>
+      <label class="spunta"><input type="checkbox" id="d-occhi"> Tieni gli occhi</label>
+      <p class="nota" id="d-nota" role="status"></p>
+      <div class="fine"><button class="entra" id="d-fatto">Fatto</button><button class="btn" id="d-indietro">Annulla tratto</button><button class="btn" id="d-via">Cancella tutto</button></div>
+    </div>
+  </div>
 </div>
 <div class="foglio" id="p-imp" hidden>
   <form class="imp" id="f-imp">
@@ -37,9 +50,9 @@
 </div>
 <div id="comandi" hidden>
   <canvas id="tasti"></canvas>
-  <div class="testa"><span class="nome" id="t-nome"></span><div class="vita" role="img" aria-label="Vita"><i id="t-vita"></i></div><span id="t-vit"></span><span class="arma" id="t-arma"></span><button id="b-imp" aria-label="Impostazioni"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.8"/><circle cx="8" cy="17" r="2.8"/></svg></button></div>
+  <div class="testa"><span class="nome" id="t-nome"></span><div class="barre"><div class="vita" role="img" aria-label="Vita"><i id="t-vita"></i></div><div class="vita furia" id="b-furia" role="img" aria-label="Furia"><i id="t-furia"></i></div></div><span id="t-vit"></span><span class="arma" id="t-arma"></span><button id="b-pausa" aria-label="Pausa" hidden><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg></button><button id="b-imp" aria-label="Impostazioni"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.8"/><circle cx="8" cy="17" r="2.8"/></svg></button></div>
   <div id="bordi" aria-hidden="true"></div>
-  <div id="centro"></div>
+  <div id="mezzo"><div id="centro"></div><p id="prova" role="status" hidden></p></div>
 </div>
 <div class="velo" id="velo" role="status"><h2 id="v-t">Mi collego…</h2><p id="v-p"></p><button class="btn" id="v-b" hidden>Scrivi un altro codice</button></div>
 <script type="module" src="js/pad.js"></script>
