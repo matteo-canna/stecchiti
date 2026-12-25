@@ -1,0 +1,152 @@
+// Disegno dell'omino: posa procedurale, cappelli, armi. Usato sia dall'arena sia dal telefono.
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// Tremolio "a penna": cambia pochi fotogrammi al secondo.
+export function jitter(seed, amp = 0.9) {
+  const s = Math.sin(seed * 127.1) * 43758.5453;
+  return (s - Math.floor(s) - 0.5) * 2 * amp;
+}
+
+function ik(ax, ay, tx, ty, l, bend) {
+  let dx = tx - ax, dy = ty - ay, d = Math.hypot(dx, dy) || 0.01;
+  const max = l * 2;
+  if (d >= max) return [ax + dx / 2, ay + dy / 2, tx, ty]; // si allunga un filo: è un cartone animato
+  const h = Math.sqrt(l * l - (d / 2) * (d / 2));
+  return [ax + dx / 2 + (-dy / d) * h * bend, ay + dy / 2 + (dx / d) * h * bend, tx, ty];
+}
+
+/** f: {x,y,vx,vy,facing,onGround,runPhase,aimX,aimY,atk,blocking,stun,broken,weapon,wall,cheer} */
+export function pose(f, time) {
+  const F = f.facing, speed = clamp(Math.abs(f.vx) / 430, 0, 1.2), run = f.onGround && speed > 0.08;
+  const p = f.runPhase, breathe = Math.sin(time * 3.2 + f.slot) * 1.1;
+  let lean = run ? speed * 7 * Math.sign(f.vx) : 0;
+  let hx = f.x, hy = f.y - 35 + (run ? -Math.abs(Math.sin(p)) * 3 : breathe * 0.4);
+  let f1, f2;
+  if (run) {
+    const dir = Math.sign(f.vx) || F, a = 22 * Math.min(1, speed + 0.25);
+    f1 = [hx + dir * Math.cos(p) * a, f.y - Math.max(0, Math.sin(p)) * 15];
+    f2 = [hx - dir * Math.cos(p) * a, f.y - Math.max(0, -Math.sin(p)) * 15];
+  } else if (f.onGround) { f1 = [hx + F * 10, f.y]; f2 = [hx - F * 9, f.y]; }
+  else if (f.vy < 0) { f1 = [hx + F * 13, f.y - 17]; f2 = [hx - F * 11, f.y - 3]; lean = F * 3; }
+  else { f1 = [hx + F * 15, f.y - 8]; f2 = [hx - F * 14, f.y - 5]; }
+  if (f.wall) { f1 = [hx + f.wall * 15, f.y - 14]; f2 = [hx + f.wall * 13, f.y + 1]; }
+
+  let e = 0, a = f.atk;
+  if (a) {
+    const m = a.m;
+    if (a.t < m.start) e = -0.45 * (a.t / m.start);
+    else if (a.t < m.start + m.active) e = 1;
+    else e = 1 - (a.t - m.start - m.active) / m.rec;
+  }
+  if (a && a.m.pose !== 'calcio' && a.m.pose !== 'volante') lean += F * 7 * e;
+  if (a?.m.pose === 'calcio') lean -= F * 9 * Math.max(0, e);
+  if (f.stun > 0) lean -= F * 8;
+  if (f.broken > 0) lean = Math.sin(time * 9) * 7;
+
+  const nx = hx + lean, ny = hy - 25 + (f.onGround && !run ? breathe : 0);
+  const head = [nx + lean * 0.35, ny - 14];
+  const sx = nx, sy = ny + 4;
+  let h1, h2, wAng = null;
+  if (run) { h1 = [sx - F * Math.cos(p) * 17 + F * 5, sy + 17]; h2 = [sx + F * Math.cos(p) * 17 + F * 5, sy + 17]; }
+  else if (!f.onGround) { h1 = [sx + F * 24, sy + (f.vy > 0 ? -14 : 8)]; h2 = [sx - F * 22, sy + (f.vy > 0 ? -12 : 10)]; }
+  else { h1 = [sx + F * 15, sy + 18 + breathe]; h2 = [sx - F * 4, sy + 24 + breathe]; }
+
+  const w = f.weapon, gun = w && !['spada', 'mazza'].includes(w);
+  const ax = f.aimX, ay = f.aimY, ang = Math.atan2(ay, ax);
+  if (gun) {
+    h1 = [sx + ax * 23, sy + ay * 23 + 1]; wAng = ang;
+    if (w !== 'pistola' && w !== 'bombe') h2 = [sx + ax * 10, sy + ay * 10 + 6];
+  } else if (w) { h1 = [sx + F * 19, sy + 12]; wAng = F > 0 ? -1.0 : Math.PI + 1.0; }
+
+  if (a) {
+    if (a.m.pose === 'pugno1') h1 = [sx + ax * 34 * e, sy + ay * 34 * e + (e < 0 ? 6 : 0)];
+    if (a.m.pose === 'pugno2') h2 = [sx + ax * 35 * e, sy + ay * 35 * e + (e < 0 ? 6 : 0)];
+    if (a.m.pose === 'calcio') f1 = [hx + ax * 40 * Math.max(0.1, e), hy + ay * 38 * e - 6 * e + (1 - Math.max(0, e)) * 26];
+    if (a.m.pose === 'volante') { f1 = [hx + ax * 38 * Math.max(0.2, e), hy + ay * 34 * e + 8]; f2 = [hx + ax * 24, hy + ay * 24 + 16]; }
+    if (a.m.pose === 'fendente') {
+      const m = a.m, k = a.t < m.start ? -0.25 * (a.t / m.start) : a.t < m.start + m.active ? (a.t - m.start) / m.active : 1;
+      wAng = ang + F * lerp(-2.0, 0.9, k);
+      h1 = [sx + Math.cos(wAng) * 27, sy + Math.sin(wAng) * 27];
+      h2 = [sx + Math.cos(wAng) * 17, sy + Math.sin(wAng) * 17 + 3];
+    }
+  }
+  if (f.blocking) { h1 = [sx + F * 19, sy - 9]; h2 = [sx + F * 15, sy + 5]; if (w) wAng = F > 0 ? -1.45 : Math.PI + 1.45; }
+  if (f.cheer) { const b = Math.sin(time * 9) * 6; h1 = [sx + 17, sy - 29 + b]; h2 = [sx - 17, sy - 29 - b]; if (w) wAng = -Math.PI / 2; }
+
+  const L1 = ik(hx, hy, f1[0], f1[1], 18.5, -F), L2 = ik(hx, hy, f2[0], f2[1], 18.5, -F);
+  const A1 = ik(sx, sy, h1[0], h1[1], 16, F), A2 = ik(sx, sy, h2[0], h2[1], 16, F);
+  return { head, neck: [nx, ny], sh: [sx, sy], hip: [hx, hy], k1: L1, k2: L2, e1: A1, e2: A2, hand: h1, wAng, tilt: lean * 0.025 };
+}
+
+export function drawPose(ctx, P, { color, paper, hat, facing, seed = 0, weapon = null, line = 6.2, ko = false, hurt = false }) {
+  const j = (i) => jitter(seed + i * 3.7, 0.8);
+  const seg = (ax, ay, bx, by, cx, cy, i) => { ctx.moveTo(ax, ay); ctx.lineTo(bx + j(i), by + j(i + 1)); ctx.lineTo(cx + j(i + 2), cy); };
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.strokeStyle = color; ctx.lineWidth = line;
+  ctx.beginPath();
+  seg(P.sh[0], P.sh[1], ...P.e2, 1);
+  seg(P.hip[0], P.hip[1], ...P.k2, 5);
+  seg(P.neck[0], P.neck[1], (P.neck[0] + P.hip[0]) / 2, (P.neck[1] + P.hip[1]) / 2, P.hip[0], P.hip[1], 9);
+  seg(P.hip[0], P.hip[1], ...P.k1, 13);
+  ctx.stroke();
+  // testa
+  const [x, y] = P.head;
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(P.tilt || 0);
+  ctx.beginPath();
+  const at = (i) => { const a = (i / 9) * TAU, r = 14.2 + jitter(seed + (i % 9) * 1.3, 0.7); return [Math.cos(a) * r, Math.sin(a) * r]; };
+  for (let i = 0; i <= 9; i++) { const [ax, ay] = at(i), [bx, by] = at(i + 1); if (!i) ctx.moveTo((ax + bx) / 2, (ay + by) / 2); else ctx.quadraticCurveTo(ax, ay, (ax + bx) / 2, (ay + by) / 2); }
+  ctx.closePath(); ctx.fillStyle = paper; ctx.fill(); ctx.lineWidth = line * 0.85; ctx.stroke();
+  ctx.lineWidth = 2.6; ctx.fillStyle = color;
+  if (ko) {
+    ctx.beginPath();
+    for (const ex of [-5, 5]) { ctx.moveTo(ex - 3, -4); ctx.lineTo(ex + 3, 2); ctx.moveTo(ex + 3, -4); ctx.lineTo(ex - 3, 2); }
+    ctx.stroke();
+  } else {
+    const ex = facing * 4;
+    ctx.beginPath();
+    if (hurt) { ctx.moveTo(ex - 6, -3); ctx.lineTo(ex - 1, -1); ctx.moveTo(ex + 6, -3); ctx.lineTo(ex + 1, -1); ctx.stroke(); }
+    else { ctx.arc(ex - 3.6, -1.5, 2.1, 0, TAU); ctx.arc(ex + 4, -1.5, 2.1, 0, TAU); ctx.fill(); }
+  }
+  drawHat(ctx, hat, color, paper, facing, seed);
+  ctx.restore();
+  // braccio davanti e arma
+  if (weapon && P.wAng !== null && P.hand) drawWeapon(ctx, weapon, P.hand[0], P.hand[1], P.wAng, color, paper);
+  ctx.strokeStyle = color; ctx.lineWidth = line;
+  ctx.beginPath(); seg(P.sh[0], P.sh[1], ...P.e1, 17); ctx.stroke();
+}
+
+export function drawHat(ctx, hat, color, paper, facing, seed = 0) {
+  if (!hat) return;
+  ctx.save();
+  ctx.scale(facing, 1);
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 3; ctx.lineJoin = ctx.lineCap = 'round';
+  const poly = (pts, fill, close = true) => { ctx.beginPath(); pts.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x, y)); if (close) ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } ctx.stroke(); };
+  const wav = Math.sin(seed * 2.1) * 3;
+  if (hat === 1) { poly([[-9, -11], [-10, -33], [10, -33], [9, -11]], color); poly([[-17, -10], [17, -11]], null, false); ctx.strokeStyle = paper; poly([[-8, -16], [8, -16]], null, false); }
+  if (hat === 2) poly([[-12, -9], [-14, -27], [-6, -18], [0, -30], [6, -18], [14, -27], [12, -9]], '#ffd42e');
+  if (hat === 3) { ctx.lineWidth = 6; poly([[-13, -5], [13, -7]], null, false); ctx.lineWidth = 3.5; poly([[-13, -5], [-23, -8 + wav], [-32, -3 - wav]], null, false); poly([[-13, -4], [-21, 1 - wav], [-29, 6 + wav]], null, false); }
+  if (hat === 4) { poly([[-12, -7], [-19, -16], [-15, -27], [-10, -17], [-5, -13]], paper); poly([[12, -7], [19, -16], [15, -27], [10, -17], [5, -13]], paper); }
+  if (hat === 5) { ctx.beginPath(); ctx.arc(0, -5, 14, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.lineWidth = 4.5; poly([[8, -5], [25, -3]], null, false); }
+  if (hat === 6) poly([[-13, -6], [-19, -17], [-11, -15], [-11, -28], [-3, -18], [2, -32], [6, -18], [14, -24], [12, -9]], color);
+  if (hat === 7) { poly([[0, -14], [-13, -23], [-12, -8]], '#ff7bb0'); poly([[0, -14], [13, -23], [12, -8]], '#ff7bb0'); ctx.beginPath(); ctx.arc(0, -14.5, 3.4, 0, TAU); ctx.fillStyle = color; ctx.fill(); }
+  ctx.restore();
+}
+
+export function drawWeapon(ctx, kind, x, y, ang, color, paper) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(ang);
+  if (Math.cos(ang) < 0) ctx.scale(1, -1);
+  ctx.lineJoin = ctx.lineCap = 'round'; ctx.strokeStyle = color; ctx.lineWidth = 3;
+  const poly = (pts, fill) => { ctx.beginPath(); pts.forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo'](a, b)); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.stroke(); };
+  if (kind === 'spada') { poly([[8, -4], [58, -4], [69, 0], [58, 4], [8, 4]], paper); poly([[5, -11], [9, -11], [9, 11], [5, 11]], color); poly([[-8, -2.5], [5, -2.5], [5, 2.5], [-8, 2.5]], color); }
+  if (kind === 'mazza') { poly([[-9, -3], [18, -3.5], [52, -9], [60, -5], [60, 5], [52, 9], [18, 3.5], [-9, 3]], '#ffcf87'); ctx.beginPath(); ctx.moveTo(34, -1); ctx.lineTo(50, -2); ctx.stroke(); }
+  if (kind === 'pistola') { poly([[-4, -10], [26, -10], [26, -2], [6, -2], [3, 9], [-6, 8]], paper); }
+  if (kind === 'pompa') { poly([[-20, -3], [-4, -8], [44, -8], [44, -2], [0, -1], [-19, 8]], paper); poly([[16, -2], [32, -2], [32, 4], [16, 4]], color); }
+  if (kind === 'mitra') { poly([[-20, -8], [30, -8], [30, -1], [14, -1], [17, 13], [9, 13], [6, -1], [0, 8], [-6, 7], [-4, -1], [-20, 2]], paper); ctx.beginPath(); ctx.moveTo(30, -5); ctx.lineTo(42, -5); ctx.stroke(); }
+  if (kind === 'bazooka') { poly([[-26, -13], [40, -13], [48, -18], [48, 4], [40, -1], [-26, -1], [-32, 3], [-32, -17]], paper); poly([[2, -1], [8, -1], [6, 9], [0, 9]], color); }
+  if (kind === 'bombe') { ctx.beginPath(); ctx.arc(8, -3, 10, 0, TAU); ctx.fillStyle = color; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(14, -11); ctx.quadraticCurveTo(18, -19, 24, -16); ctx.stroke(); }
+  ctx.restore();
+}

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stecchiti!</title>
+<meta name="description" content="Picchiaduro per 2-4 giocatori: omini scarabocchiati su un quaderno, il telefono è il controller.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d3fc4'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'%3E%3Ccircle cx='16' cy='8' r='4'/%3E%3Cpath d='M16 12v9M16 21l-5 7M16 21l5 7M16 15l8-3M16 15l-7 4'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="arena">
+<main id="stage">
+  <canvas id="view" aria-label="Arena di gioco"></canvas>
+  <div id="ui">
+    <section id="lobby">
+      <div class="titolo"><h1>Stecchiti!</h1><p id="sottotitolo">Botte tra omini, da 2 a 4 giocatori</p></div>
+      <div class="passi"><h2 id="passi-t">Come si entra</h2><ol id="passi"><li>Inquadra il codice con la fotocamera del telefono</li><li>Disegna il tuo omino</li><li>Provalo qui sotto, poi premi «Sono pronto»</li></ol></div>
+      <div class="posti"><h2>In classe</h2><ul id="posti"></ul></div>
+      <div class="sotto-qr" id="sotto"><b id="codice"></b><span id="indirizzo">Cerco la rete…</span></div>
+      <p class="tasti" id="tasti" hidden>Tastiera: <b>WASD</b> muovi e mira, <b>Spazio</b> salta, <b>F</b> colpisci, <b>G</b> para, <b>H</b> lancia</p>
+      <div class="barra">
+        <button class="btn" id="b-bot">Aggiungi un bot</button>
+        <button class="btn" id="b-key">Gioca con la tastiera</button>
+        <button class="btn" id="b-target">Vince chi arriva a 5</button>
+        <button class="btn forte" id="b-start">Inizia la partita</button>
+      </div>
+    </section>
+    <section class="finale" id="finale" hidden>
+      <h2 id="fin-t"></h2>
+      <table><thead><tr><th>Giocatore</th><th>Vittorie</th><th>KO</th></tr></thead><tbody id="fin-r"></tbody></table>
+      <div class="riga"><button class="btn forte" id="b-again">Rivincita</button><button class="btn" id="b-lobby">Torna in classe</button></div>
+    </section>
+    <p class="avviso" id="avviso" role="status" hidden></p>
+    <div class="angolo"><button class="btn" id="b-quit" hidden>Interrompi</button><button class="btn" id="b-snd" aria-pressed="true">Audio sì</button><button class="btn" id="b-full">Schermo intero</button></div>
+  </div>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

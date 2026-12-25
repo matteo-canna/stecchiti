@@ -1,0 +1,64 @@
+// Effetti sonori sintetizzati: nessun file audio da caricare.
+export class Sfx {
+  constructor() { this.ctx = null; this.on = true; this.last = {}; }
+  unlock() {
+    if (!this.ctx) {
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return;
+      this.ctx = new C();
+      this.out = this.ctx.createDynamicsCompressor();
+      this.vol = this.ctx.createGain(); this.vol.gain.value = 0.5;
+      this.out.connect(this.vol).connect(this.ctx.destination);
+      const n = this.ctx.sampleRate, b = this.ctx.createBuffer(1, n, n), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      this.noiseBuf = b;
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+  }
+  noise(dur, freq, q, gain, type = 'bandpass', to = freq) {
+    const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noiseBuf; f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + dur);
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f).connect(g).connect(this.out); s.start(t, Math.random() * 0.5, dur + 0.02);
+  }
+  tone(type, a, b, dur, gain, delay = 0) {
+    const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, b), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.005); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(this.out); o.start(t); o.stop(t + dur + 0.02);
+  }
+  play(e) {
+    if (!this.ctx || !this.on || this.ctx.state !== 'running') return;
+    const now = performance.now();
+    if (now - (this.last[e.type] || 0) < 28) return;
+    this.last[e.type] = now;
+    switch (e.type) {
+      case 'jump': this.tone('triangle', e.dbl ? 330 : 240, e.dbl ? 620 : 470, 0.12, 0.16); break;
+      case 'land': this.noise(0.07, 240, 0.8, 0.25, 'lowpass', 90); break;
+      case 'swing': this.noise(0.11, e.weapon ? 1400 : 900, 1.2, 0.16, 'bandpass', 2600); break;
+      case 'hit': this.noise(0.1, 900 + e.dmg * 20, 0.7, 0.5, 'lowpass', 200); this.tone('sine', 170, 55, 0.14, 0.2 + Math.min(0.5, e.dmg / 50)); break;
+      case 'block': this.tone('square', 420, 300, 0.06, 0.12); this.noise(0.05, 2500, 2, 0.2); break;
+      case 'parry': this.tone('triangle', 1250, 1900, 0.22, 0.3); this.tone('sine', 1900, 2500, 0.3, 0.15, 0.03); break;
+      case 'guardbreak': this.tone('sawtooth', 500, 90, 0.4, 0.2); break;
+      case 'shoot':
+        if (e.weapon === 'bazooka') { this.noise(0.4, 500, 0.6, 0.5, 'lowpass', 1500); break; }
+        if (e.weapon === 'bombe') { this.tone('sine', 300, 520, 0.12, 0.2); break; }
+        this.noise(e.weapon === 'pompa' ? 0.24 : 0.1, 3200, 0.5, e.weapon === 'mitra' ? 0.32 : 0.55, 'lowpass', 300);
+        this.tone('square', e.weapon === 'pompa' ? 150 : 230, 50, 0.09, 0.22); break;
+      case 'explode': this.noise(0.7, 1400, 0.4, 1.1, 'lowpass', 60); this.tone('sine', 110, 28, 0.6, 0.9); break;
+      case 'ko': this.tone('sawtooth', 620, 70, 0.5, 0.22); this.noise(0.3, 700, 0.6, 0.5, 'lowpass', 80); break;
+      case 'pickup': this.tone('square', 520, 780, 0.07, 0.1); this.tone('square', 780, 1040, 0.08, 0.1, 0.07); break;
+      case 'throw': this.noise(0.16, 700, 1.4, 0.25, 'bandpass', 2000); break;
+      case 'empty': case 'break': this.tone('square', 210, 120, 0.12, 0.12); break;
+      case 'splash': this.noise(0.35, 500, 0.8, 0.5, 'bandpass', 1500); break;
+      case 'spark': this.noise(0.04, 3800, 2, 0.14); break;
+      case 'thud': this.noise(0.12, 300, 0.7, 0.5, 'lowpass', 70); break;
+      case 'tick': this.tone('square', 520, 510, 0.09, 0.14); break;
+      case 'go': this.tone('square', 1040, 1040, 0.28, 0.16); break;
+      case 'sudden': for (let i = 0; i < 9; i++) this.tone('square', i % 2 ? 1500 : 1750, i % 2 ? 1500 : 1750, 0.07, 0.12, i * 0.08); break;
+      case 'win': [523, 659, 784, 1047].forEach((n, i) => this.tone('square', n, n, 0.16, 0.13, i * 0.12)); break;
+      case 'spawn': case 'join': this.tone('triangle', 440, 880, 0.16, 0.2); break;
+    }
+  }
+}

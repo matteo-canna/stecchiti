@@ -1,0 +1,3 @@
+- PeerJS 1.5.5 (MIT) https://github.com/peers/peerjs
+- qrcode-generator 2.0.4 (MIT) https://github.com/kazuhikoarase/qrcode-generator
+- Font Londrina Solid e Patrick Hand (SIL Open Font License 1.1), via Fontsource

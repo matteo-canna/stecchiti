@@ -1,0 +1,23 @@
+{
+  "name": "stecchiti",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Picchiaduro multiplayer di omini stilizzati: lo schermo grande è l'arena, i telefoni sono i controller.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "e2e": "node test/e2e.cjs lan && node test/e2e.cjs p2p"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "jsqr": "^1.4.0",
+    "peer": "^1.0.2",
+    "pngjs": "^7.0.0"
+  }
+}
