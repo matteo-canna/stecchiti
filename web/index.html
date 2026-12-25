@@ -6,6 +6,7 @@
 <title>Stecchiti!</title>
 <meta name="description" content="Picchiaduro per 2-4 giocatori: omini scarabocchiati su un quaderno, il telefono è il controller.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d3fc4'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'%3E%3Ccircle cx='16' cy='8' r='4'/%3E%3Cpath d='M16 12v9M16 21l-5 7M16 21l5 7M16 15l8-3M16 15l-7 4'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="manifest" href="schermo.webmanifest"><link rel="apple-touch-icon" href="icone/180.png"><meta name="theme-color" content="#222736">
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="arena">
@@ -17,8 +18,8 @@
       <div class="scelta">
         <h2>Che si gioca</h2>
         <div id="giochi" role="group" aria-label="Che si gioca"></div>
-        <div class="dettaglio"><p id="gioco-nota"></p><button class="btn" id="b-mese" hidden></button><div id="profs" role="group" aria-label="Quale professore" hidden></div></div>
-        <fieldset class="modi"><legend>Difficoltà</legend><div id="modi"></div><p id="modo-nota"></p></fieldset>
+        <div class="dettaglio"><p id="gioco-nota"></p><button class="btn" id="b-mese" hidden></button><div id="profs" role="group" aria-label="Quale professore" hidden></div><button class="btn" id="b-umano" aria-pressed="false" hidden>Lo guida uno di voi, a turno</button></div>
+        <fieldset class="modi" id="modi-box"><legend>Difficoltà</legend><div id="modi"></div><p id="modo-nota"></p></fieldset>
       </div>
       <p class="invito" id="invito">Inquadra con il telefono</p>
       <div class="posti"><div class="capo-posti"><h2>In classe</h2><span id="quanti"></span><button class="btn" id="b-bot">+ Bot</button><button class="btn" id="b-key">+ Tastiera</button></div><ul id="posti"></ul><p id="pubblico" hidden></p></div>
@@ -55,6 +56,7 @@
     </section>
     <section class="foglietto" id="anno" role="dialog" aria-label="L’anno scolastico" hidden>
       <h2>L’anno scolastico</h2>
+      <div class="riga" id="anni" role="group" aria-label="Quale anno"><button type="button" class="btn" data-a="0">Primo anno</button><button type="button" class="btn" data-a="1">Secondo anno</button></div>
       <ol id="mesi"></ol>
       <div class="riga"><button class="btn forte" id="b-anno-ok">Fatto</button></div>
     </section>
@@ -81,11 +83,11 @@
     <section class="finale" id="finale" hidden>
       <h2 id="fin-t"></h2><p id="fin-s"></p>
       <table><thead><tr><th>Voto</th><th>Giocatore</th><th id="fin-v">Vittorie</th><th>KO</th><th>Danni</th><th id="fin-c">Punti</th></tr></thead><tbody id="fin-r"></tbody></table>
-      <div class="riga"><button class="btn forte" id="b-again">Rivincita</button><button class="btn" id="b-foto">Foto ricordo</button><button class="btn" id="b-lobby">Torna in classe</button></div>
+      <div class="riga"><button class="btn forte" id="b-again">Rivincita</button><button class="btn" id="b-aiuto" hidden>Riprovate con un aiuto</button><button class="btn" id="b-risultato" hidden>Copia il risultato</button><button class="btn" id="b-foto">Foto ricordo</button><button class="btn" id="b-lobby">Torna in classe</button></div>
     </section>
     <section class="foglietto" id="opzioni" role="dialog" aria-label="Opzioni" hidden>
       <h2>Opzioni</h2>
-      <div class="due-col"><button class="btn" id="b-mus" aria-pressed="true">Musica sì</button><button class="btn" id="b-snd" aria-pressed="true">Effetti sì</button><button class="btn" id="b-voce" aria-pressed="true">Telecronaca sì</button><button class="btn" id="b-full">Schermo intero</button></div>
+      <div class="due-col"><button class="btn" id="b-mus" aria-pressed="true">Musica sì</button><button class="btn" id="b-snd" aria-pressed="true">Effetti sì</button><button class="btn" id="b-voce" aria-pressed="true">Telecronaca sì</button><button class="btn" id="b-cam" aria-pressed="true">Telecamera sì</button><button class="btn" id="b-full">Schermo intero</button><button class="btn" id="b-lang" data-nt>English</button></div>
       <button class="btn forte" id="b-op-ok">Fatto</button>
     </section>
     <section class="foglietto foto" id="foto" role="dialog" aria-label="Foto ricordo" hidden></section>

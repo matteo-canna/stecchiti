@@ -2,8 +2,10 @@
 import { Match, GIOCHI, KING_GOAL, ZAINO_GOAL } from './match.js';
 import { Commento } from './commento.js';
 import { Diario } from './diario.js';
-import { ANNO, cleanAnno, reached } from './anno.js';
-import { PROFS } from './boss.js';
+import { ANNO, MESI, AIUTO_DOPO, cleanAnno, reached } from './anno.js';
+import { PROFS, MOSSE, MOSSE_NOMI, BOSS_SLOT } from './boss.js';
+import { cleanGiorno, dayKey, sfidaDelGiorno } from './giorno.js';
+import { Pezzi, decodeVoce } from './voce.js';
 import { showFoto } from './foto.js';
 import { Season } from './torneo.js';
 import { encodeArena, PUBLIC_URL } from './custom.js';
@@ -15,10 +17,12 @@ import { MODES } from './arenas.js';
 import { Music } from './music.js';
 import { Editor } from './editor.js';
 import { votoText } from './pagella.js';
-import { INKS, HATS, TEAMS, LESSONS, EMOTES, cleanTal, cleanName, cleanIndex, cleanArt } from './looks.js';
+import { INKS, HATS, VESTI, TEAMS, LESSONS, EMOTES, cleanTal, cleanName, cleanIndex, cleanArt } from './looks.js';
+import { tr, lang, setLang, watchPage } from './lingua.js';
 import qrcode from '../vendor/qrcode.mjs';
 
 const $ = (id) => document.getElementById(id);
+watchPage();
 const canvas = $('view'), renderer = new Renderer(canvas), sfx = new Sfx(), music = new Music(sfx);
 const store = { get(k) { try { return localStorage.getItem('stecchiti.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('stecchiti.' + k, v); } catch { /* fa niente */ } } };
 const pads = new Map(); // id connessione -> { slot, seen, last }
@@ -34,19 +38,20 @@ let gains = new Map(), ends = new Map(); // fine partita: punti presi e riassunt
 function closeMatch() {
   gains = sciolta() ? new Map() : season.close(match.players.map((p) => ({ id: idOf(p), name: p.name, ink: p.ink, bot: p.type === 'bot', team: p.team, champ: match.isChamp(p), wins: p.wins, kos: p.kos, dmg: p.st.dmg })));
   saveSeason();
-  if (match.gioco === 'anno' && match.bossWon) { anno.voti[match.mese] = Math.max(anno.voti[match.mese], match.votoMese); store.set('anno', JSON.stringify(anno)); }
+  if (match.gioco === 'anno') { const i = match.mese; if (match.bossWon) { anno.voti[i] = Math.max(anno.voti[i], match.votoMese); anno.persi[i] = 0; } else anno.persi[i]++; store.set('anno', JSON.stringify(anno)); }
+  if (match.gioco === 'giorno') { const g = oggi(); g.record = match.punti > g.best; g.best = Math.max(g.best, match.punti); g.tries++; store.set('giorno', JSON.stringify(g)); }
   diario.endMatch(match, [...pads.values()].filter((p) => p.slot !== null && p.rs?.length).map((p) => ({ avg: p.rs.reduce((a, b) => a + b, 0) / p.rs.length, max: Math.max(...p.rs) })), fotogramma); store.set('diario', JSON.stringify(diario.list));
   const primi = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v)]).sort((a, b) => b[1] - a[1]).slice(0, 8));
-  ends = new Map(match.players.map((p) => [p.slot, { id: match.id, vinto: match.isChamp(p), ko: p.kos, danni: Math.round(p.st.dmg), furia: p.st.fury, parate: p.st.parry, schivate: p.st.dash, versi: p.st.emo, voto: match.grades?.get(p.slot)?.voto ?? 0, armi: primi(p.st.w), vittime: primi(p.st.v), prof: match.sfida?.tipo === 'boss' && match.bossWon === true, torneo: !sciolta() && season.over && season.tour.rows[0]?.id === idOf(p) }]));
+  ends = new Map(match.players.map((p) => [p.slot, { id: match.id, vinto: match.isChamp(p), ko: p.kos, danni: Math.round(p.st.dmg), furia: p.st.fury, parate: p.st.parry, schivate: p.st.dash, versi: p.st.emo, mani: Math.round(p.st.bare), zaini: p.st.zaini, mese: match.gioco === 'anno' && match.bossWon === true, voto: match.grades?.get(p.slot)?.voto ?? 0, armi: primi(p.st.w), vittime: primi(p.st.v), prof: match.sfida?.tipo === 'boss' && match.isChamp(p) && p.slot !== match.umano, torneo: !sciolta() && season.over && season.tour.rows[0]?.id === idOf(p) }]));
 }
 // ---------- telecronaca: voce del browser, se parla italiano, e scritta in basso
-const cronaca = new Commento(), voce = { on: true };
+const cronaca = new Commento(Math.random, lang), voce = { on: true };
 let detto = { t: 0, pri: 0 };
 function racconta(r, anyway = false) {
   if (!r || !voce.on) return;
   const now = performance.now(), age = now - detto.t; if (!anyway && age < (r.pri > detto.pri ? 900 : r.pri === 3 ? 1800 : 3600)) return;
   detto = { t: now, pri: r.pri }; $('detto').textContent = r.text; $('detto').hidden = false; clearTimeout(racconta.off); racconta.off = setTimeout(() => { $('detto').hidden = true; }, 2600);
-  const S = window.speechSynthesis, v = S?.getVoices().find((q) => /^it/i.test(q.lang)); if (!v || !sfx.ctx) return;
+  const S = window.speechSynthesis, v = S?.getVoices().find((q) => q.lang.toLowerCase().startsWith(lang())); if (!v || !sfx.ctx) return;
   S.cancel(); const u = new SpeechSynthesisUtterance(r.text); u.voice = v; u.lang = v.lang; u.rate = 1.15; u.pitch = 1.05; u.volume = 0.95; S.speak(u);
 }
 let editor = null;
@@ -58,7 +63,7 @@ const match = new Match({
     if (e.type === 'furyfull') buzz(e.slot, 180, 'furia');
     if (e.type === 'charged') buzz(e.slot, 25, 'carica');
     if (e.type === 'hit') buzz(e.slot, Math.min(90, 20 + e.dmg * 2), 'colpo');
-    if (e.type === 'ko') buzz(e.slot, 250, 'ko');
+    if (e.type === 'ko') { buzz(e.slot, 250, 'ko'); const by = e.by !== null ? match.get(e.by >= 90 && match.umano !== null ? match.umano : e.by) : null; if (by?.urlo) sfx.voce(by.urlo); }
     if (e.type === 'parry') buzz(e.slot, 30, 'parata');
   },
   onPhase(p) {
@@ -79,7 +84,7 @@ const match = new Match({
   },
   onPlayers: () => queueMicrotask(refresh),
 });
-renderer.setSim(match.sim);
+renderer.setSim(match.sim); match.nomeBot = tr;
 
 // ---------- telefoni
 const padOf = (slot) => { for (const [id, p] of pads) if (p.slot === slot) return id; return null; };
@@ -95,21 +100,23 @@ function onMsg(c, m) {
   switch (m.t) {
     case 'ping': pad.rtt = Number.isFinite(m.r) ? Math.min(5000, Math.max(0, m.r)) : null; if (pad.rtt !== null) (pad.rs ||= []).push(pad.rtt); net.send(c, { t: 'pong', n: m.n }); break;
     case 'foto': if (match.phase === 'final') net.send(c, { t: 'foto', d: fotoData() }); break;
+    case 'dove': if (pl && !(pad.seen - pad.dove < 900)) { pad.dove = pad.seen; renderer.spot(pl.slot); } break;
+    case 'voce': if (pl) { if (m.n === 0) { pl.urlo = null; break; } const t = (pad.pz ||= new Pezzi()).add(m.i, m.n, m.d); if (t) pl.urlo = decodeVoce(t); } break;
     case 'emo': if (pl) match.emote(pl.slot, String(m.v)); break;
     case 'guarda': if (!pl) { pad.crowd = true; pad.last = ''; match.crowd.add(c); refresh(); } break;
     case 'voto': match.vote(pl ? 'p' + pl.slot : c, m.id, m.i); break;
     case 'tifo': if (pad.crowd && !(pad.seen - pad.tifo < 500)) { pad.tifo = pad.seen; const e = { type: 'tifo', v: !!m.v }; renderer.onEvent(e, match); sfx.play(e); } break;
     case 'in': if (pl) match.input(pl.slot, m.x, m.y, m.b); break;
     case 'join': {
-      const pid = String(m.pid || '').slice(0, 40), name = cleanName(m.name) || 'Anonimo', hat = cleanIndex(m.hat, HATS.length), ink = cleanIndex(m.ink, INKS.length), art = cleanArt(m.art), tal = cleanTal(m.tal);
+      const pid = String(m.pid || '').slice(0, 40), name = cleanName(m.name) || 'Anonimo', hat = cleanIndex(m.hat, HATS.length), ink = cleanIndex(m.ink, INKS.length), art = cleanArt(m.art), tal = cleanTal(m.tal), veste = cleanIndex(m.veste, VESTI.length);
       if (!pid) return;
       let p = match.players.find((q) => q.pid === pid);
       if (p) { // rientro dopo una disconnessione, o cambio d'aspetto
         const old = padOf(p.slot); if (old !== null && old !== c) { pads.get(old).slot = null; net.close(old); }
-        p.connected = true; if (!m.back) { p.name = name; p.hat = hat; p.art = art; p.tal = tal; p.ink = match.freeInk(ink, p.slot); }
+        p.connected = true; if (!m.back) { p.name = name; p.hat = hat; p.art = art; p.tal = tal; p.veste = veste; p.ink = match.freeInk(ink, p.slot); }
       } else {
         if (m.back) { hello(c); net.send(c, { t: 'fuori' }); return; }
-        p = match.add({ type: 'phone', name, ink, hat, art, tal, pid });
+        p = match.add({ type: 'phone', name, ink, hat, art, tal, veste, pid });
         if (!p) { net.send(c, { t: 'pieno' }); return; }
         sfx.play({ type: 'join' });
       }
@@ -117,7 +124,7 @@ function onMsg(c, m) {
       refresh(); break;
     }
     case 'pronto': if (pl && match.phase === 'lobby') { pl.ready = !!m.v; refresh(); match.checkReady(); } break;
-    case 'ancora': if (pl && match.phase === 'final') again(); break;
+    case 'ancora': if (pl && match.phase === 'final') again(!!m.aiuto && canHelp()); break;
     case 'classe': if (pl && (match.phase === 'final' || match.paused)) backToLobby(); break;
     case 'pausa': if (pl) { if (m.v) match.pause(pl.name); else match.resume(); } break;
     case 'salta': if (pl) match.skipReplay(); break;
@@ -149,9 +156,9 @@ function pushState() {
       if (j !== pad.last) { pad.last = j; net.send(c, s); }
       continue;
     }
-    const f = match.sim.fighters.find((g) => g.slot === p.slot);
+    const capo = p.slot === match.umano, f = match.sim.fighters.find((g) => g.slot === (capo ? BOSS_SLOT : p.slot));
     const champ = match.champion !== null && match.champion !== undefined ? match.get(match.champion) : null;
-    const s = { t: 'stato', fase: match.phase, nome: p.name, ink: p.ink, hat: p.hat, pronto: p.ready, hp: f ? Math.ceil((f.hp * 100) / f.hpMax) : 0, vivo: !!f?.alive, arma: f?.weapon?.kind ?? null, colpi: f?.weapon?.ammo ?? 0, vit: match.phase === 'lobby' ? '' : match.coop ? `Vite: ${match.sim.lives ?? 0}` : match.gioco === 'cattedra' ? `${p.wins} di ${match.goal} s` : match.gioco === 'zaino' ? `${p.wins} di ${match.goal}` : punti(p.wins), torna: !!f?.back && !f.alive, spettro: !!f?.ghost, zaino: match.phase === 'fight' && !!f && match.sim.carries(f), guida: match.guida && (match.phase === 'count' || (match.phase === 'fight' && match.sim.time < 7)) ? match.sim.arena.hint : null, servono: match.coop ? 1 : 2, n: match.active().length, esito: match.phase !== 'final' ? null : match.coop ? esitoSfida() : match.isChamp(p) ? (p.team !== null ? 'Avete vinto voi!' : 'Hai vinto tu!') : champ ? `Vince ${champ.team !== null ? 'la squadra ' + TEAMS[champ.team].name : champ.name}.` : '', io: match.isChamp(p), furia: Math.floor(f?.fury ?? p.fury), pausa: match.paused?.name ?? null, prova: match.phase === 'lobby' ? match.lesson(p) : null, squadra: p.team, voto: match.phase === 'final' && match.grades?.has(p.slot) ? { v: votoText(match.grades.get(p.slot).voto), t: match.grades.get(p.slot).titolo, n: match.grades.get(p.slot).nota } : null, urna: match.canVote(p) ? urn('p' + p.slot) : null, serie: match.phase === 'final' ? standing(p) : null, ancora: match.phase === 'final' ? againText() : null, fine: match.phase === 'final' ? ends.get(p.slot) ?? null : null, used: usedInks() };
+    const s = { t: 'stato', fase: match.phase, nome: p.name, ink: p.ink, hat: p.hat, pronto: p.ready, hp: f ? Math.ceil((f.hp * 100) / f.hpMax) : 0, vivo: !!f?.alive, arma: capo ? null : f?.weapon?.kind ?? null, mosse: capo ? MOSSE[match.profKind].map((k) => MOSSE_NOMI[k]) : null, pronte: capo ? match.boss?.ready() ?? 0 : 0, aiuto: canHelp(), risultato: match.phase === 'final' && match.gioco === 'giorno' ? risultato() : null, colpi: f?.weapon?.ammo ?? 0, vit: match.phase === 'lobby' ? '' : match.coop ? `Vite: ${match.sim.lives ?? 0}` : match.gioco === 'cattedra' ? `${p.wins} di ${match.goal} s` : match.gioco === 'zaino' ? `${p.wins} di ${match.goal}` : punti(p.wins), torna: !!f?.back && !f.alive, spettro: !!f?.ghost, zaino: match.phase === 'fight' && !!f && match.sim.carries(f), guida: match.guida && (match.phase === 'count' || (match.phase === 'fight' && match.sim.time < 7)) ? match.sim.arena.hint : null, servono: needed(), n: match.active().length, esito: match.phase !== 'final' ? null : match.coop ? (capo ? (match.bossWon ? 'La classe ti ha mandato al tappeto!' : 'Hai vinto tu! Classe bocciata.') : esitoSfida()) : match.isChamp(p) ? (p.team !== null ? 'Avete vinto voi!' : 'Hai vinto tu!') : champ ? `Vince ${champ.team !== null ? 'la squadra ' + TEAMS[champ.team].name : champ.name}.` : '', io: match.isChamp(p), furia: Math.floor(f?.fury ?? p.fury), pausa: match.paused?.name ?? null, prova: match.phase === 'lobby' ? match.lesson(p) : null, squadra: p.team, voto: match.phase === 'final' && match.grades?.has(p.slot) ? { v: votoText(match.grades.get(p.slot).voto), t: match.grades.get(p.slot).titolo, n: match.grades.get(p.slot).nota } : null, urna: match.canVote(p) ? urn('p' + p.slot) : null, serie: match.phase === 'final' ? standing(p) : null, ancora: match.phase === 'final' ? againText() : null, fine: match.phase === 'final' ? ends.get(p.slot) ?? null : null, used: usedInks() };
     const j = JSON.stringify(s);
     if (j !== pad.last) { pad.last = j; net.send(c, s); }
   }
@@ -159,14 +166,24 @@ function pushState() {
 
 const urn = (who) => (match.ballot ? { id: match.ballot.id, o: match.ballot.o, m: match.ballot.votes.get(who) ?? null } : null);
 const punti = (n) => `${n} ${n === 1 ? 'punto' : 'punti'}`;
+const needed = () => (match.gioco === 'prof' && match.profUmano ? 2 : match.coop ? 1 : 2);
+const canHelp = () => match.phase === 'final' && match.gioco === 'anno' && match.bossWon === false && anno.persi[match.mese] >= AIUTO_DOPO;
+let giorno = cleanGiorno(store.get('giorno'));
+function oggi() { if (giorno.key !== dayKey()) giorno = cleanGiorno(null); return giorno; }
+function risultato() {
+  const M = match.sfida, data = new Date().toLocaleDateString(lang() === 'en' ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'long' }), muts = M.mut.map((k) => tr(MUTATORS[k].name)).join(' + '), n = match.players.filter((p) => p.type !== 'bot').length;
+  return `${tr('Stecchiti!')} ${tr('Sfida del giorno')}, ${data} (${muts})\n${tr(`${match.punti} punti`)}, ${tr(`in ${n}`)}. ${tr('Fate di meglio:')} ${location.protocol === 'https:' ? location.origin + location.pathname : PUBLIC_URL}`;
+}
+const primo = () => match.mese < MESI;
 function esitoSfida() {
   const w = match.bossWon, M = match.sfida;
-  if (match.gioco === 'anno') return w ? `${M.mese} superato con ${votoText(match.votoMese)}!${match.mese === ANNO.length - 1 ? ' Buone vacanze!' : ''}` : `Bocciati! ${M.mese} si ripete.`;
-  return w ? `Promossi! ${PROFS[M.prof].name} è al tappeto.` : `Bocciati! Vince ${PROFS[M.prof].name}.`;
+  if (match.gioco === 'giorno') return `${match.punti} punti. ${oggi().record ? 'È il vostro record di oggi!' : `Il vostro record di oggi: ${oggi().best}.`}`;
+  if (match.gioco === 'anno') return w ? `${M.mese} superato con ${votoText(match.votoMese)}!${match.mese % MESI === MESI - 1 ? ' Buone vacanze!' : ''}` : `Bocciati! ${M.mese} si ripete.`;
+  const chi = match.prof?.chi || PROFS[M.prof].name; return w ? `Promossi! ${chi} è al tappeto.` : `Bocciati! Vince ${chi}.`;
 }
 // Ancora una: nell'anno scolastico, se è andata bene, si passa al mese dopo.
-function again() { if (match.gioco === 'anno' && match.bossWon && match.mese < ANNO.length - 1) match.mese++; match.guida = false; match.start(); }
-const againText = () => (match.gioco === 'anno' ? (!match.bossWon ? 'Riprova' : match.mese < ANNO.length - 1 ? `Avanti: ${ANNO[match.mese + 1].mese}` : 'Rifai gli esami') : !season.tour || sciolta() ? 'Rivincita' : season.over ? 'Nuovo torneo' : 'Prossima partita');
+function again(help = false) { match.aiuto = help === true; if (match.gioco === 'anno' && match.bossWon && match.mese < ANNO.length - 1) match.mese++; match.guida = false; match.start(); }
+const againText = () => (match.gioco === 'anno' ? (!match.bossWon ? 'Riprova' : match.mese === MESI - 1 ? 'Avanti: secondo anno' : match.mese < ANNO.length - 1 ? `Avanti: ${ANNO[match.mese + 1].mese}` : 'Rifai gli esami') : match.gioco === 'giorno' ? 'Riprovate' : !season.tour || sciolta() ? 'Rivincita' : season.over ? 'Nuovo torneo' : 'Prossima partita');
 function standing(p) {
   const w = sciolta() ? null : season.place(idOf(p)); if (!w) return null;
   if (season.over) return w.pos === 1 ? 'Hai vinto il torneo!' : `Torneo finito: sei ${w.pos}° con ${punti(w.pts)}`;
@@ -203,10 +220,11 @@ function refresh() {
   const n = match.active().length, gc = match.gioco;
   for (const b of $('giochi').children) b.setAttribute('aria-pressed', b.dataset.g === gc);
   $('r-teams').hidden = $('r-target').hidden = $('r-tour').hidden = match.coop; $('r-teams').hidden ||= gc === 'zaino'; $('r-target').firstElementChild.textContent = gc === 'cattedra' ? 'Vince chi comanda per' : gc === 'zaino' ? 'Vince chi porta a casa' : 'Vince chi arriva a';
-  $('gioco-nota').textContent = gc === 'anno' ? '' : GIOCHI[gc].note; $('b-mese').hidden = gc !== 'anno'; $('b-mese').textContent = `${ANNO[match.mese].mese}: ${ANNO[match.mese].titolo}`; $('profs').hidden = gc !== 'prof'; for (const b of $('profs').children) b.setAttribute('aria-pressed', b.dataset.p === match.profKind);
+  $('gioco-nota').textContent = gc === 'anno' ? '' : GIOCHI[gc].note; $('b-mese').hidden = gc !== 'anno'; $('b-mese').textContent = `${primo() ? '' : '2° anno, '}${ANNO[match.mese].mese}: ${ANNO[match.mese].titolo}`; $('b-umano').hidden = gc !== 'prof'; $('b-umano').setAttribute('aria-pressed', match.profUmano); $('modi-box').hidden = gc === 'giorno';
+  if (gc === 'giorno') { const M = sfidaDelGiorno(); $('gioco-nota').replaceChildren(...[M.nota, `Regole di oggi: ${M.mut.map((k) => MUTATORS[k].name).join(' + ')}`, oggi().tries ? `Il vostro record di oggi: ${oggi().best}.` : 'Oggi non l’avete ancora provata.'].map((t) => Object.assign(document.createElement('span'), { textContent: t }))); } $('profs').hidden = gc !== 'prof'; for (const b of $('profs').children) b.setAttribute('aria-pressed', b.dataset.p === match.profKind);
   for (const b of document.querySelectorAll('[data-extra]')) b.setAttribute('aria-pressed', !!match[b.dataset.extra]);
   for (const b of $('r-target').querySelectorAll('button')) b.textContent = gc === 'cattedra' ? `${KING_GOAL[b.dataset.v]} secondi` : gc === 'zaino' ? `${ZAINO_GOAL[b.dataset.v]} zaini` : `${b.dataset.v} punti`;
-  $('b-start').disabled = !match.canStart(); $('b-start').textContent = n < (match.coop ? 1 : 2) ? (match.coop ? 'Serve un giocatore' : 'Servono 2 giocatori') : gc === 'anno' ? `Comincia ${ANNO[match.mese].mese.toLowerCase()}` : match.coop ? 'Affrontatelo' : !match.canStart() ? 'Una squadra è vuota' : !match.tour ? 'Inizia la partita' : season.tour && !season.over && season.tour.n && season.tour.total === match.tour ? `Partita ${season.tour.n + 1} di ${match.tour}` : 'Inizia il torneo';
+  $('b-start').disabled = !match.canStart(); $('b-start').textContent = !match.canStart() && n < needed() ? (needed() === 1 ? 'Serve un giocatore' : 'Servono 2 giocatori') : gc === 'giorno' ? 'Comincia la sfida' : gc === 'anno' ? `Comincia ${ANNO[match.mese].mese.toLowerCase()}` : match.coop ? 'Affrontatelo' : !match.canStart() ? 'Una squadra è vuota' : !match.tour ? 'Inizia la partita' : season.tour && !season.over && season.tour.n && season.tour.total === match.tour ? `Partita ${season.tour.n + 1} di ${match.tour}` : 'Inizia il torneo';
   $('pubblico').hidden = !match.crowd.size; $('pubblico').textContent = `Nel pubblico: ${match.crowd.size}`;
   $('b-bot').disabled = match.freeSlot() < 0; $('b-key').disabled = keySlot !== null || match.freeSlot() < 0;
   $('b-key').hidden = keySlot !== null; $('tasti').hidden = keySlot === null;
@@ -217,14 +235,14 @@ function refresh() {
   $('mut-nota').textContent = match.mut === 0 ? 'Regole strambe che cambiano la lotta: bassa gravità, omini giganti, buio…' : match.mut === 1 ? 'Ogni round ne esce uno diverso.' : match.picked.length ? match.picked.map((k) => MUTATORS[k].note).join('. ') + '.' : 'Scegline almeno uno.';
   if (ph === 'final') {
     const w = match.get(match.champion), T = sciolta() ? null : season.tour, top = T && season.over ? T.rows[0] : null;
-    $('b-again').textContent = againText(); $('fin-c').textContent = T ? 'Torneo' : 'Punti'; $('fin-c').hidden = sciolta(); $('fin-v').textContent = match.coop ? 'Subiti' : gc === 'cattedra' ? 'Secondi' : gc === 'zaino' ? 'Zaini' : 'Vittorie'; $('finale').classList.toggle('tanti', match.players.length > 5);
+    $('b-again').textContent = againText(); $('b-aiuto').hidden = !canHelp(); $('b-risultato').hidden = gc !== 'giorno'; $('fin-c').textContent = T ? 'Torneo' : 'Punti'; $('fin-c').hidden = sciolta(); $('fin-v').textContent = match.coop ? 'Subiti' : gc === 'cattedra' ? 'Secondi' : gc === 'zaino' ? 'Zaini' : 'Vittorie'; $('finale').classList.toggle('tanti', match.players.length > 5);
     $('fin-s').textContent = match.coop ? esitoSfida() : match.guida ? 'Adesso sapete tutto: scegliete voi come continuare' : !T ? '' : top ? `Classifica finale: ${T.rows.slice(0, 4).map((r, i) => `${i + 1}° ${r.name} ${r.pts}`).join(', ')}` : `Partita ${T.n} di ${T.total} del torneo`;
-    $('fin-t').textContent = match.coop ? (match.bossWon ? 'Promossi!' : 'Bocciati!') : !w ? 'Fine!' : w.team !== null ? `Vincono le ${TEAMS[w.team].name}!` : `${w.name} vince!`; if (match.coop) $('finale').style.setProperty('--c', match.bossWon ? '#0c7f45' : '#d3202f'); else if (w) $('finale').style.setProperty('--c', w.team !== null ? TEAMS[w.team].color : INKS[w.ink].ink);
+    $('fin-t').textContent = match.coop ? (gc === 'giorno' ? `${match.punti} punti!` : match.bossWon ? 'Promossi!' : match.prof?.chi ? `${match.prof.chi} boccia tutti!` : 'Bocciati!') : !w ? 'Fine!' : w.team !== null ? `Vincono le ${TEAMS[w.team].name}!` : `${w.name} vince!`; if (match.coop) $('finale').style.setProperty('--c', match.bossWon ? '#0c7f45' : '#d3202f'); else if (w) $('finale').style.setProperty('--c', w.team !== null ? TEAMS[w.team].color : INKS[w.ink].ink);
     if (top) { $('fin-t').textContent = `${top.name} vince il torneo!`; $('finale').style.setProperty('--c', INKS[top.ink]?.ink ?? INKS[0].ink); }
     $('fin-r').replaceChildren(...[...match.players].sort((a, b) => b.wins - a.wins || b.kos - a.kos).map((p) => { 
       const tr = document.createElement('tr'), g = match.grades?.get(p.slot), td = (v, cl = '') => { const e = Object.assign(document.createElement('td'), { className: cl }); e.append(v); tr.append(e); return e; };
       td(g ? votoText(g.voto) : '–', 'voto');
-      const n = Object.assign(document.createElement('b'), { textContent: p.name }), t = Object.assign(document.createElement('span'), { textContent: g ? `${g.titolo}. ${g.nota}` : '' }); n.style.color = INKS[p.ink].ink; td(n).append(t);
+      const n = Object.assign(document.createElement('b'), { className: 'nome', textContent: p.name }), t = Object.assign(document.createElement('span'), { textContent: g ? `${g.titolo}. ${g.nota}` : '' }); n.style.color = INKS[p.ink].ink; td(n).append(t);
       for (const v of [match.coop ? Math.round(p.st.taken) : p.wins, p.kos, Math.round(p.st.dmg)]) td(String(v));
       if (sciolta()) return tr;
       const own = (T ? T.rows : season.rows).find((r) => r.id === idOf(p)), up = gains.get(idOf(p)) ?? 0, k = td(own ? String(own.pts) : '–', 'punti'); if (own) k.append(Object.assign(document.createElement('small'), { textContent: ` +${up}` }));
@@ -237,12 +255,18 @@ function refresh() {
 const slow = (p) => { const c = padOf(p.slot); return c !== null && (pads.get(c).rtt ?? 0) > 170; };
 function fotoData() {
   const best = [...match.players].sort((a, b) => match.isChamp(b) - match.isChamp(a) || b.wins - a.wins || b.kos - a.kos);
-  return { t: $('fin-t').textContent, c: $('finale').style.getPropertyValue('--c').trim(), s: `${GIOCHI[match.gioco].name}, ${new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}`, g: best.map((p) => { const q = match.grades?.get(p.slot); return { n: p.name, i: p.ink, h: p.hat, a: p.art, v: q ? votoText(q.voto) : '', k: q?.titolo ?? '', w: match.isChamp(p) }; }) };
+  return { t: tr($('fin-t').textContent), c: $('finale').style.getPropertyValue('--c').trim(), s: `${tr(GIOCHI[match.gioco].name)}, ${new Date().toLocaleDateString(lang() === 'en' ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}`, g: best.map((p) => { const q = match.grades?.get(p.slot); return { n: p.name, i: p.ink, h: p.hat, a: p.art, u: p.veste, v: q ? votoText(q.voto) : '', k: q?.titolo ?? '', w: match.isChamp(p) }; }) };
 }
-$('b-mese').onclick = () => { closePanels(); paintAnno(); $('anno').hidden = false; }; $('b-anno-ok').onclick = () => { $('anno').hidden = true; };
+let annoTab = 0;
+for (const b of $('anni').children) b.onclick = () => { annoTab = Number(b.dataset.a); paintAnno(); };
+$('b-umano').onclick = () => { match.profUmano = !match.profUmano; store.set('umano', +match.profUmano); refresh(); };
+$('b-aiuto').onclick = () => again(true); $('b-risultato').onclick = async () => { try { await navigator.clipboard.writeText(risultato()); $('b-risultato').textContent = 'Copiato!'; } catch { $('b-risultato').textContent = 'Non riesco a copiare'; } setTimeout(() => { $('b-risultato').textContent = 'Copia il risultato'; }, 1800); };
+$('b-mese').onclick = () => { closePanels(); annoTab = Math.floor(match.mese / MESI); paintAnno(); $('anno').hidden = false; }; $('b-anno-ok').onclick = () => { $('anno').hidden = true; };
 function paintAnno() {
   const max = reached(anno);
-  $('mesi').replaceChildren(...ANNO.map((M, i) => {
+  for (const b of $('anni').children) { b.setAttribute('aria-pressed', Number(b.dataset.a) === annoTab); b.disabled = Number(b.dataset.a) * MESI > max; }
+  $('mesi').replaceChildren(...ANNO.slice(annoTab * MESI, (annoTab + 1) * MESI).map((M, k) => {
+    const i = annoTab * MESI + k;
     const li = document.createElement('li'), b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', disabled: i > max, onclick: () => { match.mese = i; store.set('mese', i); paintAnno(); refresh(); } });
     b.setAttribute('aria-pressed', i === match.mese); b.append(Object.assign(document.createElement('b'), { textContent: M.mese }), Object.assign(document.createElement('span'), { textContent: i > max ? 'Prima supera il mese precedente' : `${M.titolo}. ${M.nota}` }), Object.assign(document.createElement('em'), { textContent: anno.voti[i] ? votoText(anno.voti[i]) : '' })); li.append(b); return li;
   }));
@@ -295,7 +319,7 @@ function paintTable() {
   };
   const T = season.tour, out = [];
   if (T?.rows.length) out.push(...table(season.over ? 'Torneo finito' : `Torneo, partita ${T.n} di ${T.total}`, T.rows.slice(0, 8)));
-  if (season.rows.length) out.push(...table(season.since ? `Dal ${new Date(season.since).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}` : 'Tutte le partite', season.rows.slice(0, 8)));
+  if (season.rows.length) out.push(...table(season.since ? `Dal ${new Date(season.since).toLocaleDateString(lang() === 'en' ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'long' })}` : 'Tutte le partite', season.rows.slice(0, 8)));
   if (!out.length) out.push(Object.assign(document.createElement('p'), { textContent: 'Ancora vuota: si riempie alla fine della prima partita.' }));
   $('cl-corpo').replaceChildren(...out); $('b-cl-via').hidden = !season.rows.length && !T;
 }
@@ -345,10 +369,10 @@ $('b-arene').onclick = () => { closePanels(); editor.show(); refresh(); };
 $('modi').append(...Object.entries({ ...MODES, mie: { name: 'Le mie' } }).map(([id, M]) => { const b = Object.assign(document.createElement('button'), { className: 'btn', type: 'button', textContent: M.name, onclick: () => setMode(id) }); b.dataset.m = id; return b; }));
 if (Object.hasOwn(GIOCHI, store.get('gioco'))) match.setGioco(store.get('gioco'));
 if (validMode(store.get('modo'))) match.mode = store.get('modo');
-match.mese = Math.min(reached(anno), Math.max(0, Number(store.get('mese')) || 0)); if (Object.hasOwn(PROFS, store.get('prof'))) match.profKind = store.get('prof');
+match.mese = Math.min(reached(anno), Math.max(0, Number(store.get('mese')) || 0)); if (Object.hasOwn(PROFS, store.get('prof'))) match.profKind = store.get('prof'); match.profUmano = store.get('umano') === '1';
 $('b-bot').onclick = () => match.addBot();
-$('b-start').onclick = () => match.start();
-$('b-again').onclick = again;
+$('b-start').onclick = () => { match.aiuto = false; match.start(); };
+$('b-again').onclick = () => again();
 $('b-lobby').onclick = $('b-lascia').onclick = backToLobby;
 $('b-pause').onclick = () => match.pause(''); $('b-riprendi').onclick = () => match.resume(); $('b-skip').onclick = () => match.skipReplay();
 addEventListener('keydown', (e) => {
@@ -360,10 +384,11 @@ const audioButton = (id, what, key, name) => {
   what.on = store.get(key) !== 'no'; paint();
   $(id).onclick = () => { what.on = !what.on; store.set(key, what.on ? 'sì' : 'no'); paint(); };
 };
-audioButton('b-snd', sfx, 'effetti', 'Effetti'); audioButton('b-mus', music, 'musica', 'Musica'); audioButton('b-voce', voce, 'voce', 'Telecronaca');
+audioButton('b-snd', sfx, 'effetti', 'Effetti'); audioButton('b-mus', music, 'musica', 'Musica'); audioButton('b-voce', voce, 'voce', 'Telecronaca'); audioButton('b-cam', renderer.cam, 'telecamera', 'Telecamera');
 $('b-voce').addEventListener('click', () => { if (!voce.on) { window.speechSynthesis?.cancel(); $('detto').hidden = true; } });
 window.speechSynthesis?.getVoices(); // alcuni browser caricano le voci solo dopo la prima richiesta
 $('b-opzioni').onclick = () => { const was = $('opzioni').hidden; closePanels(); $('opzioni').hidden = !was; if (match.phase !== 'lobby' && match.phase !== 'final') match.pause(''); };
+$('b-lang').textContent = lang() === 'en' ? 'Italiano' : 'English'; $('b-lang').onclick = () => { setLang(lang() === 'en' ? 'it' : 'en'); location.reload(); };
 $('b-op-ok').onclick = () => { $('opzioni').hidden = true; };
 if (!document.fullscreenEnabled) $('b-full').hidden = true;
 $('b-full').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); };
@@ -376,7 +401,7 @@ let mouseT; addEventListener('pointermove', () => { document.body.classList.add(
 let keySlot = null;
 const keys = new Set();
 const KEYMAP = { Space: BTN.JUMP, KeyF: BTN.ATK, KeyG: BTN.BLOCK, KeyH: BTN.THROW };
-$('b-key').onclick = () => { const p = match.add({ type: 'key', name: 'Tastiera', ink: 0, hat: 5 }); if (p) { keySlot = p.slot; refresh(); } };
+$('b-key').onclick = () => { const p = match.add({ type: 'key', name: tr('Tastiera'), ink: 0, hat: 5 }); if (p) { keySlot = p.slot; refresh(); } };
 function pushKeys() {
   if (keySlot === null) return;
   let b = 0; for (const [k, v] of Object.entries(KEYMAP)) if (keys.has(k)) b |= v;
@@ -392,14 +417,16 @@ let last = performance.now(), acc = 0;
 function frame(now) {
   fotogramma = fotogramma * 0.98 + Math.min(100, now - last) * 0.02; const dt = Math.min(0.1, (now - last) / 1000); last = now; acc += dt;
   if (keySlot !== null && !match.paused && match.phase !== 'count') pushKeys();
+  if (fotogramma > 30 && !document.hidden && !renderer.lite) renderer.lite = true; // computer lento: niente telecamera
   while (acc >= DT) { acc -= DT; match.tick(); }
   const r = $('stage').getBoundingClientRect();
   renderer.resize(r.width, r.height, Math.min(2, devicePixelRatio || 1));
   if (editor.open) editor.draw(dt);
   else renderer.draw(match, dt, match.replay ? match.replay.frac : match.paused ? 1 : match.slow < 1 ? Math.min(1, match.acc) : acc / DT);
-  const ph = match.phase; music.set(ph === 'lobby' ? 'classe' : ph === 'final' ? 'finale' : match.sim.sudden && ph === 'fight' ? 'allarme' : 'lotta', !!match.paused || ph === 'replay');
+  const ph = match.phase; music.set(ph === 'lobby' ? 'classe' : ph === 'final' ? 'finale' : match.sim.sudden && ph === 'fight' ? 'allarme' : tema(), !!match.paused || ph === 'replay');
   requestAnimationFrame(frame);
 }
+const tema = () => { const M = match.sfida; return M?.tipo === 'boss' ? M.prof : match.kingGame ? 'cattedra' : match.bagGame ? 'zaino' : 'lotta'; };
 requestAnimationFrame(frame);
 document.fonts?.ready.then(() => { if (renderer.sim) renderer.paintBase(); });
 

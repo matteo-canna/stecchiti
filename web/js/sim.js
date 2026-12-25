@@ -297,7 +297,10 @@ export class Sim {
     if (k === 'incendio') this.wetT = 8;
     if (k === 'merenda') for (let i = 0; i < 4; i++) { const x = this.spot(); if (x !== null) this.pickups.push(this.pickup('merenda', 1, x, -30 - i * 60)); }
     if (k === 'verifica') for (let i = 0; i < 6; i++) this.rain.push({ id: this.uid++, x: this.W * (0.08 + 0.84 * ((i + this.rng()) / 6)), y: -60, warn: 1 + i * 0.18, stuck: 0 });
-    if (k === 'bidello') { const [sx, sy] = this.arena.spawns[0], s = this.arena.solids.filter((q) => sx > q.x && sx < q.x + q.w && q.y >= sy - 10).sort((a, b) => a.y - b.y)[0]; this.mop = { bidello: true, t: 1.41, on: false, x: 0, dir: 1, A: { y: s ? s.y : sy + 10, h: 120, w: 76, every: 1e9, speed: 560 } }; }
+    if (k === 'bidello') this.callMop();
+  }
+  callMop() {
+    { const [sx, sy] = this.arena.spawns[0], s = this.arena.solids.filter((q) => sx > q.x && sx < q.x + q.w && q.y >= sy - 10).sort((a, b) => a.y - b.y)[0]; this.mop = { bidello: true, t: 1.41, on: false, x: 0, dir: 1, A: { y: s ? s.y : sy + 10, h: 120, w: 76, every: 1e9, speed: 560 } }; }
   }
 
   // --- ruba lo zaino

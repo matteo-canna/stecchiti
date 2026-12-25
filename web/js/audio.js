@@ -1,4 +1,6 @@
 // Effetti sonori sintetizzati: nessun file audio da caricare.
+import { suona } from './voce.js';
+
 export class Sfx {
   constructor() { this.ctx = null; this.on = true; this.last = {}; }
   unlock() {
@@ -28,6 +30,8 @@ export class Sfx {
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.005); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g).connect(this.out); o.start(t); o.stop(t + dur + 0.02);
   }
+  /** Urlo registrato da un giocatore. */
+  voce(f32) { if (this.ctx?.state === 'running' && this.on) suona(this.ctx, this.out, f32); }
   play(e) {
     if (!this.ctx || !this.on || this.ctx.state !== 'running') return;
     const now = performance.now();

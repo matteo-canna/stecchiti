@@ -1,6 +1,8 @@
 // Telecronaca: sceglie che cosa dire. Puro testo: la voce e la scritta le mette main.js.
 import { WEAPONS } from './sim.js';
 import { TEAMS } from './looks.js';
+import { cerca } from './lingua.js';
+import { LINES_EN, ARMI_EN } from './inglese.js';
 
 const ARMI = { spada: 'la spada', mazza: 'la mazza', tridente: 'il tridente', martello: 'il martellone', motosega: 'la motosega', balestra: 'la balestra', laser: 'il laser', lanciafiamme: 'il lanciafiamme', boomerang: 'il boomerang', mine: 'una mina', pistola: 'la pistola', pompa: 'il fucile a pompa', mitra: 'il mitra', bazooka: 'il bazooka', bombe: 'le bombe', gomma: 'la gomma', colla: 'la colla' };
 const L = {
@@ -44,11 +46,13 @@ const L = {
 export const LINES = L;
 
 export class Commento {
-  constructor(rng = Math.random) { this.rng = rng; this.last = {}; this.reset(); }
+  constructor(rng = Math.random, lang = () => 'it') { this.rng = rng; this.lang = lang; this.last = {}; this.reset(); }
+  get en() { return this.lang() === 'en'; }
+  t(s) { return this.en && s ? cerca(s) ?? s : s; }
   reset() { this.arma = new Map(); this.ko = new Map(); }
   /** Frase per una chiave, evitando di ripetere l'ultima detta. */
   pick(k, v = {}) {
-    const a = L[k]; let i = Math.floor(this.rng() * a.length); if (a.length > 1 && i === this.last[k]) i = (i + 1) % a.length; this.last[k] = i;
+    const a = (this.en ? LINES_EN : L)[k]; let i = Math.floor(this.rng() * a.length); if (a.length > 1 && i === this.last[k]) i = (i + 1) % a.length; this.last[k] = i;
     return a[i].replace(/\{(\w)\}/g, (_, x) => v[x] ?? '');
   }
   line(k, pri, v) { return { text: this.pick(k, v), pri }; }
@@ -56,7 +60,7 @@ export class Commento {
   /** Ritorna { text, pri } (3: si dice comunque) oppure null. */
   on(e, match) {
     const nome = (s) => match.get(s)?.name ?? '', now = match.sim.time;
-    if (e.type === 'go') { this.reset(); const M = match.sfida, p = match.prof?.name.replace(/^(Il|La) /, (x) => x.toLowerCase()); return this.line(M?.mese && !p ? 'viaAnno' : p ? 'viaProf' : match.gioco === 'zaino' ? 'viaZaino' : match.kingGame ? 'viaCattedra' : 'via', 2, { p, m: M?.mese, t: M?.titolo }); }
+    if (e.type === 'go') { this.reset(); const M = match.sfida, p = match.prof?.chi || this.t(match.prof?.name)?.replace(/^The /, 'the ').replace(/^(Il|La) /, (x) => x.toLowerCase()); return this.line(M?.mese && !p ? 'viaAnno' : p ? 'viaProf' : match.gioco === 'zaino' ? 'viaZaino' : match.kingGame ? 'viaCattedra' : 'via', 2, { p, m: this.t(M?.mese), t: this.t(M?.titolo) }); }
     if (['shoot', 'swing'].includes(e.type)) this.arma.set(e.slot, e.weapon);
     if (match.phase !== 'fight') return null;
     switch (e.type) {
@@ -67,7 +71,7 @@ export class Commento {
         const t = this.ko.get(e.by) ?? -9; this.ko.set(e.by, now);
         if (now - t < 2.5) return this.line('doppio', 3, { a });
         if (e.cause === 'vuoto') return this.line('vuoto', 2, { a, b });
-        const w = this.arma.get(e.by); return w && ARMI[w] ? this.line('arma', 2, { a, b, w: ARMI[w] }) : this.line('mani', 2, { a, b });
+        const w = this.arma.get(e.by); return w && ARMI[w] ? this.line('arma', 2, { a, b, w: (this.en ? ARMI_EN : ARMI)[w] }) : this.line('mani', 2, { a, b });
       }
       case 'furyfull': return this.line('furiaPiena', 1, { a: nome(e.slot) });
       case 'fury': return e.res === 'colpito' ? this.line('furia', 3, { a: nome(e.slot), b: nome(e.on) }) : null;
@@ -78,10 +82,10 @@ export class Commento {
       case 'trasloco': return this.line('trasloco', 2);
       case 'buu': return this.rng() < 0.4 ? this.line('buu', 0, { a: nome(e.slot) }) : null;
       case 'preso': return this.line('zaino', 1, { a: nome(e.slot) });
-      case 'segna': return this.line('segna', 3, { a: nome(e.slot), q: TEAMS[e.team].name });
+      case 'segna': return this.line('segna', 3, { a: nome(e.slot), q: this.t(TEAMS[e.team].name) });
       case 'ondata': return e.n > 1 ? this.line('ondata', 2) : null;
       case 'gift': return this.line('regalo', 1);
-      case 'prof': return e.k === 'rabbia' ? this.line('rabbia', 3, { p: match.prof?.name }) : e.k === 'nota' && this.rng() < 0.5 ? this.line('nota', 1) : null;
+      case 'prof': return e.k === 'rabbia' ? this.line('rabbia', 3, { p: match.prof?.chi || this.t(match.get(e.slot)?.name) }) : e.k === 'nota' && this.rng() < 0.5 ? this.line('nota', 1) : null;
       case 'emote': return e.id === 'dormi' ? this.line('dormi', 1, { a: nome(e.slot) }) : null;
     }
     return null;
@@ -93,7 +97,7 @@ export class Commento {
     const p = match.winner !== null ? match.get(match.winner) : null;
     if (!p) return this.line('nessuno', 2);
     const over = match.champion !== null && match.champion !== undefined;
-    if (p.team !== null) return over ? this.line('squadra', 3, { a: teams[p.team].name }) : this.line('round', 2, { a: 'le ' + teams[p.team].name });
+    if (p.team !== null) return over ? this.line('squadra', 3, { a: this.t(teams[p.team].name) }) : this.line('round', 2, { a: (this.en ? 'the ' : 'le ') + this.t(teams[p.team].name) });
     return this.line(over ? 'vince' : 'round', 3, { a: p.name });
   }
 }

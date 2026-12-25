@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim, BTN, DT, WEAPON_KINDS } from '../web/js/sim.js';
 import { Match, GUIDA, ZAINO_GOAL } from '../web/js/match.js';
-import { ANNO, cleanAnno, reached, votoAnno, waveSize, arenaOf } from '../web/js/anno.js';
+import { ANNO, MESI, cleanAnno, reached, votoAnno, waveSize, arenaOf } from '../web/js/anno.js';
 import { Boss, PROFS, PROF, BOSS_SLOT } from '../web/js/boss.js';
 import { Diario } from '../web/js/diario.js';
 import { addMatch, cleanCareer, top } from '../web/js/carriera.js';
@@ -16,9 +16,9 @@ const flat = { name: 't', theme: 'righe', solids: [{ x: 0, y: 700, w: 1600, h: 2
 const run = (s, n) => { for (let i = 0; i < n; i++) s.step(); };
 const people = (n, o = {}) => { const m = new Match({ rng: rng(5) }); Object.assign(m, o); if (o.gioco) m.setGioco(o.gioco); for (let i = 0; i < n; i++) m.add({ type: 'phone', name: 'g' + i, ink: i, pid: 'g' + i, tal: o.tal }); assert.ok(m.start()); while (m.phase !== 'fight') m.tick(); m.sim.nextDrop = 1e9; return m; };
 
-test('anno scolastico: dieci mesi, tutti giocabili, un mese alla volta', () => {
-  assert.equal(ANNO.length, 10); for (const M of ANNO) { assert.ok(arenaOf(M).spawns.length >= 2); assert.ok(['ondate', 'boss', 'cattedra', 'resisti'].includes(M.tipo)); if (M.prof) assert.ok(PROFS[M.prof]); }
-  assert.equal(reached(cleanAnno(null)), 0); assert.equal(reached(cleanAnno('{"voti":[7,8]}')), 2); assert.equal(reached(cleanAnno('{"voti":[7,0,9]}')), 1, 'niente salti'); assert.equal(reached({ voti: Array(10).fill(8) }), 9);
+test('anno scolastico: due anni di dieci mesi, tutti giocabili, un mese alla volta', () => {
+  assert.equal(ANNO.length, 2 * MESI); for (const M of ANNO) { assert.ok(arenaOf(M).spawns.length >= 2); assert.ok(['ondate', 'boss', 'cattedra', 'resisti', 'zaino'].includes(M.tipo)); if (M.prof) assert.ok(PROFS[M.prof]); if (M.prof2) assert.ok(PROFS[M.prof2]); }
+  assert.equal(reached(cleanAnno(null)), 0); assert.equal(reached(cleanAnno('{"voti":[7,8]}')), 2); assert.equal(reached(cleanAnno('{"voti":[7,0,9]}')), 1, 'niente salti'); assert.equal(reached({ voti: Array(20).fill(8) }), 19); assert.equal(reached(cleanAnno(JSON.stringify({ voti: Array(10).fill(8) }))), 10, 'chi ha finito il primo anno passa al secondo');
   for (const bad of ['', '{', '[]', '{"voti":"x"}', '{"voti":[99,-1]}']) assert.equal(reached(cleanAnno(bad)), 0);
   assert.equal(votoAnno(2, 2), 10); assert.equal(votoAnno(0, 2), 6); assert.equal(votoAnno(0, 0), 10);
 });

@@ -1,5 +1,7 @@
 // I professori: omini giganti guidati dal computer. Ogni attacco si annuncia prima di partire.
-export const BOSS_SLOT = 99;
+import { BTN } from './sim.js';
+
+export const BOSS_SLOT = 99, BOSS_SLOT2 = 98, EXTRA = 90; // da 90 in su non sono posti dei giocatori
 /** Difficoltà: vita, danno, fretta e vite della classe (oltre a una a testa). */
 export const PROF = {
   facile: { hp: 0.75, dmg: 0.85, speed: 0.9, lives: 2 },
@@ -15,24 +17,40 @@ export const PROFS = {
 };
 export const bossHp = (n, d, k = 'mate') => Math.round((360 + 380 * n) * d.hp * PROFS[k].hp);
 const WAIT = { righello: 0, salto: 0.5, palleggi: 0.45, gessi: 0.55, nota: 0.5, verifica: 0.6, corsa: 0.75, palloni: 0.55, pioggia: 0.6, provette: 0.55, fulmini: 0.5, nube: 0.6, timbro: 0.5, convoca: 0.7 };
+// Quando il professore lo guida un giocatore: quattro mosse sui quattro pulsanti (Colpisci, Salta, Para, Lancia).
+export const MOSSE = { mate: ['righello', 'salto', 'gessi', 'nota'], ginna: ['corsa', 'palleggi', 'palloni', 'pioggia'], scienze: ['provette', 'salto', 'fulmini', 'nube'], preside: ['righello', 'salto', 'timbro', 'convoca'] };
+export const MOSSE_NOMI = { righello: 'Righello', salto: 'Salto', gessi: 'Gessetti', nota: 'Nota', corsa: 'Carica', palleggi: 'Salti', palloni: 'Palloni', pioggia: 'Pioggia', provette: 'Provette', fulmini: 'Fulmini', nube: 'Acido', timbro: 'Timbro', convoca: 'Bidelli' };
+export const TASTI = [BTN.ATK, BTN.JUMP, BTN.BLOCK, BTN.THROW], RICARICA = [1.2, 3, 3.4, 7];
 const JUMPS = ['salto', 'palleggi'];
 
 export class Boss {
-  constructor(rng, diff = PROF.normale, kind = 'mate') { this.rng = rng; this.d = diff; this.kind = kind; this.P = PROFS[kind]; this.wait = 2; this.last = ''; this.act = null; this.target = null; }
+  constructor(rng, diff = PROF.normale, kind = 'mate', slot = BOSS_SLOT) { this.slot = slot; this.human = null; this.cd = [0, 0, 0, 0]; this.rng = rng; this.d = diff; this.kind = kind; this.P = PROFS[kind]; this.wait = 2; this.last = ''; this.act = null; this.target = null; }
+
+  /** Comandi di chi lo guida: { x, held, pressed } */
+  take(x, held) { const h = this.human; if (!h) return; h.pressed |= held & ~h.held; h.held = held; h.x = x; }
+  ready() { return this.cd.reduce((b, t, i) => (t <= 0 ? b | (1 << i) : b), 0); }
 
   pick(sim, f) {
     const a = sim.fighters.filter((o) => o.alive && sim.foes(f, o));
     if (!a.length) return null;
+    if (this.human) { const s = Math.sign(this.human.x) || f.facing, cost = (o) => Math.abs(o.x - f.x) + (Math.sign(o.x - f.x) === s ? 0 : 700); return a.reduce((p, q) => (cost(q) < cost(p) ? q : p)); }
     return this.rng() < 0.65 ? a.reduce((p, q) => (Math.abs(q.x - f.x) < Math.abs(p.x - f.x) ? q : p)) : a[Math.floor(this.rng() * a.length)];
   }
 
   think(sim, dt) {
-    const f = sim.fighters.find((g) => g.boss); if (!f || !f.alive) return;
+    const f = sim.fighters.find((g) => g.slot === this.slot); if (!f || !f.alive) return;
     const angry = f.hp < f.hpMax * 0.5, hurry = this.d.speed * (angry ? 1.35 : 1) * (sim.time > 120 ? 1.3 : 1) * (1 + 0.06 * sim.fighters.length);
     if (angry && !f.angry) { f.angry = true; this.wait = 1.1; this.act = null; f.tele = null; sim.emit('prof', { k: 'rabbia', slot: f.slot, x: f.x, y: f.y - f.BH }); }
     f.dropT = 1; // resta sul pavimento: i righelli non lo reggono
     let x = 0;
-    if (f.broken > 0) { this.act = null; f.tele = null; sim.setInput(f.slot, 0, 0, 0, true); return; }
+    if (this.human) this.cd = this.cd.map((t) => Math.max(0, t - dt * (angry ? 1.3 : 1)));
+    if (f.broken > 0) { if (this.human) this.human.pressed = 0; this.act = null; f.tele = null; sim.setInput(f.slot, 0, 0, 0, true); return; }
+    if (this.human && !this.act) {
+      const h = this.human, i = TASTI.findIndex((b, j) => h.pressed & b && this.cd[j] <= 0); h.pressed = 0;
+      if (i >= 0 && f.onGround && !f.atk) { this.target = this.pick(sim, f); this.cd[i] = RICARICA[i]; this.begin(sim, f, MOSSE[this.kind][i]); }
+      sim.setInput(f.slot, f.atk || this.act ? 0 : Math.max(-1, Math.min(1, h.x)) * Math.min(1, this.P.run * 1.5 * this.d.speed), 0, 0, true); return;
+    }
+    if (this.human) this.human.pressed = 0;
     if (!this.target?.alive) this.target = this.pick(sim, f);
     const t = this.target, dx = t ? t.x - f.x : 0;
     if (this.act) this.run(sim, f, dt, hurry);
@@ -53,7 +71,7 @@ export class Boss {
 
   begin(sim, f, k) {
     this.last = k; this.act = { k, t: WAIT[k], n: k === 'palleggi' ? 3 : 1, fired: false, hit: new Set() };
-    f.tele = k; if (this.target) f.facing = this.target.x < f.x ? -1 : 1;
+    f.tele = k; if (this.human) f.facing = Math.sign(this.human.x) || f.facing; else if (this.target) f.facing = this.target.x < f.x ? -1 : 1;
     sim.emit('prof', { k, slot: f.slot, x: f.x, y: f.y - f.BH });
     if (k === 'righello') { f.aimX = f.facing; f.aimY = 0.25; f.atk = { m: { dmg: Math.round(26 * this.d.dmg * (this.P.dmg || 1)), reach: 62, r: 38, kb: 980, start: 0.62 / this.d.speed, active: 0.14, rec: 0.5, pose: 'fendente' }, t: 0, hit: new Set(), weapon: 'righello' }; }
   }

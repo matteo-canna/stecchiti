@@ -5,6 +5,16 @@ const SONG = [
   { root: 45, min: 1 }, { root: 41 }, { root: 48 }, { root: 43 },
   { root: 45, min: 1 }, { root: 38, min: 1 }, { root: 40 }, { root: 40 },
 ];
+// Altri giri per i giochi speciali: stessa orchestra, accordi, tempo e colpi diversi.
+const LOOPS = {
+  mate: { roots: [[40, 1], [40, 1], [41], [40, 1], [40, 1], [43], [41], [39]], lead: [[0, 64], [4, 65], [8, 64], [12, 62]], bass: [0, 4, 8, 12], up: 0 },
+  ginna: { roots: [[43], [43], [48], [50], [43], [43], [48], [50]], lead: [[0, 67], [2, 67], [4, 71], [6, 74], [8, 79], [12, 74]], bass: [0, 2, 4, 6, 8, 10, 12, 14], up: 1 },
+  scienze: { roots: [[42, 1], [46], [42, 1], [47, 1], [42, 1], [46], [49, 1], [41]], lead: [[0, 78], [3, 81], [6, 85], [9, 81], [12, 77]], bass: [0, 7, 10], up: 0 },
+  preside: { roots: [[38, 1], [38, 1], [46], [45], [38, 1], [36], [46], [45]], lead: [[0, 74], [3, 74], [4, 74], [8, 77], [11, 76], [12, 73]], bass: [0, 3, 4, 8, 11, 12], up: 0 },
+  zaino: { roots: [[45, 1], [45, 1], [43], [43], [41], [41], [40], [40]], lead: [[0, 69], [2, 71], [4, 72], [6, 71], [8, 69], [10, 67], [12, 69]], bass: [0, 4, 6, 8, 12, 14], up: 1 },
+  cattedra: { roots: [[48], [43], [45, 1], [41], [48], [43], [41], [43]], lead: [[0, 72], [3, 72], [4, 76], [8, 79], [12, 84]], bass: [0, 8, 10], up: 1 },
+};
+export const TEMI = Object.keys(LOOPS);
 const LEAD = [
   [0, 69], [3, 72], [6, 76], [10, 74], [12, 72], null, [0, 69], [3, 72], [6, 77], [10, 76], [12, 72], null,
   [0, 67], [3, 72], [6, 79], [10, 76], [12, 74], null, [0, 71], [4, 74], [6, 79], [8, 77], [10, 76], [12, 74], null,
@@ -15,6 +25,8 @@ const BARS = []; { let b = []; for (const n of LEAD) { if (n) b.push(n); else { 
 const MOODS = {
   classe: { bpm: 104, drums: 1, lead: 0, vol: 0.55 }, lotta: { bpm: 138, drums: 2, lead: 1, vol: 0.7 },
   allarme: { bpm: 176, drums: 3, lead: 1, vol: 0.8 }, finale: { bpm: 122, drums: 2, lead: 1, vol: 0.7 },
+  mate: { bpm: 118, drums: 2, lead: 1, vol: 0.75, loop: 'mate' }, ginna: { bpm: 152, drums: 3, lead: 1, vol: 0.72, loop: 'ginna' }, scienze: { bpm: 126, drums: 2, lead: 1, vol: 0.7, loop: 'scienze' },
+  preside: { bpm: 132, drums: 3, lead: 1, vol: 0.8, loop: 'preside' }, zaino: { bpm: 148, drums: 2, lead: 1, vol: 0.7, loop: 'zaino' }, cattedra: { bpm: 128, drums: 2, lead: 1, vol: 0.7, loop: 'cattedra' },
 };
 
 export class Music {
@@ -36,6 +48,7 @@ export class Music {
     while (this.next < t + 0.18) { this.tick(this.next, M); this.next += 15 / M.bpm + (this.step % 2 ? -0.1 : 0.1) * (15 / M.bpm); this.step = (this.step + 1) % (SONG.length * 16); }
   }
   tick(t, M) {
+    if (M.loop) return this.loop(t, M, LOOPS[M.loop]);
     const bar = Math.floor(this.step / 16), s = this.step % 16, ch = SONG[bar], third = ch.min ? 3 : 4;
     if (s === 0 || s === 6 || s === 8) this.note('triangle', N(ch.root + (s === 8 ? 7 : 0)), t, 0.2, 0.5);
     if (s === 14) this.note('triangle', N(ch.root + 12), t, 0.1, 0.35);
@@ -44,6 +57,15 @@ export class Music {
     if (s % 8 === 0 || (M.drums > 2 && s % 4 === 0)) this.kick(t);
     if (M.drums > 1 && s % 8 === 4) this.hit(t, 0.12, 1800, 0.28);
     if (s % (M.drums > 1 ? 2 : 4) === 0) this.hit(t, 0.03, 7000, s % 4 ? 0.07 : 0.11);
+  }
+  loop(t, M, L) {
+    const bar = Math.floor(this.step / 16), s = this.step % 16, [root, min] = L.roots[bar], third = min ? 3 : 4;
+    if (L.bass.includes(s)) this.note('sawtooth', N(root - 12 + (s === L.bass[L.bass.length - 1] ? 7 : 0)), t, 0.16, 0.2);
+    if (s % 4 === 2 || (L.up && s % 8 === 7)) for (const i of [12, 12 + third, 19]) this.note('square', N(root + i + 12), t, 0.06, 0.05);
+    const n = L.lead.find(([q]) => q === s); if (n) { const m = n[1] + (bar % 4 === 2 ? 3 : bar % 4 === 3 ? -2 : 0); this.note('square', N(m), t, 0.17, 0.11); if (bar > 3) this.note('triangle', N(m + 12), t, 0.12, 0.09); }
+    if (s % 8 === 0 || (M.drums > 2 && s % 4 === 0)) this.kick(t);
+    if (s % 8 === 4) this.hit(t, 0.12, 1800, 0.28);
+    if (s % 2 === 0) this.hit(t, 0.03, 7000, s % 4 ? 0.07 : 0.11);
   }
   note(type, f, t, d, g) {
     const c = this.sfx.ctx, o = c.createOscillator(), a = c.createGain();

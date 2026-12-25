@@ -1,7 +1,8 @@
 // Tutto ciò che si vede nell'arena: carta, piattaforme, omini, inchiostro, punteggi.
 import { W, H, fanOn } from './arenas.js';
-import { BOSS_SLOT } from './boss.js';
+
 import { WEAPONS, ITEMS, CHARGE, MUTATORS } from './sim.js';
+import { tr, trCanvas } from './lingua.js';
 import { INKS, TEAMS } from './looks.js';
 import { pose, drawPose, drawWeapon, drawHat, drawArt, drawIcon, drawGhost, drawBag, jitter } from './stickman.js';
 
@@ -31,25 +32,30 @@ function roughRect(ctx, x, y, w, h, rnd) {
 
 export class Renderer {
   constructor(canvas) {
-    this.cv = canvas; this.ctx = canvas.getContext('2d');
-    this.base = document.createElement('canvas'); this.decal = document.createElement('canvas'); this.dark = document.createElement('canvas');
+    this.cv = canvas; this.ctx = trCanvas(canvas.getContext('2d'));
+    this.base = document.createElement('canvas'); this.decal = document.createElement('canvas'); this.dark = document.createElement('canvas'); this.flat = document.createElement('canvas'); this.lite = false;
     this.parts = []; this.dolls = []; this.words = []; this.rings = []; this.shake = 0;
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.cam = { on: true, z: 1, x: W / 2, y: H / 2 }; this.spots = new Map();
     this.qr = null; this.sim = null; this.time = 0; this.hpShown = {};
   }
 
   resize(w, h, dpr) {
     const cw = Math.max(320, Math.round(w * dpr)), ch = Math.round((cw * H) / W);
     if (this.cv.width === cw && this.cv.height === ch) return;
-    for (const c of [this.cv, this.base, this.decal]) { c.width = cw; c.height = ch; }
+    this.cv.width = cw; this.cv.height = ch; this.sizeBase();
     this.u = cw / W; this.s = cw / (this.sim?.W || W);
     if (this.sim) this.paintBase();
   }
 
+  // Lo sfondo è più fitto dello schermo, così resta nitido quando l'inquadratura si stringe.
+  sizeBase() { this.bk = !this.sim || this.sim.lobby || this.lite ? 1 : 1.35; for (const [c, k] of [[this.base, this.bk], [this.flat, 1], [this.decal, 1]]) { const w = Math.round(this.cv.width * k), h = Math.round(this.cv.height * k); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } } }
+
   setQR(matrix) { this.qr = matrix; if (this.sim) this.paintBase(); }
 
   setSim(sim) {
-    this.sim = sim; this.W = sim.W; this.H = sim.H; if (this.cv.width) { this.u = this.cv.width / W; this.s = this.cv.width / sim.W; } this.fan = 0; this.th = THEMES[sim.arena.theme];
+    this.sim = sim; this.W = sim.W; this.H = sim.H; if (this.cv.width) { this.u = this.cv.width / W; this.s = this.cv.width / sim.W; this.sizeBase(); }
+    Object.assign(this.cam, { z: 1, x: sim.W / 2, y: sim.H / 2 }); this.fan = 0; this.th = THEMES[sim.arena.theme];
     this.parts = []; this.dolls = []; this.words = []; this.rings = [];
     this.paintBase();
   }
@@ -61,12 +67,13 @@ export class Renderer {
   // --- strato fisso: carta e blocchi
   paintBase() {
     const c = this.base.getContext('2d'), th = this.th, rnd = mulberry(7), A = this.sim.arena;
-    c.setTransform(this.s, 0, 0, this.s, 0, 0);
+    const bs = this.s * this.bk; c.setTransform(bs, 0, 0, bs, 0, 0);
     c.fillStyle = th.paper; c.fillRect(0, 0, this.W, this.H);
     this.paintPaper(c, A.theme, rnd);
     c.lineCap = c.lineJoin = 'round';
     for (const s of A.solids) this.paintSolid(c, s, rnd);
     for (const s of A.spikes) this.paintPencils(c, s);
+    if (this.bk > 1) { const f = this.flat.getContext('2d'); f.imageSmoothingQuality = 'high'; f.drawImage(this.base, 0, 0, this.flat.width, this.flat.height); }
     const d = this.decal.getContext('2d');
     d.setTransform(1, 0, 0, 1, 0, 0); d.clearRect(0, 0, this.decal.width, this.decal.height);
     d.setTransform(this.s, 0, 0, this.s, 0, 0);
@@ -91,7 +98,7 @@ export class Renderer {
         c.fillStyle = g; c.fillRect(-260, -50, 520, 100); c.restore();
       }
       c.globalAlpha = 0.17; c.fillStyle = '#fff'; c.font = `46px ${HAND}`;
-      c.fillText('a² + b² = c²', 120, 250); c.fillText('io picchio, tu picchi, egli picchia', 560, 210); c.fillText('7 × 8 = 54 ?', 1240, 330); c.globalAlpha = 1;
+      c.fillText('a² + b² = c²', 120, 250); c.fillText(tr('io picchio, tu picchi, egli picchia'), 560, 210); c.fillText('7 × 8 = 54 ?', 1240, 330); c.globalAlpha = 1;
       c.strokeStyle = '#a8713c'; c.lineWidth = 26; c.strokeRect(0, 0, this.W, this.H);
     }
   }
@@ -334,7 +341,7 @@ export class Renderer {
       case 'jump': if (e.dbl) this.rings.push({ x: e.x, y: e.y, r: 24, t: 0, life: 0.2, flat: true }); break;
       case 'break': case 'empty': burst(8, e.x, e.y, this.th.line, 200, 120, 4); break;
       case 'splash': burst(20, e.x, e.y, this.th.red, 420, 420, 7, 0.4); break;
-      case 'spawn': burst(12, e.x, e.y - 45, col, 260, 0, 5); break;
+      case 'spawn': if (pl && pl.type !== 'bot' && !this.sim.lobby && e.slot < 90) this.spots.set(e.slot, 1.1); burst(12, e.x, e.y - 45, col, 260, 0, 5); break;
       case 'crumble': for (let i = 0; i < 12; i++) this.parts.push({ x: e.x + Math.random() * e.w, y: e.y + 8, vx: (Math.random() - 0.5) * 220, vy: -Math.random() * 160, r: 4 + Math.random() * 6, color: '#ff7a5c', life: 0.8, g: 1500 }); word('CRAC!', e.x + e.w / 2, e.y - 20, th.red, 40); break;
       case 'thud': this.bump(5); burst(5, e.x, e.y, this.th.hatch, 180, 0, 4); break;
     }
@@ -358,14 +365,15 @@ export class Renderer {
     this.time += dt;
     const c = this.ctx, th = this.th, sim = match.view || this.sim, boil = this.calm ? 0 : Math.floor(this.time * 8);
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.drawImage(this.base, 0, 0);
+    const plain = this.bk > 1 ? this.flat : this.base; // a inquadratura larga basta la copia a grandezza giusta
+    if (this.shake > 0.5) c.drawImage(plain, 0, 0, this.cv.width, this.cv.height);
     this.shake = Math.max(0, this.shake - dt * 60);
     const sh = this.shake;
     // Nel replay l'inquadratura si stringe sul colpo decisivo.
-    const e = R ? Math.min(1, R.t / 30) : 0, W = this.W, H = this.H, z = 1 + 0.75 * e * e * (3 - 2 * e), s = this.s * z;
-    const fx = R ? Math.max(W / 2 / z, Math.min(W - W / 2 / z, R.focus.x)) : W / 2, fy = R ? Math.max(H / 2 / z, Math.min(H - H / 2 / z, R.focus.y)) : H / 2;
+    const e = R ? Math.min(1, R.t / 30) : 0, W = this.W, H = this.H, C = R ? null : this.follow(match, sim, dt), z = R ? 1 + 0.75 * e * e * (3 - 2 * e) : C.z, s = this.s * z;
+    const aim = R ? R.focus : C, fx = Math.max(W / 2 / z, Math.min(W - W / 2 / z, aim.x)), fy = Math.max(H / 2 / z, Math.min(H - H / 2 / z, aim.y));
     c.setTransform(s, 0, 0, s, this.s * (W / 2 - fx * z) + (Math.random() - 0.5) * sh * this.s, this.s * (H / 2 - fy * z) + (Math.random() - 0.5) * sh * this.s);
-    if (sh > 0.5 || R) c.drawImage(this.base, 0, 0, W, H);
+    c.drawImage(z > 1.01 ? this.base : plain, 0, 0, W, H);
     c.drawImage(this.decal, 0, 0, W, H);
     c.lineCap = c.lineJoin = 'round';
     for (const p of sim.allPlats) if (p.flip) this.paintFlip(c, p); else if (p.gone) this.paintGone(c, p); else if (p.crumble) this.paintCracked(c, p); else if (p.move) this.paintPencil(c, p); else this.paintRuler(c, p);
@@ -386,8 +394,10 @@ export class Renderer {
     for (const d of this.dolls) { d.step(dt, sim); d.draw(c, this.ink(d.pl), th.paper); }
     if (sim.lobby) this.dolls = this.dolls.filter((d) => d.t < 1.4);
 
+    const names = [], crowded = sim.fighters.filter((f) => f.foe && f.alive).length > 3;
     for (const f of sim.fighters) {
       const pl = match.get(f.slot);
+      if (f.ghost && pl && pl.type !== 'bot') names.push({ t: pl.name, x: f.x, y: f.y - 92, c: this.ink(pl), a: 0.6 });
       if (f.ghost && pl) { const x = f.px + (f.x - f.px) * alpha, y = f.py + (f.y - f.py) * alpha; c.globalAlpha = 0.62; drawGhost(c, x, y, { color: this.ink(pl), paper: th.paper, hat: pl.hat, art: pl.art, facing: f.facing, time: this.time + f.slot, boo: f.boo > 3.4 }); c.globalAlpha = 1; continue; }
       if (!f.alive || !pl) continue;
       const K = f.K, g = { ...f, weapon: f.weapon?.kind, x: f.px + (f.x - f.px) * alpha, y: f.py + (f.y - f.py) * alpha, cheer: match.phase === 'final' || (match.phase === 'end' && match.isWinner(f.slot) && f.onGround) };
@@ -401,7 +411,7 @@ export class Renderer {
       if (f.dash > 0) for (let i = 3; i > 0; i--) { c.globalAlpha = 0.14 * (4 - i); drawPose(c, pose({ ...g, x: g.x - f.dashDir * i * 24 }, this.time), { color: col, paper: th.paper, hat: pl.hat, facing: f.facing, seed: i }); c.globalAlpha = 1; }
       if (f.atk && f.atk.t > f.atk.m.start && f.atk.t < f.atk.m.start + f.atk.m.active + 0.05) this.swoosh(c, f, g, col);
       c.globalAlpha = f.invuln > 0 && f.dash <= 0 && Math.floor(this.time * 14) % 2 ? 0.45 : pl.connected ? 1 : 0.35;
-      drawPose(c, P, { color: f.flash > 0.05 ? th.red : col, paper: th.paper, hat: pl.hat, art: pl.art, facing: f.facing, seed: boil + f.slot * 31, weapon: g.weapon, hurt: f.stun > 0 || f.broken > 0, fury: rage && !g.weapon ? this.time + 1 : 0 });
+      drawPose(c, P, { color: f.flash > 0.05 ? th.red : col, paper: th.paper, hat: pl.hat, art: pl.art, veste: pl.veste, facing: f.facing, seed: boil + f.slot * 31, weapon: g.weapon, hurt: f.stun > 0 || f.broken > 0, fury: rage && !g.weapon ? this.time + 1 : 0 });
       if (f.charge > 0.12) { const k = Math.min(1, f.charge / CHARGE); c.strokeStyle = k >= 1 ? th.red : col; c.lineWidth = 5; c.beginPath(); c.arc(g.x, g.y - 46, 58, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.stroke(); }
       c.globalAlpha = 1;
       if (f.blocking) {
@@ -411,10 +421,13 @@ export class Renderer {
       const bag = sim.bags?.find((b) => b.by === f.slot); if (bag) drawBag(c, g.x - f.facing * 17, g.y - 34, TEAMS[bag.team].color, 0.95);
       c.restore();
       if (f.foe && f.hp < f.hpMax) { const y = g.y - 128 * K; c.fillStyle = th.paper; c.fillRect(g.x - 27, y - 32, 54, 8); c.fillStyle = th.red; c.fillRect(g.x - 27, y - 32, (54 * f.hp) / f.hpMax, 8); c.strokeStyle = th.line; c.lineWidth = 2; c.strokeRect(g.x - 27, y - 32, 54, 8); }
-      this.label(c, pl.name, g.x, g.y - (pl.hat > 7 ? 134 : pl.hat || pl.art ? 126 : 108) * K, col);
+      const top = g.y - (pl.hat > 7 ? 134 : pl.hat || pl.art ? 126 : 108) * K; if (!(f.foe && crowded)) names.push({ t: pl.chi ? pl.chi : f.boss || f.foe ? tr(pl.name) : pl.name, x: g.x, y: top, c: col });
+      if (match.phase === 'count' && !f.boss && !f.foe && pl.type !== 'bot') this.spots.set(f.slot, 0.35);
+      const sp = this.spots.get(f.slot); if (sp > 0) { this.spots.set(f.slot, sp - dt); this.arrow(c, g.x, g.y, top - 34, col); }
       if (g.y < 8) { c.fillStyle = col; c.beginPath(); c.moveTo(g.x, 118); c.lineTo(g.x - 14, 140); c.lineTo(g.x + 14, 140); c.fill(); }
     }
 
+    this.labels(c, names, z);
     if (sim.wetT > 0 && dt && !this.calm) { for (let i = 0; i < 5; i++) this.parts.push({ x: Math.random() * this.W, y: 0, vx: -40, vy: 900, r: 3, color: '#7cc7ff', life: 1.2, g: 300 }); for (const s of sim.arena.solids) if (s.y > 200) { c.fillStyle = '#7cc7ff'; c.globalAlpha = 0.5; c.fillRect(s.x, s.y - 3, s.w, 6); c.globalAlpha = 1; } }
     if ((sim.mut?.has('buio') || sim.darkT > 0) && match.phase !== 'final') this.night(c, sim, match);
     this.paintWiper(c, sim);
@@ -473,6 +486,39 @@ export class Renderer {
       c.closePath(); c.fill();
     }
     c.globalAlpha = 1;
+  }
+
+  // Inquadratura: abbraccia chi è in gioco, con un po' d'aria; si allarga in fretta e si stringe piano.
+  follow(match, sim, dt) {
+    const C = this.cam, W = sim.W || this.W, H = sim.H || this.H; let z = 1, x = W / 2, y = H / 2;
+    if (C.on && !this.calm && !this.lite && !sim.lobby && (match.phase === 'fight' || match.phase === 'end')) {
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (const f of sim.fighters) { if (!f.alive && !(f.ghost && match.get(f.slot)?.type !== 'bot')) continue; const h = (f.BH || 88) + 40; x0 = Math.min(x0, f.x); x1 = Math.max(x1, f.x); y0 = Math.min(y0, f.y - h); y1 = Math.max(y1, f.y); }
+      if (x1 >= x0) { const top = match.coop || match.gioco === 'zaino' ? 330 : 230; z = Math.max(1, Math.min(1.5, W / (x1 - x0 + 620), H / (y1 - y0 + top + 170))); x = (x0 + x1) / 2; y = (y0 - top + y1 + 170) / 2; }
+    }
+    const k = 1 - Math.exp(-dt * (z < C.z ? 5 : 1.3)), m = 1 - Math.exp(-dt * 3.2); C.z += (z - C.z) * k; if (C.z < 1.004) C.z = 1; C.x += (x - C.x) * m; C.y += (y - C.y) * m;
+    return C;
+  }
+
+  /** Fa vedere dov'è un giocatore: freccia grande sopra la testa e cerchio ai piedi. */
+  spot(slot) { this.spots.set(slot, 1.6); }
+  arrow(c, x, y, top, col) {
+    const b = this.calm ? 0 : Math.abs(Math.sin(this.time * 7)) * 14, k = this.W / 1600; c.save(); c.translate(x, top - b); c.scale(k, k); c.fillStyle = col; c.strokeStyle = this.th.paper; c.lineWidth = 6; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(-26, -30); c.lineTo(-11, -30); c.lineTo(-11, -58); c.lineTo(11, -58); c.lineTo(11, -30); c.lineTo(26, -30); c.closePath(); c.stroke(); c.fill(); c.restore();
+    c.strokeStyle = col; c.lineWidth = 5; const q = this.calm ? 0.5 : (this.time * 1.6) % 1; c.globalAlpha = 1 - q; c.beginPath(); c.ellipse(x, y, 30 + q * 60, 8 + q * 12, 0, 0, TAU); c.stroke(); c.globalAlpha = 1;
+  }
+
+  // Nomi: se due si pestano, uno sale e una lineetta dice di chi è.
+  labels(c, list, z = 1) {
+    c.nomi = true; const size = (24 * Math.min(1.3, this.W / 1600)) / Math.sqrt(z), h = size * 1.02, done = []; c.font = `${size}px ${HAND}`; c.textAlign = 'center';
+    for (const n of list.sort((a, b) => b.y - a.y)) {
+      n.w = c.measureText(n.t).width / 2 + 5; n.y0 = n.y;
+      for (let i = 0; i < 12; i++) { const hit = done.find((o) => Math.abs(o.x - n.x) < o.w + n.w && Math.abs(o.y - n.y) < h); if (!hit) break; n.y = hit.y - h; }
+      done.push(n);
+    }
+    for (const n of done) if (n.y0 - n.y > h * 1.2) { c.strokeStyle = n.c; c.lineWidth = 2; c.globalAlpha = 0.6; c.beginPath(); c.moveTo(n.x, n.y + 5); c.lineTo(n.x, n.y0 + 6); c.stroke(); c.globalAlpha = 1; }
+    for (const n of done) { c.globalAlpha = n.a || 1; c.lineWidth = 6; c.strokeStyle = this.th.paper; c.strokeText(n.t, n.x, n.y); c.fillStyle = n.c; c.fillText(n.t, n.x, n.y); c.globalAlpha = 1; }
+    c.nomi = false;
   }
 
   label(c, txt, x, y, col) {
@@ -563,10 +609,10 @@ export class Renderer {
 
   // Intestazione del foglio: nome, vita, vittorie segnate a stanghette. In tanti le schede si stringono.
   hud(c, match, dt) {
-    const n = match.players.length, gap = n > 4 ? 14 : 24, cw = Math.min(350, (W - 36 - (n - 1) * gap) / n - (n > 4 ? 8 : 0)), x0 = W / 2 - (n * cw + (n - 1) * gap) / 2, slim = cw < 300, king = match.gioco === 'cattedra';
+    const list = match.players.filter((p) => p.slot !== match.umano), n = Math.max(1, list.length), gap = n > 4 ? 14 : 24, cw = Math.min(350, (W - 36 - (n - 1) * gap) / n - (n > 4 ? 8 : 0)), x0 = W / 2 - (n * cw + (n - 1) * gap) / 2, slim = cw < 300, king = match.gioco === 'cattedra';
     if (match.coop) this.bossBar(c, match, dt);
     if (match.gioco === 'zaino') { const s = match.sim.score; c.textAlign = 'center'; c.lineJoin = 'round'; [0, 1].forEach((t) => { const txt = t ? `${s[1]}  ${TEAMS[1].name}` : `${TEAMS[0].name}  ${s[0]}`; c.textAlign = t ? 'left' : 'right'; c.font = `900 58px ${DISPLAY}`; c.lineWidth = 12; c.strokeStyle = this.th.paper; const x = W / 2 + (t ? 22 : -22); c.strokeText(txt, x, 170); c.fillStyle = TEAMS[t].color; c.fillText(txt, x, 170); }); c.textAlign = 'left'; }
-    match.players.forEach((p, i) => {
+    list.forEach((p, i) => {
       const x = x0 + i * (cw + gap), f = this.sim.fighters.find((g) => g.slot === p.slot), col = this.ink(p), th = this.th;
       const hp = f ? (f.hp * 100) / f.hpMax : 0; let sh = this.hpShown[p.slot] ?? 100; sh = sh < hp ? hp : Math.max(hp, sh - dt * 70); this.hpShown[p.slot] = sh;
       c.globalAlpha = f?.alive ? 1 : 0.42;
@@ -576,7 +622,7 @@ export class Renderer {
       c.lineWidth = 2.6; c.fillStyle = col; c.beginPath();
       if (f?.alive && p.art && !p.art.eyes) { /* faccia disegnata */ } else if (f?.alive) { c.arc(0.4, -1.5, 2.1, 0, TAU); c.arc(8, -1.5, 2.1, 0, TAU); c.fill(); } else { for (const ex of [-5, 5]) { c.moveTo(ex - 3, -4); c.lineTo(ex + 3, 2); c.moveTo(ex + 3, -4); c.lineTo(ex - 3, 2); } c.stroke(); }
       drawHat(c, p.hat, col, th.paper, 1); if (p.art) drawArt(c, p.art, col, 1); c.restore();
-      c.font = `400 31px ${DISPLAY}`; c.textAlign = 'left'; c.fillStyle = col; c.fillText(p.name, x + (slim ? 42 : 58), 45, slim ? cw - 84 : 165);
+      c.font = `400 31px ${DISPLAY}`; c.textAlign = 'left'; c.fillStyle = col; c.nomi = true; c.fillText(p.name, x + (slim ? 42 : 58), 45, slim ? cw - 84 : 165); c.nomi = false;
       if (match.gioco === 'zaino') { /* il punteggio è di squadra, sta sotto */ } else if (king || (slim && !match.coop)) { c.textAlign = 'right'; c.font = `900 30px ${DISPLAY}`; c.fillText(king ? `${p.wins}″` : String(p.wins), x + cw - 2, 45); c.textAlign = 'left'; } else if (!match.coop) this.tally(c, x + cw - 4, 21, p.wins, col);
       // barra vita colorata a pennarello
       const bx = x + (slim ? 42 : 58), by = 54, bw = cw - (slim ? 44 : 62), bh = 19;
@@ -595,8 +641,9 @@ export class Renderer {
   }
 
   bossBar(c, match, dt) {
-    const f = this.sim.fighters.find((g) => g.slot === BOSS_SLOT), th = this.th, w = 940, x = W / 2 - w / 2, y = 116, S = match.sim, M = match.sfida, king = (t) => S.fighters.filter((q) => q.team === t).reduce((n, q) => n + q.king, 0);
-    let v = f?.alive ? f.hp / f.hpMax : 0, name = match.prof?.name ?? '';
+    const bosses = this.sim.fighters.filter((g) => g.boss), th = this.th, w = 940, x = W / 2 - w / 2, y = 116, S = match.sim, M = match.sfida, king = (t) => S.fighters.filter((q) => q.team === t).reduce((n, q) => n + q.king, 0);
+    let v = bosses.reduce((n, f) => n + Math.max(0, f.hp), 0) / Math.max(1, bosses.reduce((n, f) => n + f.hpMax, 0)), name = match.boss2 ? 'I due professori' : match.prof?.chi ? `${match.prof.chi} fa il prof` : match.prof?.name ?? '';
+    if (M?.tipo === 'zaino') { v = S.score[0] / M.goal; name = `Zaini: voi ${S.score[0]}, loro ${S.score[1]} di ${M.goal}`; }
     if (M?.tipo === 'ondate') { const a = S.fighters.filter((q) => q.foe); v = (M.ondate.length - match.wave + a.filter((q) => q.alive).reduce((n, q) => n + q.hp / q.hpMax, 0) / Math.max(1, a.filter((q) => q.alive).length)) / M.ondate.length; name = `Ondata ${match.wave} di ${M.ondate.length}`; }
     if (M?.tipo === 'resisti') { v = Math.max(0, 1 - S.time / M.secs); name = `Resistete: ${Math.max(0, Math.ceil(M.secs - S.time))}`; }
     if (M?.tipo === 'cattedra') { v = Math.min(1, king(0) / M.goal); name = `Voi ${Math.floor(king(0))}, loro ${Math.floor(king(1))} di ${M.goal}`; }
@@ -641,7 +688,7 @@ export class Renderer {
     if (match.wait > 0) big('Si riparte!', 460, 150, th.red, -0.04);
     if (match.phase === 'end' && match.el > 0.8) {
       const p = match.winner !== null && match.get(match.winner);
-      if (match.coop) big(match.bossWon ? (match.gioco === 'anno' && match.mese < 9 ? `${match.sfida.mese} superato!` : 'Promossi!') : 'Bocciati!', 330, 170, match.bossWon ? '#0c9f55' : th.red, -0.04);
+      if (match.coop) big(match.bossWon ? (match.gioco === 'anno' && match.mese % 10 < 9 ? `${match.sfida.mese} superato!` : match.gioco === 'giorno' ? `${match.punti} punti!` : 'Promossi!') : 'Bocciati!', 330, 170, match.bossWon ? '#0c9f55' : th.red, -0.04);
       else if (p && match.gioco === 'zaino') big(`Vincono le ${TEAMS[p.team].name}!`, 330, 116, TEAMS[p.team].color, -0.03);
       else if (p && match.gioco === 'cattedra') big(p.team !== null ? `Cattedra alle ${TEAMS[p.team].name}!` : `${p.name} è il re della cattedra!`, 300, 104, p.team !== null ? TEAMS[p.team].color : this.ink(p), -0.03);
       else if (p && p.team !== null) big(match.champion !== null ? `Vincono le ${TEAMS[p.team].name}!` : `Punto alle ${TEAMS[p.team].name}`, 300, 116, TEAMS[p.team].color, -0.03);
@@ -685,6 +732,6 @@ class Doll {
   }
   draw(c, color, paper) {
     const p = this.p.map((q) => [q.x / this.K, q.y / this.K]); c.save(); c.scale(this.K, this.K);
-    drawPose(c, { head: p[0], neck: p[1], sh: p[1], hip: p[2], k1: [...p[3], ...p[4]], k2: [...p[5], ...p[6]], e1: [...p[7], ...p[8]], e2: [...p[9], ...p[10]], hand: null, wAng: null, tilt: Math.atan2(p[0][0] - p[1][0], p[1][1] - p[0][1]) }, { color, paper, hat: this.pl.hat, art: this.pl.art, facing: this.facing, seed: this.seed, ko: true }); c.restore();
+    drawPose(c, { head: p[0], neck: p[1], sh: p[1], hip: p[2], k1: [...p[3], ...p[4]], k2: [...p[5], ...p[6]], e1: [...p[7], ...p[8]], e2: [...p[9], ...p[10]], hand: null, wAng: null, tilt: Math.atan2(p[0][0] - p[1][0], p[1][1] - p[0][1]) }, { color, paper, hat: this.pl.hat, art: this.pl.art, veste: this.pl.veste, facing: this.facing, seed: this.seed, ko: true }); c.restore();
   }
 }

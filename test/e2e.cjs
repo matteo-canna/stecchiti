@@ -22,7 +22,7 @@ const ok = (t) => console.log(`  ok  [${mode}] ${t}`);
   const watch = (p, n) => p.on('pageerror', (e) => errors.push(`${n}: ${e.message}`));
   const prep = async (ctx) => { if (peerOpt) await ctx.addInitScript((o) => { window.STECCHITI_PEER = o; }, peerOpt); return ctx; };
   try {
-    const hc = await prep(await browser.newContext({ viewport: { width: 1280, height: 720 } })), host = await hc.newPage(); watch(host, 'schermo');
+    const hc = await prep(await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'it-IT' })), host = await hc.newPage(); watch(host, 'schermo');
     await host.goto(base); await host.waitForFunction(() => window.__stecchiti?.net.url, null, { timeout: 15000 });
     const S = (fn, a) => host.evaluate(fn, a), until = (fn, a) => host.waitForFunction(fn, a, { timeout: 12000 });
     await host.waitForTimeout(300);
@@ -32,7 +32,7 @@ const ok = (t) => console.log(`  ok  [${mode}] ${t}`);
 
     await host.click('#b-regole'); await host.click('[data-regola=max] [data-v="4"]'); await host.click('#b-regole-ok');
     const phone = async (name) => {
-      const { defaultBrowserType, ...d } = devices['iPhone 13 landscape']; const c = await prep(await browser.newContext(d)), p = await c.newPage(); watch(p, name); p.setDefaultTimeout(15000);
+      const { defaultBrowserType, ...d } = devices['iPhone 13 landscape']; const c = await prep(await browser.newContext({ ...d, locale: 'it-IT' })), p = await c.newPage(); watch(p, name); p.setDefaultTimeout(15000);
       await p.goto(url); await p.waitForSelector('#p-crea:not([hidden])'); await p.fill('#nome', name);
       if (name === 'Anna') { await p.click('#b-disegna'); const r = await p.locator('#tela').boundingBox(); await p.mouse.move(r.x + r.width * 0.3, r.y + r.height * 0.3); await p.mouse.down(); await p.mouse.move(r.x + r.width * 0.7, r.y + r.height * 0.4, { steps: 6 }); await p.mouse.up(); await p.click('#d-fatto'); }
       await p.click('#b-entra'); return p;

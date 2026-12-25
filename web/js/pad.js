@@ -1,6 +1,8 @@
 // Telefono: crea l'omino e fa da controller.
 import { createPad, cleanCode, newId } from './net.js';
-import { INKS, HATS, FREE_HATS, TALENTI, cleanTal, EMOTES, LESSONS, TEAMS, ART, cleanName, cleanArt } from './looks.js';
+import { encodeVoce, decodeVoce, pezzi, registra, suona } from './voce.js';
+import { tr, lang, setLang, watchPage } from './lingua.js';
+import { INKS, HATS, VESTI, FREE_HATS, TALENTI, cleanTal, EMOTES, LESSONS, TEAMS, ART, cleanName, cleanArt } from './looks.js';
 import { pose, drawPose, drawHat, drawArt, drawIcon, drawLock } from './stickman.js';
 import { BTN, WEAPONS, ITEMS } from './sim.js';
 import { cleanCareer, addMatch, unlocked, progress, top } from './carriera.js';
@@ -8,13 +10,14 @@ import { showFoto } from './foto.js';
 import { layout, pick, slide, onStickSide, cleanCfg } from './padlayout.js';
 
 const $ = (id) => document.getElementById(id);
+watchPage();
 const store = { get(k) { try { return localStorage.getItem('stecchiti.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('stecchiti.' + k, v); } catch { /* navigazione privata */ } } };
 let pid = store.get('pid'); if (!pid) { pid = newId(); store.set('pid', pid); }
 let career = cleanCareer(null); try { career = cleanCareer(JSON.parse(store.get('carriera'))); } catch { /* prima partita */ }
-let me = { name: '', ink: Math.floor(Math.random() * INKS.length), hat: 1 + Math.floor(Math.random() * (FREE_HATS - 1)), art: null, tal: TALENTI[0].id };
-try { const s = JSON.parse(store.get('me')); if (s) me = { name: cleanName(s.name), ink: INKS[s.ink] ? s.ink : 0, hat: unlocked(s.hat, career) ? s.hat : 0, art: cleanArt(s.art), tal: cleanTal(s.tal) }; } catch { /* niente di salvato */ }
+let me = { name: '', ink: Math.floor(Math.random() * INKS.length), hat: 1 + Math.floor(Math.random() * (FREE_HATS - 1)), art: null, tal: TALENTI[0].id, veste: 0 };
+try { const s = JSON.parse(store.get('me')); if (s) me = { name: cleanName(s.name), ink: INKS[s.ink] ? s.ink : 0, hat: unlocked(s.hat, career) ? s.hat : 0, art: cleanArt(s.art), tal: cleanTal(s.tal), veste: unlocked(s.veste, career, VESTI) ? s.veste : 0 }; } catch { /* niente di salvato */ }
 
-let net = null, joined = false, wantBack = true, st = null, used = [], linked = false, watching = false, full = false, fresh = []; // watching: nel pubblico; fresh: cappelli appena sbloccati
+let net = null, joined = false, wantBack = true, st = null, used = [], linked = false, watching = false, full = false, fresh = [], freshV = []; // watching: nel pubblico; fresh: cappelli appena sbloccati
 const show = (id) => { for (const p of ['p-codice', 'p-crea', 'p-pubblico', 'p-talento', 'p-record', 'p-disegna', 'p-imp', 'comandi']) $(p).hidden = p !== id; };
 const veil = (t, p = '', b = false) => { $('velo').hidden = !t; $('v-t').textContent = t || ''; $('v-p').textContent = p; $('v-b').hidden = !b; };
 
@@ -27,12 +30,12 @@ function connect(code) {
       if (s === 'collego') veil('Mi collego…');
       if (s === 'assente') veil('Partita non trovata', `Il codice ${code} non risponde. Controlla che il gioco sia aperto sullo schermo grande. Riprovo da solo.`, true);
       if (s === 'errore') veil('Non riesco a collegarmi', 'Metti telefono e computer sulla stessa rete Wi-Fi. Riprovo da solo.', true);
-      if (s === 'dentro') { reset(); veil(''); if (watching) net.send({ t: 'guarda' }); else if (joined) rejoin(); else if (wantBack) net.send({ t: 'join', pid, back: true }); else form(); }
+      if (s === 'dentro') { store.set('ultimo', JSON.stringify({ c: code, t: Date.now() })); sentVoice = false; reset(); veil(''); if (watching) net.send({ t: 'guarda' }); else if (joined) rejoin(); else if (wantBack) net.send({ t: 'join', pid, back: true }); else form(); }
     },
     onMsg, onRtt: paintSignal,
   });
 }
-const rejoin = () => net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat: me.hat, art: me.art, tal: me.tal });
+const rejoin = () => net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat: me.hat, art: me.art, tal: me.tal, veste: me.veste });
 function form() { if (!$('p-disegna').hidden || !$('p-talento').hidden) return; joined = false; setOpen = false; show('p-crea'); if (!$('nome').value) $('nome').value = me.name; paintForm(); }
 
 function onMsg(m) {
@@ -46,7 +49,7 @@ function onMsg(m) {
     if (setOpen && st?.fase === 'lobby' && m.fase !== 'lobby') closeSettings(); // si comincia!
     st = m; used = (m.used || []).filter((i) => i !== m.ink);
     if (!joined) { joined = true; wantBack = true; if (!editing && !setOpen) { show('comandi'); resizePad(); } }
-    watching = false; if (m.fase !== 'final' && !$('foto').hidden) { $('foto').hidden = true; $('foto').replaceChildren(); } if (m.fine) endMatch(m.fine);
+    watching = false; sendVoice(); if (m.fase !== 'final' && !$('foto').hidden) { $('foto').hidden = true; $('foto').replaceChildren(); } if (m.fine) endMatch(m.fine);
     me.ink = m.ink; me.hat = m.hat; me.name = m.nome;
     if (editing && m.fase !== 'lobby') { editing = false; me.art = mine; show('comandi'); resizePad(); }
     paintState();
@@ -56,12 +59,12 @@ function onMsg(m) {
 // Fine partita: la carriera cresce e può sbloccare cappelli.
 function endMatch(f) {
   const r = addMatch(career, f); if (r.career.ultima === career.ultima) return;
-  career = r.career; fresh = r.news; store.set('carriera', JSON.stringify(career)); if (fresh.length) buzz([60, 60, 60, 60, 200]);
+  career = r.career; fresh = r.news; freshV = r.vesti; store.set('carriera', JSON.stringify(career)); if (fresh.length || freshV.length) buzz([60, 60, 60, 60, 200]);
 }
 function setFull(v) {
   full = !!v; if (joined) return;
   $('b-entra').textContent = full ? 'Entra nel pubblico' : 'Entra in classe'; $('b-guarda').hidden = full;
-  $('nota').textContent = full ? 'La classe è piena: 4 giocatori. Intanto puoi votare dal pubblico.' : '';
+  $('nota').textContent = full ? 'La classe è piena. Intanto puoi votare dal pubblico.' : '';
 }
 
 // ---------- pubblico
@@ -94,7 +97,19 @@ $('hats').append(...HATS.map((h, i) => {
   const b = Object.assign(document.createElement('button'), { type: 'button' }), c = Object.assign(document.createElement('canvas'), { width: 92, height: 92 });
   b.setAttribute('aria-label', h.name); c.style.width = c.style.height = '46px'; b.append(c); b.onclick = () => { if (unlocked(i, career)) { me.hat = i; $('cappello').textContent = ''; } else $('cappello').textContent = progress(i, career); paintForm(); }; return b;
 }));
+$('vesti').append(...VESTI.map((h, i) => {
+  const b = Object.assign(document.createElement('button'), { type: 'button' }), c = Object.assign(document.createElement('canvas'), { width: 92, height: 92 }); c.style.width = c.style.height = '46px'; b.append(c);
+  b.onclick = () => { if (unlocked(i, career, VESTI)) { me.veste = i; $('cappello').textContent = ''; } else $('cappello').textContent = progress(i, career, VESTI); paintForm(); }; return b;
+}));
+const tab = (v) => { $('hats').hidden = v; $('vesti').hidden = !v; $('tab-testa').setAttribute('aria-pressed', !v); $('tab-addosso').setAttribute('aria-pressed', v); $('cappello').textContent = ''; paintForm(); };
+$('tab-testa').onclick = () => tab(false); $('tab-addosso').onclick = () => tab(true);
+const FERMO = { x: 0, y: 0, vx: 0, vy: 0, facing: 1, onGround: true, runPhase: 0, aimX: 1, aimY: 0, atk: null, stun: 0, broken: 0, slot: 0 };
 function paintForm() {
+  if (!$('vesti').hidden) [...$('vesti').children].forEach((b, i) => {
+    const open = unlocked(i, career, VESTI), c = b.firstChild.getContext('2d'); b.setAttribute('aria-pressed', i === me.veste); b.setAttribute('aria-label', open ? VESTI[i].name : `${VESTI[i].name}, da sbloccare: ${VESTI[i].how}`);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 92, 92); c.setTransform(0.92, 0, 0, 0.92, 44, 86); c.globalAlpha = open ? 1 : 0.35; drawPose(c, pose(FERMO, 1), { color: INKS[me.ink].ink, paper: '#fbfdff', hat: 0, veste: i, facing: 1 }); c.globalAlpha = 1;
+    if (!open) { c.setTransform(1.8, 0, 0, 1.8, 74, 72); drawLock(c, 0, 0); }
+  });
   $('b-talento').textContent = `Talento: ${TALENTI.find((t) => t.id === me.tal).name}`;
   if (!editing) setFullLabel();
   $('b-guarda').hidden = full || editing; $('b-disegna').textContent = me.art ? 'Ritocca il disegno' : 'Disegna la faccia';
@@ -113,7 +128,7 @@ $('f-crea').onsubmit = (e) => {
   me.name = cleanName($('nome').value);
   if (!me.name) { $('nota').textContent = 'Scrivi un nome.'; $('nome').focus(); return; }
   unlockSound(); $('nome').blur(); store.set('me', JSON.stringify(me)); editing = false; joined = false;
-  net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat: me.hat, art: me.art, tal: me.tal });
+  net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat: me.hat, art: me.art, tal: me.tal, veste: me.veste });
   document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
   navigator.wakeLock?.request('screen').catch(() => {});
 };
@@ -132,7 +147,7 @@ function preview(t) {
     if (cv.width !== Math.round(150 * d) || cv.height !== Math.round(190 * d)) { cv.width = Math.round(150 * d); cv.height = Math.round(190 * d); }
     const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.setTransform(1.4 * d, 0, 0, 1.4 * d, 75 * d, 180 * d);
     const f = { x: 0, y: 0, vx: 0, vy: 0, facing: 1, onGround: true, runPhase: 0, aimX: 1, aimY: 0, atk: null, stun: 0, broken: 0, slot: 0, cheer: Math.floor(t / 2600) % 2 };
-    drawPose(c, pose(f, t / 1000), { color: INKS[me.ink].ink, paper: '#fbfdff', hat: me.hat, art: me.art, facing: 1, seed: Math.floor(t / 130) });
+    drawPose(c, pose(f, t / 1000), { color: INKS[me.ink].ink, paper: '#fbfdff', hat: me.hat, art: me.art, veste: me.veste, facing: 1, seed: Math.floor(t / 130) });
   }
   if (!$('comandi').hidden) drawPad();
   requestAnimationFrame(preview);
@@ -218,25 +233,25 @@ function drawPad() {
   if (!geo) return;
   cx.setTransform(D, 0, 0, D, 0, 0); cx.clearRect(0, 0, PW, PH);
   if (flash > 0) { cx.fillStyle = `rgba(${tint},${Math.min(0.6, flash * 0.38)})`; cx.fillRect(0, 0, PW, PH); flash = Math.max(0, flash - 0.08); }
-  drawControls(cx, geo, INKS[me.ink].ink, held(), stick, !!st?.arma, st?.furia >= 100 && !st.arma);
+  drawControls(cx, geo, INKS[me.ink].ink, held(), stick, !!st?.arma, st?.furia >= 100 && !st.arma && !st.mosse, st?.mosse, st?.pronte);
 }
 // I due pulsanti principali sono pieni, gli altri due solo contorno; premuti si ingrandiscono.
-function drawControls(c, g, col, b, s, armed, fury = false) {
+function drawControls(c, g, col, b, s, armed, fury = false, mosse = null, pronte = 15) {
   c.strokeStyle = c.fillStyle = '#fff'; c.lineWidth = 3; c.lineCap = c.lineJoin = 'round';
   const on = s.id !== null, sx = on ? s.ox : g.stick.x, sy = on ? s.oy : g.stick.y, S = g.throwR;
   c.globalAlpha = on ? 0.9 : 0.55; c.beginPath(); c.arc(sx, sy, S, 0, 7); c.stroke(); c.globalAlpha = 1;
   c.beginPath(); c.arc(sx + s.x * S, sy + s.y * S, Math.max(24, Math.min(36, S * 0.55)), 0, 7); c.fill();
   c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const k of g.btns) {
-    const dn = b & k.b, R = k.r * (dn ? 1.12 : 1), solid = !!k.main !== !!dn, off = k.b === BTN.THROW && !armed && !dn;
+    const dn = b & k.b, R = k.r * (dn ? 1.12 : 1), solid = !!k.main !== !!dn, mi = [BTN.ATK, BTN.JUMP, BTN.BLOCK, BTN.THROW].indexOf(k.b), off = mosse ? !(pronte & (1 << mi)) : k.b === BTN.THROW && !armed && !dn;
     c.globalAlpha = off ? 0.5 : 1; c.fillStyle = c.strokeStyle = '#fff';
     const hot = fury && k.b === BTN.ATK && !dn;
     if (hot) { const r = R + 9 + Math.sin(performance.now() / 90) * 4; c.fillStyle = '#ffd42e'; c.beginPath(); for (let i = 0; i < 32; i++) { const a = (i * Math.PI) / 16, q = i % 2 ? r - 5 : r + 7; c[i ? 'lineTo' : 'moveTo'](k.x + Math.cos(a) * q, k.y + Math.sin(a) * q); } c.closePath(); c.fill(); }
     c.beginPath(); c.arc(k.x, k.y, R, 0, 7); if (solid) c.fill(); c.stroke();
     if (dn) { c.globalAlpha = 0.5; c.beginPath(); c.arc(k.x, k.y, R + 7, 0, 7); c.stroke(); c.globalAlpha = 1; }
     c.fillStyle = c.strokeStyle = solid ? col : '#fff';
-    icon(c, k.b, k.x, k.y - R * 0.2, R * 0.42);
-    c.font = `${Math.max(13, R * 0.36)}px "Patrick Hand", sans-serif`; c.fillText(hot ? 'Furia!' : k.name, k.x, k.y + R * 0.52);
+    if (!mosse) icon(c, k.b, k.x, k.y - R * 0.2, R * 0.42);
+    c.font = `${Math.max(13, R * 0.36)}px "Patrick Hand", sans-serif`; const txt = tr(mosse ? mosse[mi] : hot ? 'Furia!' : k.name); if (mosse) c.font = `400 ${Math.min(24, (R * 2.9) / txt.length)}px "Londrina Solid", sans-serif`; c.fillText(txt, k.x, k.y + (mosse ? 0 : R * 0.52), R * 1.8);
   }
   c.globalAlpha = 1;
 }
@@ -265,15 +280,15 @@ function paintState() {
   $('t-furia').style.transform = `scaleX(${st.furia / 100})`; $('b-furia').classList.toggle('piena', st.furia >= 100);
   $('b-pausa').hidden = !['count', 'fight', 'end', 'replay'].includes(st.fase) || st.pausa !== null;
   $('comandi').classList.toggle('finita', st.fase === 'final');
-  const canEmo = st.pausa === null && st.vivo && ['lobby', 'fight', 'end', 'final'].includes(st.fase); $('emo').hidden = !canEmo; if (!canEmo) emoMenu(false);
+  const canEmo = !st.mosse && st.pausa === null && st.vivo && ['lobby', 'fight', 'end', 'final'].includes(st.fase); $('emo').hidden = !canEmo; if (!canEmo) emoMenu(false);
   if (st.fase !== 'final' && st.fase !== 'lobby') fresh = [];
   // Le mosse da provare in classe, finché non le ha fatte tutte una volta.
   const done = st.prova >= LESSONS.length; if (done) store.set('imparato', '1');
   const teach = st.fase === 'lobby' && !st.pronto && (!learned || done), tip = teach ? (done ? 'Le sai tutte!' : `Prova ${st.prova + 1} di ${LESSONS.length}: ${LESSONS[st.prova].text}`)
-    : st.fase === 'fight' && st.vivo && st.furia >= 100 ? (st.arma ? 'Furia pronta! Lancia l’arma: funziona solo a mani nude' : '') : st.zaino ? 'Hai lo zaino: corri dalla tua parte!' : '';
+    : st.fase === 'fight' && st.mosse ? 'Il professore sei tu! Levetta per muoverti, quattro pulsanti per le mosse' : st.vivo && st.furia >= 100 ? (st.arma ? 'Furia pronta! Lancia l’arma: funziona solo a mani nude' : '') : st.zaino ? 'Hai lo zaino: corri dalla tua parte!' : '';
   const say = st.guida || tip;
   $('prova').hidden = !say || st.pausa !== null; $('prova').textContent = say;
-  const key = [st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, st.vivo, st.n, st.esito, st.torna, st.spettro, st.servono, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth].join();
+  const key = [st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, st.vivo, st.n, st.esito, st.torna, st.spettro, st.aiuto, st.risultato, freshV.length, st.servono, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth].join();
   if (key === centerKey) return; centerKey = key;
   const box = $('centro'), els = [];
   const btn = (t, f, cl = '') => { const b = Object.assign(document.createElement('button'), { textContent: t, className: cl, onclick: f }); els.push(b); };
@@ -284,8 +299,8 @@ function paintState() {
     if (innerHeight > innerWidth) p('Gira il telefono: in orizzontale si gioca più comodi');
     if (st.pronto) { p(st.n < st.servono ? 'Pronto! Serve almeno un altro giocatore' : 'Pronto! Aspetto gli altri'); btn('Aspetta, non ancora', () => net.send({ t: 'pronto', v: false }), 'piano'); }
     else { btn('Sono pronto', () => net.send({ t: 'pronto', v: true })); btn('Cambia omino', () => { editing = true; $('nome').value = me.name; $('b-entra').textContent = 'Salva'; mine = me.art; show('p-crea'); paintForm(); }, 'piano'); team(); }
-  } else if (st.fase === 'final') { p(`${st.esito}${st.voto ? ` Il tuo voto: ${st.voto.v}, «${st.voto.t}»` : ''}`); if (fresh.length) p(`${fresh.length > 1 ? 'Nuovi cappelli' : 'Nuovo cappello'}: ${fresh.map((i) => HATS[i].name).join(', ')}. ${fresh.length > 1 ? 'Li' : 'Lo'} trovi in «Cambia omino»`); else if (st.serie) p(st.serie); btn(st.ancora || 'Rivincita', () => net.send({ t: 'ancora' })); btn('Foto ricordo', () => net.send({ t: 'foto' }), 'piano'); btn('Torna in classe', () => net.send({ t: 'classe' }), 'piano'); }
-  else if (st.fase === 'replay') { p('Guarda il replay'); btn('Salta', () => net.send({ t: 'salta' }), 'piano'); }
+  } else if (st.fase === 'final') { p(`${st.esito}${st.voto ? ` Il tuo voto: ${st.voto.v}, «${st.voto.t}»` : ''}`); if (fresh.length) p(`${fresh.length > 1 ? 'Nuovi cappelli' : 'Nuovo cappello'}: ${fresh.map((i) => HATS[i].name).join(', ')}. ${fresh.length > 1 ? 'Li' : 'Lo'} trovi in «Cambia omino»`); else if (st.serie) p(st.serie); if (freshV.length) p(`Nuovo da indossare: ${freshV.map((i) => VESTI[i].name).join(', ')}`); btn(st.ancora || 'Rivincita', () => net.send({ t: 'ancora' })); if (st.aiuto) btn('Riprovate con un aiuto', () => net.send({ t: 'ancora', aiuto: 1 })); if (st.risultato) btn('Manda il risultato', () => share(st.risultato), 'piano'); btn('Foto ricordo', () => net.send({ t: 'foto' }), 'piano'); btn('Torna in classe', () => net.send({ t: 'classe' }), 'piano'); }
+  else if (st.fase === 'replay') { p('Guarda il replay'); btn('Salta il replay', () => net.send({ t: 'salta' }), 'piano'); }
   else if (!st.vivo && st.torna) p('Stecchito! Torni tra un attimo');
   else if (!st.vivo && st.urna) { p(st.urna.m === null ? st.spettro ? 'Sei un fantasma: vola, e con Colpisci fai BUU. Intanto vota' : 'Stecchito! Intanto vota: cosa cade?' : 'Votato!'); const d = Object.assign(document.createElement('div'), { className: 'urna' }); d.append(...ballotButtons(st.urna)); els.push(d); }
   else if (!st.vivo) p(st.spettro ? 'Sei un fantasma: vola con la levetta, e con Colpisci fai BUU!' : st.fase === 'fight' ? 'Stecchito! Tra poco voti cosa far cadere' : 'Stecchito! Aspetta il prossimo round');
@@ -327,11 +342,35 @@ $('d-via').onclick = () => { art.s = []; $('d-nota').textContent = ''; paintTela
 $('d-occhi').onchange = (e) => { art.eyes = e.target.checked; paintTela(); };
 $('d-fatto').onclick = () => { me.art = cleanArt(art); show('p-crea'); paintForm(); };
 
+// Risultato della sfida del giorno: menu di condivisione, altrimenti negli appunti.
+async function share(t) { try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); veil('Copiato!'); setTimeout(() => veil(''), 900); } } catch { /* annullato */ } }
+$('t-nome').onclick = () => net?.send({ t: 'dove' });
+
+// ---------- il mio urlo: resta su questo telefono e va solo allo schermo della partita
+let voice = store.get('urlo') || '', sentVoice = false;
+function sendVoice() { if (sentVoice || !linked) return; sentVoice = true; if (!voice) return; const p = pezzi(voice); p.forEach((d, i) => net.send({ t: 'voce', i, n: p.length, d })); }
+const canRec = () => !!(window.isSecureContext && navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+function paintVoice(t) { $('u-play').hidden = $('u-via').hidden = !voice; $('u-rec').textContent = voice ? 'Rifai' : 'Registra'; $('u-rec').disabled = !canRec(); $('u-nota').textContent = t || (canRec() ? 'Si sente quando stendi qualcuno.' : 'Il microfono funziona solo sul sito online.'); }
+const playVoice = () => { const f = decodeVoce(voice); if (f && ac) suona(ac, ac.destination, f); };
+$('u-rec').onclick = async () => {
+  unlockSound(); $('u-rec').disabled = true;
+  try { const v = await registra(ac, () => paintRec()); if (!v) return paintVoice('Non ho sentito niente: riprova più forte.'); voice = v; store.set('urlo', v); sentVoice = false; if (joined) sendVoice(); paintVoice('Fatto! Ecco come viene.'); playVoice(); } catch { paintVoice('Non posso usare il microfono: controlla i permessi.'); }
+};
+const paintRec = () => { $('u-nota').textContent = 'Urla adesso!'; $('u-rec').textContent = 'Registro…'; $('u-rec').disabled = true; };
+$('u-play').onclick = () => { unlockSound(); playVoice(); };
+$('u-via').onclick = () => { voice = ''; store.set('urlo', ''); net?.send({ t: 'voce', n: 0 }); paintVoice(); };
+
+// ---------- icona sulla schermata Home
+let install = null; addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); install = e; });
+$('i-icona').hidden = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+$('i-icona').onclick = () => { if (install) { install.prompt(); install = null; return; } $('i-come').textContent = /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'In Safari tocca Condividi, poi «Aggiungi alla schermata Home». Si apre a tutto schermo.' : 'Dal menu del browser scegli «Aggiungi a schermata Home» o «Installa app».'; };
+$('i-lang').textContent = lang() === 'en' ? 'Italiano' : 'English'; $('i-lang').onclick = () => { setLang(lang() === 'en' ? 'it' : 'en'); location.reload(); };
+
 // ---------- impostazioni
 let setOpen = false;
 function openSettings() {
   reset(); sendInput(); setOpen = true;
-  $('i-sens').value = cfg.sens; $('i-size').value = cfg.size; $('i-dist').value = cfg.dist; $('i-vibe').checked = cfg.vibe; $('i-suoni').checked = cfg.suoni;
+  $('i-sens').value = cfg.sens; $('i-size').value = cfg.size; $('i-dist').value = cfg.dist; $('i-vibe').checked = cfg.vibe; paintVoice(); $('i-come').textContent = ''; $('i-suoni').checked = cfg.suoni;
   $('l-vibe').hidden = !navigator.vibrate; show('p-imp'); paintSettings();
 }
 function closeSettings() { setOpen = false; show('comandi'); resizePad(); }
@@ -356,7 +395,11 @@ $('b-imp').onclick = openSettings; $('b-pausa').onclick = () => net.send({ t: 'p
 // ---------- avvio
 $('codice').addEventListener('input', () => { $('codice').value = cleanCode($('codice').value); });
 $('f-codice').onsubmit = (e) => { e.preventDefault(); const c = cleanCode($('codice').value); if (c.length >= 4) location.hash = c; };
-$('v-b').onclick = () => { net?.stop(); net = null; history.replaceState(null, '', location.pathname); boot(); };
+$('v-b').onclick = () => { net?.stop(); net = null; boot.done = true; history.replaceState(null, '', location.pathname); boot(); };
 addEventListener('hashchange', boot);
-function boot() { const c = cleanCode(location.hash.slice(1)); if (c.length >= 4) connect(c); else { veil(''); show('p-codice'); } }
+function boot() { const c = cleanCode(location.hash.slice(1)); if (c.length >= 4) return connect(c);
+  // Aperto dall'icona: riprova l'ultima partita, se è di poco fa.
+  let u = null; try { u = JSON.parse(store.get('ultimo')); } catch { /* mai entrato */ } const code = cleanCode(u?.c);
+  if (code.length >= 4 && Date.now() - u.t < 4 * 3600e3 && !boot.done) { boot.done = true; return connect(code); }
+  veil(''); show('p-codice'); if (code.length >= 4 && !$('codice').value) $('codice').value = code; }
 boot();

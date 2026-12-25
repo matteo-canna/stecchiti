@@ -25,6 +25,16 @@ export const HATS = [
   { id: 'alloro', name: 'Alloro', k: 'tornei', n: 1, how: 'vinci un torneo' },
   { id: 'occhiali', name: 'Occhiali', k: 'prof', n: 1, how: 'batti il Professore' },
 ];
+// Cose da indossare, disegnate addosso all'omino.
+export const VESTI = [
+  { id: 'niente', name: 'Niente' }, { id: 'sciarpa', name: 'Sciarpa' }, { id: 'cravatta', name: 'Cravatta' },
+  { id: 'scarpe', name: 'Scarpe rosse', k: 'partite', n: 4, how: 'gioca 4 partite' },
+  { id: 'guantoni', name: 'Guantoni', k: 'mani', n: 600, how: 'fai 600 danni a mani nude' },
+  { id: 'cartella', name: 'Cartella', k: 'zaini', n: 4, how: 'porta a casa 4 zaini' },
+  { id: 'mantello', name: 'Mantello', k: 'vinte', n: 5, how: 'vinci 5 partite' },
+  { id: 'medaglia', name: 'Medaglia', k: 'mesi', n: 5, how: 'supera 5 mesi di scuola' },
+  { id: 'ali', name: 'Ali', k: 'prof', n: 5, how: 'batti 5 professori' },
+];
 export const FREE_HATS = HATS.filter((h) => !h.k).length;
 // Provocazioni: solo scena, ma mentre le fai sei scoperto.
 export const EMOTES = [{ id: 'balla', name: 'Balla' }, { id: 'ridi', name: 'Ridi' }, { id: 'saluta', name: 'Saluta' }, { id: 'dormi', name: 'Dormi' }];
@@ -69,7 +79,7 @@ export function cleanArt(a) {
 // Ogni bot ha il suo carattere (bot.js).
 export const BOTS = [
   { name: 'Bidello', char: 'attacca', tal: 'testa' }, { name: 'Supplente', char: 'scappa', tal: 'anguilla' }, { name: 'Ripetente', char: 'ruba', tal: 'roccia' }, { name: 'Secchione', char: 'para', tal: 'mani' },
-  { name: 'Capoclasse', char: 'attacca', tal: 'roccia' }, { name: 'Fifone', char: 'scappa', tal: 'molla' }, { name: 'Copione', char: 'ruba', tal: 'anguilla' }, { name: 'Bibliotecario', char: 'para', tal: 'testa' },
+  { name: 'Capoclasse', char: 'attacca', tal: 'roccia' }, { name: 'Fifone', char: 'scappa', tal: 'molla' }, { name: 'Copione', char: 'ruba', tal: 'anguilla' }, { name: 'Usciere', char: 'para', tal: 'testa' },
 ];
 
 export function cleanName(v) {

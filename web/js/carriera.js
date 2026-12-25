@@ -1,7 +1,7 @@
 // Carriera sul telefono: quello che combini nelle partite sblocca cappelli nuovi.
-import { HATS } from './looks.js';
+import { HATS, VESTI } from './looks.js';
 
-const KEYS = ['partite', 'vinte', 'ko', 'danni', 'furia', 'parate', 'schivate', 'versi', 'bei', 'tornei', 'prof'];
+const KEYS = ['partite', 'vinte', 'ko', 'danni', 'furia', 'parate', 'schivate', 'versi', 'bei', 'tornei', 'prof', 'mani', 'zaini', 'mesi'];
 const num = (v) => (Number.isFinite(v) && v > 0 ? Math.min(1e7, Math.round(v)) : 0);
 
 export function cleanCareer(c) {
@@ -13,19 +13,20 @@ export function cleanCareer(c) {
 /** Aggiunge una partita finita. Ogni partita conta una volta sola, anche se il telefono si ricollega. */
 export function addMatch(career, f) {
   const c = cleanCareer(career);
-  if (!f || typeof f !== 'object' || !f.id || String(f.id).slice(0, 40) === c.ultima) return { career: c, news: [] };
-  const before = HATS.map((_, i) => unlocked(i, c));
+  if (!f || typeof f !== 'object' || !f.id || String(f.id).slice(0, 40) === c.ultima) return { career: c, news: [], vesti: [] };
+  const before = HATS.map((_, i) => unlocked(i, c)), beforeV = VESTI.map((_, i) => unlocked(i, c, VESTI));
   c.ultima = String(f.id).slice(0, 40); c.partite++;
   if (f.vinto) c.vinte++;
   if (f.torneo) c.tornei++;
   if (f.prof) c.prof++;
+  if (f.mese) c.mesi++;
   if (num(f.voto) >= 9) c.bei++;
   c.meglio = Math.max(c.meglio, Math.min(20, num(f.voto * 2))); // in mezzi voti
   for (const k of ['armi', 'vittime']) for (const [n, v] of Object.entries(f[k] && typeof f[k] === 'object' ? f[k] : {})) c[k][n] = num((Object.hasOwn(c[k], n) ? c[k][n] : 0) + num(v));
-  for (const k of ['ko', 'danni', 'furia', 'parate', 'schivate', 'versi']) c[k] = num(c[k] + num(f[k]));
-  return { career: cleanCareer(c), news: HATS.map((_, i) => i).filter((i) => !before[i] && unlocked(i, c)) };
+  for (const k of ['ko', 'danni', 'furia', 'parate', 'schivate', 'versi', 'mani', 'zaini']) c[k] = num(c[k] + num(f[k]));
+  return { career: cleanCareer(c), news: HATS.map((_, i) => i).filter((i) => !before[i] && unlocked(i, c)), vesti: VESTI.map((_, i) => i).filter((i) => !beforeV[i] && unlocked(i, c, VESTI)) };
 }
-export const unlocked = (i, c) => !!HATS[i] && (!HATS[i].k || c[HATS[i].k] >= HATS[i].n);
-export const progress = (i, c) => { const h = HATS[i]; return `${h.name}: ${h.how}${h.n > 1 ? ` (${Math.min(h.n, c[h.k])} di ${h.n})` : ''}`; };
+export const unlocked = (i, c, L = HATS) => !!L[i] && (!L[i].k || c[L[i].k] >= L[i].n);
+export const progress = (i, c, L = HATS) => { const h = L[i]; return `${h.name}: ${h.how}${h.n > 1 ? ` (${Math.min(h.n, c[h.k])} di ${h.n})` : ''}`; };
 
 export const top = (map) => Object.entries(map).sort((a, b) => b[1] - a[1])[0] ?? null;

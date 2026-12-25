@@ -90,7 +90,7 @@ export function pose(f, time) {
 
   const L1 = ik(hx, hy, f1[0], f1[1], 18.5, -F), L2 = ik(hx, hy, f2[0], f2[1], 18.5, -F);
   const A1 = ik(sx, sy, h1[0], h1[1], 16, F), A2 = ik(sx, sy, h2[0], h2[1], 16, F);
-  return { head, neck: [nx, ny], sh: [sx, sy], hip: [hx, hy], foot: [f.x, f.y], k1: L1, k2: L2, e1: A1, e2: A2, hand: h1, wAng, tilt: emo === 'dormi' ? F * 0.45 : lean * 0.025, emo };
+  return { head, neck: [nx, ny], sh: [sx, sy], hip: [hx, hy], foot: [f.x, f.y], sp: f.vx || 0, k1: L1, k2: L2, e1: A1, e2: A2, hand: h1, wAng, tilt: emo === 'dormi' ? F * 0.45 : lean * 0.025, emo };
 }
 
 /** Fantasma: lenzuolo che ondeggia, con il cappello di chi era. */
@@ -107,7 +107,8 @@ export function drawBag(ctx, x, y, color, k = 1) {
   ctx.beginPath(); ctx.arc(0, -34, 7, Math.PI, 0); ctx.stroke(); ctx.beginPath(); ctx.roundRect(-16, -35, 32, 35, 9); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.roundRect(-11, -16, 22, 12, 3); ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); ctx.beginPath(); ctx.moveTo(-15, -23); ctx.lineTo(15, -23); ctx.stroke(); ctx.restore();
 }
 
-export function drawPose(ctx, P, { color, paper, hat, art = null, facing, seed = 0, weapon = null, line = 6.2, ko = false, hurt = false, fury = 0 }) {
+export function drawPose(ctx, P, { color, paper, hat, art = null, veste = 0, facing, seed = 0, weapon = null, line = 6.2, ko = false, hurt = false, fury = 0 }) {
+  if (veste > 4 && veste !== 7) dressBack(ctx, P, veste, color, facing, seed);
   const j = (i) => jitter(seed + i * 3.7, 0.8);
   const seg = (ax, ay, bx, by, cx, cy, i) => { ctx.moveTo(ax, ay); ctx.lineTo(bx + j(i), by + j(i + 1)); ctx.lineTo(cx + j(i + 2), cy); };
   ctx.lineCap = ctx.lineJoin = 'round';
@@ -143,15 +144,36 @@ export function drawPose(ctx, P, { color, paper, hat, art = null, facing, seed =
   drawHat(ctx, hat, color, paper, facing, seed);
   if (art) drawArt(ctx, art, color, facing);
   ctx.restore();
+  if (veste) dressFront(ctx, P, veste, color, facing, seed);
   // braccio davanti e arma
   if (weapon && P.wAng !== null && P.hand) drawWeapon(ctx, weapon, P.hand[0], P.hand[1], P.wAng, color, paper);
   ctx.strokeStyle = color; ctx.lineWidth = line;
   ctx.beginPath(); seg(P.sh[0], P.sh[1], ...P.e1, 17); ctx.stroke();
+  if (veste === 4) for (const e of [P.e2, P.e1]) { ctx.beginPath(); ctx.arc(e[2], e[3], 6.8, 0, TAU); ctx.fillStyle = '#e0263a'; ctx.fill(); ctx.lineWidth = 2; ctx.stroke(); }
   if (fury) for (const e of [P.e2, P.e1]) { // pugni infuocati
     const r = 9 + Math.sin(fury * 17) * 2; ctx.beginPath();
     for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8 + fury * 3, q = i % 2 ? r : r * 1.75; ctx[i ? 'lineTo' : 'moveTo'](e[2] + Math.cos(a) * q, e[3] + Math.sin(a) * q); }
     ctx.closePath(); ctx.fillStyle = '#ffd42e'; ctx.strokeStyle = '#e0263a'; ctx.lineWidth = 3; ctx.fill(); ctx.stroke();
   }
+}
+
+// Vestiti: mantello, cartella e ali stanno dietro al corpo; il resto davanti.
+function dressBack(ctx, P, v, color, F, seed) {
+  const [nx, ny] = P.neck, [hx, hy] = P.hip, wav = Math.sin(seed * 2.1) * 4, drag = clamp(-(P.sp || 0) * 0.055, -26, 26);
+  ctx.save(); ctx.lineJoin = ctx.lineCap = 'round'; ctx.strokeStyle = color; ctx.lineWidth = 2.4;
+  if (v === 6) { const tx = hx - F * 11 + drag, ty = hy + 20; ctx.fillStyle = '#d3202f'; ctx.beginPath(); ctx.moveTo(nx + F * 5, ny + 1); ctx.lineTo(nx - F * 7, ny + 1); ctx.quadraticCurveTo(nx - F * 15 + drag * 0.4, (ny + ty) / 2, tx - F * 9 + wav, ty); ctx.lineTo(tx + wav * 0.4, ty - 4); ctx.lineTo(tx + F * 10, ty + 1); ctx.quadraticCurveTo(hx, (ny + ty) / 2, nx + F * 5, ny + 1); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  if (v === 5) { const x = (nx + hx) / 2 - F * 10, y = (ny + hy) / 2 + 3; ctx.fillStyle = '#c98a4b'; ctx.beginPath(); ctx.roundRect(x - 9, y - 12, 18, 23, 4); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffd42e'; ctx.fillRect(x - 3, y - 2, 6, 4); ctx.beginPath(); ctx.moveTo(x - 9, y - 1); ctx.lineTo(x + 9, y - 1); ctx.stroke(); }
+  if (v === 8) for (const q of [-1, 1]) { const x = nx - F * 3, y = ny + 7, w = 30 + wav; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + q * w * 0.6, y - 26, x + q * w, y - 15 + wav); ctx.lineTo(x + q * w * 0.86, y - 4); ctx.lineTo(x + q * w * 0.7, y - 3); ctx.lineTo(x + q * w * 0.55, y + 7); ctx.lineTo(x + q * w * 0.36, y + 5); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  ctx.restore();
+}
+function dressFront(ctx, P, v, color, F, seed) {
+  const [nx, ny] = P.neck, [hx, hy] = P.hip, wav = Math.sin(seed * 2.1) * 3, drag = clamp(-(P.sp || 0) * 0.05, -22, 22);
+  ctx.save(); ctx.lineJoin = ctx.lineCap = 'round';
+  if (v === 1) { ctx.strokeStyle = '#ff8a1f'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(nx - 6, ny + 3); ctx.lineTo(nx + 6, ny + 2); ctx.stroke(); ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(nx - F * 5, ny + 4); ctx.lineTo(nx - F * 12 + drag * 0.6, ny + 12 + wav); ctx.lineTo(nx - F * 15 + drag, ny + 22 - wav); ctx.stroke(); }
+  if (v === 2) { ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.fillStyle = '#e0263a'; const k = 0.8, mx = nx + (hx - nx) * k, my = ny + (hy - ny) * k; ctx.beginPath(); ctx.moveTo(nx - 3.5, ny + 2); ctx.lineTo(nx + 3.5, ny + 2); ctx.lineTo(mx + 4.5, my - 3); ctx.lineTo(mx, my + 3); ctx.lineTo(mx - 4.5, my - 3); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  if (v === 3) for (const k of [P.k2, P.k1]) { ctx.fillStyle = '#e0263a'; ctx.strokeStyle = color; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.ellipse(k[2] + F * 4, k[3] - 2, 8.5, 4.6, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(k[2] - 1, k[3] + 0.6); ctx.lineTo(k[2] + F * 10, k[3] + 0.6); ctx.stroke(); }
+  if (v === 7) { const x = nx + F * 2, y = ny + 19; ctx.strokeStyle = '#0a93d6'; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(nx - 6, ny + 1); ctx.lineTo(x, y - 5); ctx.lineTo(nx + 7, ny + 1); ctx.stroke(); ctx.fillStyle = '#ffd42e'; ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, 6, 0, TAU); ctx.fill(); ctx.stroke(); }
+  ctx.restore();
 }
 
 // Il disegno fatto a mano dal giocatore, nello spazio della testa.
