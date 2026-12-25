@@ -11,7 +11,20 @@ export const HATS = [
   { id: 'nessuno', name: 'Niente' }, { id: 'cilindro', name: 'Cilindro' }, { id: 'corona', name: 'Corona' },
   { id: 'fascia', name: 'Fascia' }, { id: 'corna', name: 'Corna' }, { id: 'berretto', name: 'Berretto' },
   { id: 'cresta', name: 'Cresta' }, { id: 'fiocco', name: 'Fiocco' },
+  // Da sbloccare giocando: `k` è la voce della carriera (carriera.js), `n` quanto ne serve.
+  { id: 'coniglio', name: 'Coniglio', k: 'partite', n: 2, how: 'gioca 2 partite' },
+  { id: 'pirata', name: 'Pirata', k: 'ko', n: 10, how: 'stendi 10 avversari' },
+  { id: 'elica', name: 'Elica', k: 'schivate', n: 30, how: 'fai 30 schivate' },
+  { id: 'cuffie', name: 'Cuffie', k: 'parate', n: 8, how: 'fai 8 parate perfette' },
+  { id: 'pagliaccio', name: 'Pagliaccio', k: 'versi', n: 15, how: 'provoca 15 volte mentre si lotta' },
+  { id: 'mago', name: 'Mago', k: 'furia', n: 3, how: 'metti a segno 3 colpi della Furia' },
+  { id: 'vichingo', name: 'Vichingo', k: 'danni', n: 1500, how: 'fai 1500 danni' },
+  { id: 'tocco', name: 'Laurea', k: 'bei', n: 1, how: 'prendi almeno 9 in pagella' },
+  { id: 'alloro', name: 'Alloro', k: 'tornei', n: 1, how: 'vinci un torneo' },
 ];
+export const FREE_HATS = HATS.filter((h) => !h.k).length;
+// Provocazioni: solo scena, ma mentre le fai sei scoperto.
+export const EMOTES = [{ id: 'balla', name: 'Balla' }, { id: 'ridi', name: 'Ridi' }, { id: 'saluta', name: 'Saluta' }, { id: 'dormi', name: 'Dormi' }];
 export const TEAMS = [{ name: 'Penne', color: '#0a93d6' }, { name: 'Matite', color: '#f08a00' }];
 
 // Le mosse da provare mentre si aspettano gli altri.

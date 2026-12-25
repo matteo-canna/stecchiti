@@ -15,6 +15,7 @@ export class Bot {
     const furious = f.fury >= 100; let dash = 0;
     let foe = null, fd = 1e9;
     for (const o of foes) { const d = Math.hypot(o.x - f.x, (o.y - f.y) * 1.3); if (d < fd) { fd = d; foe = o; } }
+    if (f.emo && fd > 240) return { x: 0, y: 0, held: 0 }; // si gode il momento
     let goal = foe, gd = fd, forWeapon = false;
     for (const p of sim.pickups) {
       if ((f.weapon || furious) && !ITEMS[p.kind]) continue;
@@ -27,7 +28,7 @@ export class Bot {
     const gun = f.weapon && WEAPONS[f.weapon.kind].gun;
     if (goal) {
       const dx = goal.x - f.x, dy = goal.y - f.y;
-      const near = forWeapon ? 6 : gun ? 330 : 52;
+      const near = forWeapon ? 6 : gun ? 330 : 52 * sim.K;
       if (Math.abs(dx) > near) x = Math.sign(dx);
       else if (gun && Math.abs(dx) < 170 && !forWeapon) x = -Math.sign(dx || 1) * 0.6;
       if (dy < -70 && Math.abs(dx) < 330 && this.jumpT <= 0) this.wantJump(0.4);
@@ -76,7 +77,7 @@ export class Bot {
         }
       } else if (this.ch > 0) held |= BTN.ATK;
       else if (d > 90 && d < 260 && f.charge === 0 && this.fire && this.rng() < skill * 0.02) this.ch = 0.75;
-      else if (d < (f.weapon ? 118 : 84)) {
+      else if (d < (f.weapon ? 118 : 84) * sim.K) {
         x = Math.sign(dx) * 0.4;
         if (foe.atk && this.block <= -0.6 && this.rng() < skill * 0.085) this.block = 0.25 + this.rng() * 0.25;
         if (this.block <= 0 && Math.floor(sim.time * 6 + this.slot * 0.37) % 2 && this.fire) held |= BTN.ATK;

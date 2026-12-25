@@ -1,14 +1,16 @@
 // Schermo grande: tiene la partita, riceve i telefoni, disegna.
 import { Match } from './match.js';
+import { Season } from './torneo.js';
+import { encodeArena, PUBLIC_URL } from './custom.js';
 import { Renderer } from './render.js';
 import { Sfx } from './audio.js';
 import { createHost, DEAD_AFTER } from './net.js';
-import { BTN, DT } from './sim.js';
+import { BTN, DT, MUTATORS } from './sim.js';
 import { MODES } from './arenas.js';
 import { Music } from './music.js';
 import { Editor } from './editor.js';
 import { votoText } from './pagella.js';
-import { INKS, HATS, TEAMS, LESSONS, cleanName, cleanIndex, cleanArt } from './looks.js';
+import { INKS, HATS, TEAMS, LESSONS, EMOTES, cleanName, cleanIndex, cleanArt } from './looks.js';
 import qrcode from '../vendor/qrcode.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -17,6 +19,15 @@ const store = { get(k) { try { return localStorage.getItem('stecchiti.' + k); } 
 const pads = new Map(); // id connessione -> { slot, seen, last }
 let net = { mode: 'attesa', send() {}, close() {} };
 
+const season = new Season(store.get('classifica'));
+const saveSeason = () => store.set('classifica', JSON.stringify(season));
+const idOf = (p) => (p.type === 'phone' ? p.pid : p.type === 'key' ? 'tastiera' : 'bot:' + p.name);
+let gains = new Map(), ends = new Map(); // fine partita: punti presi e riassunto per la carriera sul telefono
+function closeMatch() {
+  gains = season.close(match.players.map((p) => ({ id: idOf(p), name: p.name, ink: p.ink, bot: p.type === 'bot', team: p.team, champ: match.isChamp(p), wins: p.wins, kos: p.kos, dmg: p.st.dmg })));
+  saveSeason();
+  ends = new Map(match.players.map((p) => [p.slot, { id: match.id, vinto: match.isChamp(p), ko: p.kos, danni: Math.round(p.st.dmg), furia: p.st.fury, parate: p.st.parry, schivate: p.st.dash, versi: p.st.emo, voto: match.grades?.get(p.slot)?.voto ?? 0, torneo: season.over && season.tour.rows[0]?.id === idOf(p) }]));
+}
 let editor = null;
 const match = new Match({
   onEvent(e) {
@@ -32,7 +43,10 @@ const match = new Match({
     if (p === 'replay') renderer.clearFx();
     if (p !== 'lobby' && editor?.open) editor.hide();
     if (p !== 'lobby') $('regole').hidden = true;
-    if (p === 'final') sfx.play({ type: 'win' });
+    if (p !== 'lobby') { news = ''; paintNotice(); }
+    if (p !== 'lobby') $('classifica').hidden = $('condividi').hidden = true;
+    if (p === 'count' && match.round === 1) { season.begin(match.tour); saveSeason(); }
+    if (p === 'final') { closeMatch(); sfx.play({ type: 'win' }); }
     if (p === 'end') sfx.play({ type: 'join' });
     queueMicrotask(refresh);
   },
@@ -53,6 +67,10 @@ function onMsg(c, m) {
   const pl = pad.slot !== null ? match.get(pad.slot) : null;
   switch (m.t) {
     case 'ping': net.send(c, { t: 'pong' }); break;
+    case 'emo': if (pl) match.emote(pl.slot, String(m.v)); break;
+    case 'guarda': if (!pl) { pad.crowd = true; pad.last = ''; match.crowd.add(c); refresh(); } break;
+    case 'voto': match.vote(pl ? 'p' + pl.slot : c, m.id, m.i); break;
+    case 'tifo': if (pad.crowd && !(pad.seen - pad.tifo < 500)) { pad.tifo = pad.seen; const e = { type: 'tifo', v: !!m.v }; renderer.onEvent(e, match); sfx.play(e); } break;
     case 'in': if (pl) match.input(pl.slot, m.x, m.y, m.b); break;
     case 'join': {
       const pid = String(m.pid || '').slice(0, 40), name = cleanName(m.name) || 'Anonimo', hat = cleanIndex(m.hat, HATS.length), ink = cleanIndex(m.ink, INKS.length), art = cleanArt(m.art);
@@ -67,7 +85,7 @@ function onMsg(c, m) {
         if (!p) { net.send(c, { t: 'pieno' }); return; }
         sfx.play({ type: 'join' });
       }
-      pad.slot = p.slot; pad.last = '';
+      pad.slot = p.slot; pad.last = ''; pad.crowd = false; match.crowd.delete(c);
       refresh(); break;
     }
     case 'pronto': if (pl && match.phase === 'lobby') { pl.ready = !!m.v; refresh(); match.checkReady(); } break;
@@ -80,7 +98,7 @@ function onMsg(c, m) {
   }
 }
 function lost(c) {
-  const pad = pads.get(c); pads.delete(c);
+  const pad = pads.get(c); pads.delete(c); if (match.crowd.delete(c)) queueMicrotask(refresh);
   const pl = pad && pad.slot !== null ? match.get(pad.slot) : null;
   if (!pl) return;
   pl.connected = false; pl.gone = performance.now(); match.sim.setInput(pl.slot, 0, 0, 0);
@@ -97,13 +115,27 @@ setInterval(pushState, 90);
 function pushState() {
   for (const [c, pad] of pads) {
     const p = pad.slot !== null ? match.get(pad.slot) : null;
-    if (!p) continue;
+    if (!p) {
+      if (!pad.crowd) continue;
+      const s = { t: 'pubblico', fase: match.phase, posto: match.freeSlot() >= 0 || match.players.some((q) => q.type === 'bot'), urna: urn(c), n: match.players.length }, j = JSON.stringify(s);
+      if (j !== pad.last) { pad.last = j; net.send(c, s); }
+      continue;
+    }
     const f = match.sim.fighters.find((g) => g.slot === p.slot);
     const champ = match.champion !== null && match.champion !== undefined ? match.get(match.champion) : null;
-    const s = { t: 'stato', fase: match.phase, nome: p.name, ink: p.ink, hat: p.hat, pronto: p.ready, hp: Math.ceil(f?.hp ?? 0), vivo: !!f?.alive, arma: f?.weapon?.kind ?? null, colpi: f?.weapon?.ammo ?? 0, vit: p.wins, n: match.active().length, vince: match.phase === 'final' && champ ? (champ.team !== null ? 'la squadra ' + TEAMS[champ.team].name : champ.name) : null, io: match.isChamp(p), furia: Math.floor(f?.fury ?? p.fury), pausa: match.paused?.name ?? null, prova: match.phase === 'lobby' ? match.lesson(p) : null, squadra: p.team, voto: match.phase === 'final' && match.grades?.has(p.slot) ? { v: votoText(match.grades.get(p.slot).voto), t: match.grades.get(p.slot).titolo, n: match.grades.get(p.slot).nota } : null, used: usedInks() };
+    const s = { t: 'stato', fase: match.phase, nome: p.name, ink: p.ink, hat: p.hat, pronto: p.ready, hp: Math.ceil(f?.hp ?? 0), vivo: !!f?.alive, arma: f?.weapon?.kind ?? null, colpi: f?.weapon?.ammo ?? 0, vit: p.wins, n: match.active().length, vince: match.phase === 'final' && champ ? (champ.team !== null ? 'la squadra ' + TEAMS[champ.team].name : champ.name) : null, io: match.isChamp(p), furia: Math.floor(f?.fury ?? p.fury), pausa: match.paused?.name ?? null, prova: match.phase === 'lobby' ? match.lesson(p) : null, squadra: p.team, voto: match.phase === 'final' && match.grades?.has(p.slot) ? { v: votoText(match.grades.get(p.slot).voto), t: match.grades.get(p.slot).titolo, n: match.grades.get(p.slot).nota } : null, urna: match.canVote(p) ? urn('p' + p.slot) : null, serie: match.phase === 'final' ? standing(p) : null, ancora: match.phase === 'final' ? againText() : null, fine: match.phase === 'final' ? ends.get(p.slot) ?? null : null, used: usedInks() };
     const j = JSON.stringify(s);
     if (j !== pad.last) { pad.last = j; net.send(c, s); }
   }
+}
+
+const urn = (who) => (match.ballot ? { id: match.ballot.id, o: match.ballot.o, m: match.ballot.votes.get(who) ?? null } : null);
+const punti = (n) => `${n} ${n === 1 ? 'punto' : 'punti'}`;
+const againText = () => (!season.tour ? 'Rivincita' : season.over ? 'Nuovo torneo' : 'Prossima partita');
+function standing(p) {
+  const w = season.place(idOf(p)); if (!w) return null;
+  if (season.over) return w.pos === 1 ? 'Hai vinto il torneo!' : `Torneo finito: sei ${w.pos}° con ${punti(w.pts)}`;
+  return season.tour ? `Torneo, partita ${season.tour.n} di ${season.tour.total}: sei ${w.pos}° con ${punti(w.pts)}` : `In classifica sei ${w.pos}° con ${punti(w.pts)}`;
 }
 
 // ---------- pannelli
@@ -133,45 +165,81 @@ function refresh() {
     ul.append(li);
   }
   const n = match.active().length;
-  $('b-start').disabled = !match.canStart(); $('b-start').textContent = n < 2 ? 'Servono 2 giocatori' : match.canStart() ? 'Inizia la partita' : 'Una squadra è vuota';
+  $('b-start').disabled = !match.canStart(); $('b-start').textContent = n < 2 ? 'Servono 2 giocatori' : !match.canStart() ? 'Una squadra è vuota' : !match.tour ? 'Inizia la partita' : season.tour && !season.over && season.tour.n && season.tour.total === match.tour ? `Partita ${season.tour.n + 1} di ${match.tour}` : 'Inizia il torneo';
+  $('pubblico').hidden = !match.crowd.size; $('pubblico').textContent = `Nel pubblico: ${match.crowd.size}`;
   $('b-bot').disabled = match.freeSlot() < 0; $('b-key').disabled = keySlot !== null || match.freeSlot() < 0;
   $('b-key').hidden = keySlot !== null; $('tasti').hidden = keySlot === null;
   for (const b of $('modi').children) { b.setAttribute('aria-pressed', b.dataset.m === match.mode); b.hidden = b.dataset.m === 'mie' && !match.custom.length; }
   $('modo-nota').textContent = match.mode === 'mie' ? (match.custom.length === 1 ? 'Si gioca nell’arena che hai disegnato' : `Si gioca nelle tue ${match.custom.length} arene`) : MODES[match.mode].note;
   for (const g of document.querySelectorAll('[data-regola]')) for (const b of g.children) b.setAttribute('aria-pressed', Number(b.dataset.v) === Number(match[g.dataset.regola]));
+  $('mutatori').hidden = match.mut !== 2; for (const b of $('mutatori').children) b.setAttribute('aria-pressed', match.picked.includes(b.dataset.k));
+  $('mut-nota').textContent = match.mut === 0 ? 'Regole strambe che cambiano la lotta: bassa gravità, omini giganti, buio…' : match.mut === 1 ? 'Ogni round ne esce uno diverso.' : match.picked.length ? match.picked.map((k) => MUTATORS[k].note).join('. ') + '.' : 'Scegline almeno uno.';
   if (ph === 'final') {
-    const w = match.get(match.champion);
+    const w = match.get(match.champion), T = season.tour, top = season.over ? T.rows[0] : null;
+    $('b-again').textContent = againText(); $('fin-c').textContent = T ? 'Torneo' : 'Punti';
+    $('fin-s').textContent = !T ? '' : top ? `Classifica finale: ${T.rows.slice(0, 4).map((r, i) => `${i + 1}° ${r.name} ${r.pts}`).join(', ')}` : `Partita ${T.n} di ${T.total} del torneo`;
     $('fin-t').textContent = !w ? 'Fine!' : w.team !== null ? `Vincono le ${TEAMS[w.team].name}!` : `${w.name} vince!`; if (w) $('finale').style.setProperty('--c', w.team !== null ? TEAMS[w.team].color : INKS[w.ink].ink);
+    if (top) { $('fin-t').textContent = `${top.name} vince il torneo!`; $('finale').style.setProperty('--c', INKS[top.ink]?.ink ?? INKS[0].ink); }
     $('fin-r').replaceChildren(...[...match.players].sort((a, b) => b.wins - a.wins || b.kos - a.kos).map((p) => { 
       const tr = document.createElement('tr'), g = match.grades?.get(p.slot), td = (v, cl = '') => { const e = Object.assign(document.createElement('td'), { className: cl }); e.append(v); tr.append(e); return e; };
       td(g ? votoText(g.voto) : '–', 'voto');
       const n = Object.assign(document.createElement('b'), { textContent: p.name }), t = Object.assign(document.createElement('span'), { textContent: g ? `${g.titolo}. ${g.nota}` : '' }); n.style.color = INKS[p.ink].ink; td(n).append(t);
       for (const v of [p.wins, p.kos, Math.round(p.st.dmg)]) td(String(v));
+      const own = (T ? T.rows : season.rows).find((r) => r.id === idOf(p)), up = gains.get(idOf(p)) ?? 0, k = td(own ? String(own.pts) : '–', 'punti'); if (own) k.append(Object.assign(document.createElement('small'), { textContent: ` +${up}` }));
       return tr;
     }));
   }
   pushState();
 }
 const validMode = (m) => Object.hasOwn(MODES, m) || (m === 'mie' && match.custom.length > 0);
-function setMode(m) { if (!validMode(m) || match.phase !== 'lobby') return; match.mode = m; store.set('modo', m); refresh(); }
+function setMode(m) { if (!validMode(m) || match.phase !== 'lobby') return; match.mode = m; match.first = undefined; store.set('modo', m); refresh(); }
 function backToLobby() { match.champion = null; match.toLobby(); }
 
 // ---------- regole
-const RULES = { target: [3, 5, 10], teams: [0, 1], crazy: [0, 1], replays: [0, 1] };
+const RULES = { target: [3, 5, 10], teams: [0, 1], crazy: [0, 1], replays: [0, 1], tour: [0, 3, 5], mut: [0, 1, 2] };
 function setRule(k, v) {
   if (!RULES[k]?.includes(v)) return;
-  if (k === 'teams') match.setTeams(!!v); else match[k] = k === 'target' ? v : !!v;
+  if (k === 'teams') match.setTeams(!!v); else match[k] = ['target', 'tour', 'mut'].includes(k) ? v : !!v;
   if (k === 'crazy' && match.phase === 'lobby') match.sim.crazy = match.crazy;
-  store.set('regole', JSON.stringify({ target: match.target, teams: +match.teams, crazy: +match.crazy, replays: +match.replays })); refresh();
+  saveRules(); refresh();
 }
+const saveRules = () => store.set('regole', JSON.stringify({ target: match.target, teams: +match.teams, crazy: +match.crazy, replays: +match.replays, tour: match.tour, mut: match.mut, picked: match.picked }));
+function toggleMut(k) {
+  const on = match.picked.includes(k), other = { giganti: 'minuscoli', minuscoli: 'giganti' }[k];
+  match.picked = on ? match.picked.filter((q) => q !== k) : [...match.picked.filter((q) => q !== other), k];
+  saveRules(); refresh();
+}
+$('mutatori').append(...Object.entries(MUTATORS).map(([k, M]) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: M.name, onclick: () => toggleMut(k) }); b.dataset.k = k; return b; }));
 for (const g of document.querySelectorAll('[data-regola]')) for (const b of g.children) { b.type = 'button'; b.onclick = () => setRule(g.dataset.regola, Number(b.dataset.v)); }
-const toggleRules = (on) => { $('regole').hidden = !on; $('b-regole').setAttribute('aria-expanded', on); };
+const toggleRules = (on) => { if (on) $('classifica').hidden = true; $('regole').hidden = !on; $('b-regole').setAttribute('aria-expanded', on); };
 $('b-regole').onclick = () => toggleRules($('regole').hidden); $('b-regole-ok').onclick = () => toggleRules(false);
+
+// ---------- classifica
+function paintTable() {
+  const table = (title, rows) => {
+    const box = document.createElement('div');
+    const h = Object.assign(document.createElement('h3'), { textContent: title }), t = document.createElement('table'), row = (vals, tag, ink) => { const tr = document.createElement('tr'); vals.forEach((v, i) => { const e = Object.assign(document.createElement(tag), { textContent: v }); if (ink && i === 1) { e.style.color = ink; e.className = 'nome'; } tr.append(e); }); return tr; };
+    t.append(row(['', 'Giocatore', 'Punti', 'Vittorie', 'KO', 'Partite'], 'th'), ...rows.map((r, i) => row([`${i + 1}°`, r.name, r.pts, r.won, r.kos, r.games], 'td', INKS[r.ink]?.ink ?? INKS[0].ink)));
+    box.append(h, t); return [box];
+  };
+  const T = season.tour, out = [];
+  if (T?.rows.length) out.push(...table(season.over ? 'Torneo finito' : `Torneo, partita ${T.n} di ${T.total}`, T.rows.slice(0, 8)));
+  if (season.rows.length) out.push(...table(season.since ? `Dal ${new Date(season.since).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}` : 'Tutte le partite', season.rows.slice(0, 8)));
+  if (!out.length) out.push(Object.assign(document.createElement('p'), { textContent: 'Ancora vuota: si riempie alla fine della prima partita.' }));
+  $('cl-corpo').replaceChildren(...out); $('b-cl-via').hidden = !season.rows.length && !T;
+}
+let sureT = 0;
+$('b-classifica').onclick = () => { toggleRules(false); paintTable(); $('b-cl-via').textContent = 'Azzera'; $('classifica').hidden = !$('classifica').hidden; };
+$('b-cl-ok').onclick = () => { $('classifica').hidden = true; };
+$('b-cl-via').onclick = () => {
+  if (performance.now() - sureT > 3000) { sureT = performance.now(); $('b-cl-via').textContent = 'Sicuro? Cancella tutto'; setTimeout(() => { $('b-cl-via').textContent = 'Azzera'; }, 3000); return; }
+  sureT = 0; season.clear(); saveSeason(); paintTable(); refresh();
+};
 
 // ---------- arene disegnate
 const syncArenas = () => { match.custom = editor.arenas(); if (match.mode === 'mie' && !match.custom.length) match.mode = 'normale'; };
 editor = new Editor({
-  renderer, canvas, root: $('editor'), onChange: syncArenas, onClose: refresh,
+  renderer, canvas, root: $('editor'), onChange: syncArenas, onClose: refresh, onShare: openShare,
   onPlay(d) {
     editor.hide(); syncArenas(); setMode('mie'); match.first = editor.indexOf(d);
     if (!match.players.length) $('b-key').click();
@@ -181,7 +249,28 @@ editor = new Editor({
   },
 });
 syncArenas();
-$('b-arene').onclick = () => { toggleRules(false); editor.show(); refresh(); };
+let shared = null;
+const shareLink = (d) => (location.protocol === 'https:' ? location.origin + location.pathname : PUBLIC_URL) + '#arena=' + encodeArena(d);
+function openShare(d) {
+  shared = d; $('co-t').textContent = `Condividi «${d.name || 'La mia arena'}»`; $('co-nota').textContent = ''; $('co-testo').value = ''; $('condividi').hidden = false;
+  const q = qrcode(0, 'L'); q.addData(shareLink(d)); q.make();
+  const n = q.getModuleCount(), k = Math.max(4, Math.floor(640 / (n + 8))), cv = $('co-qr'), x = cv.getContext('2d'); cv.width = cv.height = (n + 8) * k;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.width); x.fillStyle = '#10131c'; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (q.isDark(i, j)) x.fillRect((j + 4) * k, (i + 4) * k, k, k);
+}
+const copy = async (text, done) => { try { await navigator.clipboard.writeText(text); $('co-nota').textContent = done; } catch { $('co-testo').value = text; $('co-testo').select(); $('co-nota').textContent = 'Copialo dalla casella qui sopra.'; } };
+$('co-link').onclick = () => copy(shareLink(shared), 'Link copiato.'); $('co-codice').onclick = () => copy(encodeArena(shared), 'Codice copiato.');
+$('co-ok').onclick = () => { $('condividi').hidden = true; };
+$('co-form').onsubmit = (e) => { e.preventDefault(); const r = editor.add($('co-testo').value); if (typeof r === 'string') { $('co-nota').textContent = r; return; } openShare(r.d); $('co-nota').textContent = r.neu ? 'Arena aggiunta: la trovi tra le tue.' : 'Questa ce l’hai già.'; };
+// Link ricevuto: l'arena si aggiunge alle mie e la prossima partita si gioca lì.
+let noteT = 0, news = '';
+function fromLink() {
+  if (!location.hash.startsWith('#arena=')) return;
+  const r = editor.add(location.hash); history.replaceState(null, '', location.pathname + location.search);
+  if (typeof r !== 'string') { syncArenas(); if (match.phase === 'lobby') { setMode('mie'); match.first = editor.indexOf(r.d); } }
+  news = typeof r === 'string' ? r : `Arena «${r.d.name}» aggiunta: ${match.phase === 'lobby' ? 'la prossima partita si gioca lì' : 'la trovi tra le tue'}.`; paintNotice(); clearTimeout(noteT); noteT = setTimeout(() => { news = ''; paintNotice(); }, 8000);
+}
+addEventListener('hashchange', fromLink);
+$('b-arene').onclick = () => { toggleRules(false); $('classifica').hidden = true; editor.show(); refresh(); };
 $('modi').append(...Object.entries({ ...MODES, mie: { name: 'Le mie' } }).map(([id, M]) => { const b = Object.assign(document.createElement('button'), { className: 'btn', type: 'button', textContent: M.name, onclick: () => setMode(id) }); b.dataset.m = id; return b; }));
 if (validMode(store.get('modo'))) match.mode = store.get('modo');
 $('b-bot').onclick = () => match.addBot();
@@ -191,7 +280,7 @@ $('b-lobby').onclick = $('b-lascia').onclick = backToLobby;
 $('b-pause').onclick = () => match.pause(''); $('b-riprendi').onclick = () => match.resume(); $('b-skip').onclick = () => match.skipReplay();
 addEventListener('keydown', (e) => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.target.matches?.('input, select')) return;
-  if (e.code === 'KeyP' || e.code === 'Escape') { if (!$('regole').hidden) toggleRules(false); else if (match.paused) match.resume(); else match.pause(''); }
+  if (e.code === 'KeyP' || e.code === 'Escape') { if (!$('regole').hidden) toggleRules(false); else if (!$('classifica').hidden) $('classifica').hidden = true; else if (!$('condividi').hidden) $('condividi').hidden = true; else if (match.paused) match.resume(); else match.pause(''); }
 });
 const audioButton = (id, what, key, name) => {
   const paint = () => { $(id).textContent = `${name} ${what.on ? 'sì' : 'no'}`; $(id).setAttribute('aria-pressed', what.on); };
@@ -217,7 +306,7 @@ function pushKeys() {
   const on = (...k) => (k.some((x) => keys.has(x)) ? 1 : 0);
   match.input(keySlot, on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp'), b);
 }
-addEventListener('keydown', (e) => { if (keySlot === null || e.metaKey || e.ctrlKey) return; if (document.activeElement === document.body && (KEYMAP[e.code] || e.code.startsWith('Arrow'))) e.preventDefault(); keys.add(e.code); pushKeys(); });
+addEventListener('keydown', (e) => { if (keySlot === null || e.metaKey || e.ctrlKey || e.target.matches?.('input, select')) return; const em = /^Digit([1-4])$/.exec(e.code); if (em && !e.repeat) { match.emote(keySlot, EMOTES[em[1] - 1].id); return; } if (document.activeElement === document.body && (KEYMAP[e.code] || e.code.startsWith('Arrow'))) e.preventDefault(); keys.add(e.code); pushKeys(); });
 addEventListener('keyup', (e) => { keys.delete(e.code); pushKeys(); });
 addEventListener('blur', () => { keys.clear(); pushKeys(); });
 
@@ -238,9 +327,11 @@ requestAnimationFrame(frame);
 document.fonts?.ready.then(() => { if (renderer.sim) renderer.paintBase(); });
 
 // ---------- rete
-function notice(t) { $('avviso').hidden = !t; $('avviso').textContent = t || ''; }
-try { const r = JSON.parse(store.get('regole')); if (r) for (const k of Object.keys(RULES)) setRule(k, Number(r[k])); } catch { /* regole di partenza */ }
-refresh();
+let trouble = '';
+function notice(t) { trouble = t; paintNotice(); }
+function paintNotice() { const t = trouble || news; $('avviso').hidden = !t; $('avviso').textContent = t; }
+try { const r = JSON.parse(store.get('regole')); if (Array.isArray(r?.picked)) match.picked = r.picked.filter((k) => Object.hasOwn(MUTATORS, k)); if (r) for (const k of Object.keys(RULES)) setRule(k, Number(r[k])); } catch { /* regole di partenza */ }
+refresh(); fromLink();
 createHost({
   onOpen(c) { pads.set(c, { slot: null, seen: performance.now(), last: '' }); hello(c); },
   onMsg, onClose: lost,
@@ -258,4 +349,4 @@ createHost({
   $('codice').textContent = h.code;
   $('indirizzo').textContent = h.url.replace(/^https?:\/\//, '').replace(/#.*/, '');
 }).catch(() => { $('indirizzo').textContent = 'Collegamento telefoni non riuscito. Ricarica la pagina.'; });
-window.__stecchiti = { match, renderer, pads, music, sfx, get editor() { return editor; }, get net() { return net; } }; // per i test
+window.__stecchiti = { match, renderer, pads, music, sfx, season, get editor() { return editor; }, get net() { return net; } }; // per i test

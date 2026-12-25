@@ -26,9 +26,11 @@ export function layout(W, H, ins, cfg) {
   const sx = x1 - R, sy = y1 - R;
   const m = (x) => (cfg.swap ? W - x : x);
   const throwR = clamp((land ? 62 : 54) * Math.pow(2.2, 1 - 2 * pct(cfg.sens)), 24, Math.min(W * 0.21, (H - y0) * 0.42)); // corsa piena della levetta
+  const stick = { x: m(inL + Math.max(throwR + 22, land ? W * 0.13 : W * 0.17)), y: y1 - Math.max(throwR, 70) - 6 };
   return {
     land, throwR, split: m(land ? W / 2 : W * 0.38), swap: cfg.swap,
-    stick: { x: m(inL + Math.max(throwR + 22, land ? W * 0.13 : W * 0.17)), y: y1 - Math.max(throwR, 70) - 6 },
+    stick,
+    emo: land ? { x: W / 2, y: H - ins.b - 42, r: 26 } : { x: m(inL + 46), y: stick.y - throwR - 44, r: 26 }, // provocazioni
     btns: [
       { b: BTN.ATK, name: 'Colpisci', x: m(sx - cd), y: sy, r: R, main: true },
       { b: BTN.JUMP, name: 'Salta', x: m(sx), y: sy, r: R, main: true },

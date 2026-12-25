@@ -4,7 +4,7 @@ export const REPLAY_SPEED = 0.38;
 
 function snap(sim, events) {
   return {
-    time: sim.time, inkY: sim.inkY, events,
+    time: sim.time, K: sim.K, mut: sim.mut, inkY: sim.inkY, events,
     fighters: sim.fighters.map((f) => ({ ...f, input: null, plat: null, weapon: f.weapon && { ...f.weapon }, atk: f.atk && { ...f.atk } })),
     allPlats: sim.allPlats.map((p) => ({ ...p })),
     shots: sim.shots.map((s) => ({ ...s })), pickups: sim.pickups.map((p) => ({ ...p })),

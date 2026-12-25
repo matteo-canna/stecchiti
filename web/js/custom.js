@@ -67,3 +67,37 @@ export function buildArena(draft) {
     inkY: d.ink ? INK_Y : null, ...(d.closed && { closed: CLOSED }),
   };
 }
+
+export const PUBLIC_URL = 'https://matteo-canna.github.io/stecchiti/'; // dove si aprono i link condivisi da un server di casa
+
+// --- arene in un codice: tutto il disegno sta nel testo, non serve un server.
+const TH = Object.keys(THEME_NAMES), KINDS = ['fisso', 'crepato', 'mobile'];
+const sum = (b) => b.reduce((a, v) => (a * 31 + v) % 65521, 7) & 0xffff;
+export function encodeArena(draft) {
+  const d = cleanDraft(draft), g = (v) => v / GRID, name = new TextEncoder().encode(d.name);
+  const b = [1, TH.indexOf(d.theme) | (d.closed ? 8 : 0) | (d.ink ? 16 : 0), name.length, ...name, d.solids.length, d.plats.length, d.spikes.length, d.spinners.length];
+  for (const s of d.solids) b.push(g(s.x), g(s.y), g(s.w), g(s.h));
+  for (const p of d.plats) b.push(g(p.x), g(p.y), g(p.w) | (KINDS.indexOf(p.kind) << 6));
+  for (const s of d.spikes) b.push(g(s.x), g(s.y), g(s.w));
+  for (const s of d.spinners) b.push(g(s.x), g(s.y));
+  for (const [x, y] of d.spawns) b.push(g(x), g(y));
+  const c = sum(b); b.push(c >> 8, c & 255);
+  return btoa(String.fromCharCode(...b)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+/** Accetta il codice o un link che lo contiene; null se è rovinato o incompleto. */
+export function decodeArena(text) {
+  const t = String(text ?? '').replace(/\s+/g, ''), code = /arena=([\w-]+)/.exec(t)?.[1] ?? t;
+  if (!/^[\w-]{20,600}$/.test(code)) return null;
+  let b; try { b = [...atob(code.replaceAll('-', '+').replaceAll('_', '/'))].map((c) => c.charCodeAt(0)); } catch { return null; }
+  const c = (b[b.length - 2] << 8) | b[b.length - 1]; b = b.slice(0, -2);
+  if (b[0] !== 1 || sum(b) !== c) return null;
+  let i = 3; const n = () => b[i++] * GRID, some = (k, f) => Array.from({ length: k }, f);
+  const name = new TextDecoder().decode(new Uint8Array(b.slice(i, (i += b[2])))), [so, pl, sk, sp] = [b[i++], b[i++], b[i++], b[i++]];
+  const d = {
+    name, theme: TH[b[1] & 7], closed: !!(b[1] & 8), ink: !!(b[1] & 16),
+    solids: some(so, () => ({ x: n(), y: n(), w: n(), h: n() })),
+    plats: some(pl, () => { const x = n(), y = n(), w = b[i++]; return { x, y, w: (w & 63) * GRID, kind: KINDS[w >> 6] }; }),
+    spikes: some(sk, () => ({ x: n(), y: n(), w: n() })), spinners: some(sp, () => ({ x: n(), y: n() })), spawns: some(4, () => [n(), n()]),
+  };
+  return i === b.length ? cleanDraft(d) : null;
+}

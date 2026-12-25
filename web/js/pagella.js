@@ -1,5 +1,5 @@
 // Pagella di fine partita: voti e titoli ricavati da quello che ognuno ha combinato.
-export const newStats = () => ({ dmg: 0, bare: 0, taken: 0, parry: 0, falls: 0, alone: 0, dash: 0, jumps: 0, shots: 0, throws: 0, picks: 0, fury: 0, best: 0, heavy: 0 });
+export const newStats = () => ({ dmg: 0, bare: 0, taken: 0, parry: 0, falls: 0, alone: 0, dash: 0, jumps: 0, shots: 0, throws: 0, picks: 0, fury: 0, best: 0, heavy: 0, emo: 0 });
 
 /** Aggiorna le statistiche con un evento della lotta. `of(slot)` ritorna le statistiche del giocatore. */
 export function record(e, of) {
@@ -15,6 +15,7 @@ export function record(e, of) {
   if (e.type === 'pickup' || e.type === 'item') me.picks++;
   if (e.type === 'fury' && e.res === 'colpito') me.fury++;
   if (e.type === 'swing' && e.heavy) me.heavy++;
+  if (e.type === 'emote') me.emo++;
 }
 
 // k: valore, min: soglia per meritarlo, unit: quanto vale "tanto". Vince chi si distingue di più.
@@ -27,6 +28,7 @@ const TITLES = [
   { t: 'Martello pneumatico', k: 'heavy', min: 3, unit: 6, n: (v) => `${v} colpi caricati.` },
   { t: 'Lancia tutto', k: 'throws', min: 3, unit: 5, n: (v) => `${v} armi scagliate.` },
   { t: 'Anguilla', k: 'dash', min: 6, unit: 14, n: (v) => `${v} schivate.` },
+  { t: 'Buffone di classe', k: 'emo', min: 3, unit: 6, n: (v) => `${v} provocazioni.` },
   { t: 'Sacco da boxe', k: 'taken', min: 150, unit: 380, n: (v) => `${v} danni incassati.` },
   { t: 'Cavalletta', k: 'jumps', min: 25, unit: 80, n: (v) => `${v} salti.` },
   { t: 'Raccoglitutto', k: 'picks', min: 5, unit: 12, n: (v) => `${v} oggetti raccolti.` },

@@ -24,6 +24,7 @@ Apri http://localhost:3000 sullo schermo grande. Computer e telefoni devono star
 | Lancia | H | Scaglia l'arma; vicino a un'altra arma la scambia |
 | Due colpetti di levetta dalla stessa parte | Due volte A o D | Schivata: uno scatto in cui non ti colpisce niente |
 | Tieni premuto Colpisci, poi lascia | F tenuto | Colpo caricato (mani nude, spada, mazza): più forte e sfonda la guardia |
+| Faccina, poi Balla, Ridi, Saluta o Dormi | 1, 2, 3, 4 | Provocazione: si interrompe appena ti muovi o ti colpiscono |
 | Pausa | P o Esc | Ferma la partita per tutti; chiunque può riprenderla |
 
 Le armi si raccolgono passandoci sopra. Se il round va per le lunghe suona la campanella e sale l'inchiostro rosso.
@@ -38,10 +39,26 @@ Ogni giocatore ha una barra che si riempie con il danno che fa (servono 140 punt
 
 Cadono insieme alle armi, su macchia rosa: **gomma** (cancella righelli e matite per qualche secondo), **colla** (chi ci passa resta appiccicato), **calamita** (strappa le armi agli avversari e le attira), **caffè** (corri e picchi più in fretta).
 
+## Pubblico
+
+Chi trova la classe piena, o preme «Guardo e basta», entra nel pubblico: ogni pochi secondi vota dal telefono che cosa far cadere tra tre proposte (un'arma, un oggetto pazzo, una merenda che ridà 30 di vita o tre matite dal cielo). Vota anche chi è già stato steso, fino alla fine del round.
+
+## Torneo e classifica
+
+La **classifica** resta salvata in quel browser: un punto per ogni avversario che ti finisce dietro, due in più a chi vince la partita. Dalle regole si può scegliere un **torneo** di 3 o 5 partite, con una classifica a parte. I bot contano nei tornei ma non nella classifica generale.
+
+## Mutatori
+
+Bassa gravità, omini giganti, omini minuscoli, tutto al buio, pavimento bagnato, caffè per tutti, solo mani nude, pugni a molla. «A sorpresa» ne pesca uno diverso a ogni round; «Scelgo io» usa sempre quelli scelti, anche più di uno insieme.
+
+## Cappelli da sbloccare
+
+Nove cappelli si sbloccano giocando (partite, KO, schivate, parate, provocazioni, Furia, danni, voto, torneo vinto). I progressi restano sul telefono; toccando un cappello col lucchetto si legge che cosa manca.
+
 ## Prima di iniziare
 
-- **Regole**: punti per vincere, Penne contro Matite (squadre, senza fuoco amico), oggetti pazzi, replay.
-- **Disegna un'arena**: blocchi, righelli, matite, compassi e partenze; si salva da sola in quel browser e compare come modalità «Le mie».
+- **Regole**: punti per vincere, Penne contro Matite (squadre, senza fuoco amico), oggetti pazzi, replay, torneo, mutatori.
+- **Disegna un'arena**: blocchi, righelli, matite, compassi e partenze; si salva da sola in quel browser e compare come modalità «Le mie». Con **Condividi** diventa un link, un codice o un QR: il disegno è tutto lì dentro, quindi si apre su qualsiasi computer.
 - **Disegna la faccia**: sul telefono, col dito, quando crei l'omino.
 
 ## Modalità
@@ -60,7 +77,7 @@ A ogni push su `main` il workflow `pages.yml` esegue i test e aggiorna il sito.
 
 ## Com'è fatto
 
-- `web/js/sim.js` regole e fisica, senza grafica; `arenas.js` arene; `match.js` round e punteggi; `bot.js` bot; `replay.js` replay; `pagella.js` voti e titoli; `custom.js` arene disegnate
+- `web/js/sim.js` regole e fisica, senza grafica; `arenas.js` arene; `match.js` round e punteggi; `bot.js` bot; `replay.js` replay; `pagella.js` voti e titoli; `custom.js` arene disegnate e codici per condividerle; `torneo.js` classifica e tornei; `carriera.js` cappelli da sbloccare
 - `web/js/render.js`, `stickman.js`, `audio.js`, `music.js` disegno, suoni e musica; `editor.js` editor di arene
 - `web/js/main.js` schermo grande; `pad.js` telefono; `padlayout.js` disposizione dei comandi; `net.js` collegamento (WebSocket o WebRTC)
 - `server.js` server locale, riutilizzabile così com'è dentro l'app Mac

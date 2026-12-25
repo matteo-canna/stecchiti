@@ -1,12 +1,13 @@
 // Regia della partita: posti, fasi (lobby, conto alla rovescia, lotta, fine round, finale), punteggio.
 import { MODES, LOBBY } from './arenas.js';
-import { Sim, DT } from './sim.js';
+import { Sim, DT, WEAPON_KINDS, MUTATORS } from './sim.js';
 import { Bot } from './bot.js';
 import { INKS, HATS, BOT_NAMES, LESSONS } from './looks.js';
 import { Recorder, Replay } from './replay.js';
 import { newStats, record, pagella } from './pagella.js';
 
 export const MAX_PLAYERS = 4;
+export const BALLOT = { first: 3, open: 6, gap: 5 }; // secondi: primo voto, durata, attesa tra un voto e l'altro
 
 export class Match {
   constructor({ rng = Math.random, onEvent = () => {}, onPhase = () => {}, onPlayers = () => {} } = {}) {
@@ -17,6 +18,9 @@ export class Match {
     this.mode = 'normale';
     this.custom = []; // arene disegnate da chi gioca
     this.teams = false; this.crazy = true; this.replays = true;
+    this.tour = 0; // partite del torneo (0: nessun torneo)
+    this.mut = 0; this.picked = []; this.mutBag = []; // mutatori: 0 no, 1 a sorpresa, 2 scelti
+    this.crowd = new Set(); this.ballot = null; this.ballotT = 0; this.ballotN = 0; // pubblico e votazioni
     this.paused = null; this.wait = 0; this.view = null; this.replay = null; this.grades = null;
     this.round = 0;
     this.bag = [];
@@ -108,7 +112,8 @@ export class Match {
   start() {
     if (!this.canStart()) return false;
     for (const p of this.players) { p.wins = 0; p.kos = 0; p.fury = 0; p.st = newStats(); }
-    this.grades = null;
+    this.grades = null; this.mutBag = [];
+    this.id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
     this.round = 0; this.bag = []; this.last = null; this.champion = null;
     if (this.first !== undefined && this.rules.arenas[this.first]) { this.bag = [this.first]; } // arena appena disegnata
     this.first = undefined;
@@ -130,7 +135,8 @@ export class Match {
     this.round++;
     this.winner = null;
     this.winTeam = null; this.view = this.replay = null;
-    this.sim = new Sim(R.arenas[this.last] || R.arenas[0], { rng: this.rng, suddenAt: R.suddenAt, crazy: this.crazy });
+    this.sim = new Sim(R.arenas[this.last] || R.arenas[0], { rng: this.rng, suddenAt: R.suddenAt, crazy: this.crazy, mut: this.roundMuts() });
+    this.ballot = null; this.ballotT = BALLOT.first;
     this.rec = new Recorder(this.sim);
     for (const p of this.players) { const f = this.sim.addFighter(p.slot); f.team = p.team; f.fury = p.fury; }
     for (let i = 0; i < 12; i++) this.sim.step(); // appoggia tutti a terra
@@ -138,7 +144,46 @@ export class Match {
     this.setPhase('count', 2.6);
   }
 
+  // Un mutatore diverso a ogni round, oppure sempre quelli scelti.
+  roundMuts() {
+    if (this.mut === 2) return this.picked.filter((k) => MUTATORS[k]);
+    if (this.mut !== 1) return [];
+    if (!this.mutBag.length) { const k = Object.keys(MUTATORS); while (k.length) this.mutBag.push(...k.splice(Math.floor(this.rng() * k.length), 1)); }
+    return [this.mutBag.pop()];
+  }
+
+  // --- provocazioni
+  emote(slot, id) { return !this.paused && ['lobby', 'fight', 'end', 'final'].includes(this.phase) && this.sim.emote(slot, id); }
+
+  // --- pubblico: vota chi guarda e chi è già stato steso
+  canVote(p) { return this.phase === 'fight' && p.type === 'phone' && p.connected && this.sim.fighters.some((f) => f.slot === p.slot && !f.alive); }
+  voters() { return this.crowd.size + this.players.filter((p) => this.canVote(p)).length; }
+  openBallot() {
+    const any = (a) => a[Math.floor(this.rng() * a.length)], bare = this.sim.mut.has('pugni');
+    const o = bare ? ['caffe', 'merenda', 'matite'] : [any(WEAPON_KINDS), any(this.crazy ? ['gomma', 'colla', 'caffe', 'calamita'] : ['caffe']), any(['merenda', 'matite'])];
+    this.ballot = { id: ++this.ballotN, o, votes: new Map(), t: BALLOT.open };
+  }
+  /** `who`: 'p' + posto per i giocatori stesi, altrimenti l'identificativo di chi è nel pubblico. */
+  vote(who, id, i) {
+    const b = this.ballot;
+    if (!b || this.paused || b.id !== id || !Number.isInteger(i) || !b.o[i]) return false;
+    const p = typeof who === 'string' && who[0] === 'p' ? this.get(Number(who.slice(1))) : null;
+    if (p ? !this.canVote(p) : !this.crowd.has(who)) return false;
+    b.votes.set(who, i); return true;
+  }
+  tally() { const n = [0, 0, 0]; for (const i of this.ballot.votes.values()) n[i]++; return n; }
+  stepBallot() {
+    const b = this.ballot;
+    if (!b) { if ((this.ballotT -= DT) <= 0 && this.voters() > 0) this.openBallot(); return; }
+    b.t -= DT;
+    if (b.t > 0 && !(b.votes.size >= this.voters() && b.t < BALLOT.open - 1)) return;
+    const n = this.tally(), top = Math.max(...n), win = n.flatMap((v, i) => (v === top ? [i] : []));
+    this.ballot = null; this.ballotT = BALLOT.gap;
+    if (top > 0) this.sim.gift(b.o[win[Math.floor(this.rng() * win.length)]]);
+  }
+
   toLobby() {
+    this.ballot = null;
     this.view = this.replay = null; this.rec = null;
     this.sim = new Sim(LOBBY, { rng: this.rng, lobby: true, crazy: this.crazy });
     for (const p of [...this.players]) if (!p.connected) this.players = this.players.filter((q) => q !== p);
@@ -166,11 +211,13 @@ export class Match {
       if (now !== before && now > 0) this.onEvent({ type: 'tick', n: now });
       if (this.t <= 0) { this.setPhase('fight', 0); this.applyInputs(); this.onEvent({ type: 'go' }); }
     } else if (this.phase === 'fight') {
+      this.stepBallot();
       const alive = this.sim.alive();
       if (new Set(alive.map((f) => f.team ?? 'da solo ' + f.slot)).size <= 1) {
         this.winner = alive.length ? alive[0].slot : null;
         this.winTeam = alive.length ? alive[0].team : null;
         for (const p of this.players) if (this.isWinner(p.slot)) { p.wins++; if (p.wins >= this.target) this.champion ??= p.slot; }
+        this.ballot = null;
         this.setPhase('end', this.replays && this.rec.ko ? 2.5 : 3.4);
         this.slow = 0.28;
         this.onPlayers();
@@ -215,7 +262,7 @@ export class Match {
     }
     for (const e of events) {
       if (this.phase === 'fight') {
-        if (e.type === 'ko' && e.by !== null) { const k = this.get(e.by); if (k) k.kos++; }
+        if (e.type === 'ko' && e.by !== null) { const k = this.get(e.by); if (k) k.kos++; if (k?.bot && this.rng() < 0.4) this.sim.emote(k.slot, ['balla', 'ridi', 'saluta', 'dormi'][Math.floor(this.rng() * 4)]); }
         record(e, (s) => this.get(s)?.st ?? null);
       }
       if (this.phase === 'lobby') this.learn(e);

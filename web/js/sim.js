@@ -1,11 +1,11 @@
 // Simulazione pura (niente DOM): passo fisso, input in ingresso, eventi in uscita.
 import { W } from './arenas.js';
+import { EMOTES } from './looks.js';
 
 export const DT = 1 / 60;
 export const BTN = { JUMP: 1, ATK: 2, BLOCK: 4, THROW: 8 };
 export const BODY_W = 34;
 export const BODY_H = 88;
-const HW = BODY_W / 2;
 
 const RUN = 430, ACC = 4200, AIR_ACC = 2700, GRAV = 2300, JUMP_V = 840, JUMP2_V = 760, FALL_MAX = 1150;
 
@@ -23,8 +23,20 @@ export const WEAPONS = {
 };
 export const WEAPON_KINDS = Object.keys(WEAPONS).filter((k) => !WEAPONS[k].crazy);
 // Oggetti che fanno effetto appena li prendi, anche con un'arma in mano.
-export const ITEMS = { caffe: { name: 'Caffè', time: 7 }, calamita: { name: 'Calamita', time: 5 } };
-const CRAZY_KINDS = ['gomma', 'colla', ...Object.keys(ITEMS)];
+export const ITEMS = { caffe: { name: 'Caffè', time: 7 }, calamita: { name: 'Calamita', time: 5 }, merenda: { name: 'Merenda', heal: 30 } };
+const CRAZY_KINDS = ['gomma', 'colla', 'caffe', 'calamita']; // la merenda arriva solo dal pubblico
+// Regole strambe che cambiano il round.
+export const MUTATORS = {
+  luna: { name: 'Bassa gravità', note: 'Si salta altissimo' },
+  giganti: { name: 'Omini giganti', note: 'Grandi, grossi e facili da colpire' },
+  minuscoli: { name: 'Omini minuscoli', note: 'Piccoli e difficili da beccare' },
+  buio: { name: 'Tutto al buio', note: 'Vedi solo quello che hai vicino' },
+  bagnato: { name: 'Pavimento bagnato', note: 'Si scivola' },
+  caffe: { name: 'Caffè per tutti', note: 'Tutti corrono e picchiano più in fretta' },
+  pugni: { name: 'Solo mani nude', note: 'Niente armi: contano pugni, calci e Furia' },
+  molla: { name: 'Pugni a molla', note: 'Ogni colpo fa volare lontano' },
+};
+export const EMOTE_T = 2.2;
 
 export const FURY_NEED = 140; // danno da infliggere per riempire la barra
 export const FURY_DMG = 90;
@@ -44,7 +56,11 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const num = (v) => (Number.isFinite(v) ? clamp(v, -1, 1) : 0);
 
 export class Sim {
-  constructor(arena, { rng = Math.random, lobby = false, suddenAt = 50, crazy = true } = {}) {
+  constructor(arena, { rng = Math.random, lobby = false, suddenAt = 50, crazy = true, mut = [] } = {}) {
+    this.mut = new Set(mut);
+    this.K = this.mut.has('giganti') ? 1.5 : this.mut.has('minuscoli') ? 0.62 : 1; // grandezza degli omini
+    this.HW = (BODY_W / 2) * this.K; this.BH = BODY_H * this.K;
+    this.G = this.mut.has('luna') ? 0.45 : 1;
     this.arena = arena;
     this.rng = rng;
     this.lobby = lobby;
@@ -91,7 +107,7 @@ export class Sim {
       atk: null, step: 0, comboT: 0, atkBuf: 0, cool: 0,
       blocking: false, blockT: 0, guard: 100, broken: 0, stun: 0, invuln: this.lobby ? 1 : 0.6,
       inkCool: 0, weapon: null, lastHit: null, lastHitT: 0, respawn: 0, flash: 0,
-      dash: 0, dashDir: 0, dashCd: 0, wantDash: 0, charge: 0, coffee: 0, magnet: 0, glued: 0,
+      dash: 0, dashDir: 0, dashCd: 0, wantDash: 0, charge: 0, coffee: 0, magnet: 0, glued: 0, emo: null, emoT: 0, emoNext: 0,
     });
     f.aimX = f.facing; f.aimY = 0;
     f.input.pressed = 0;
@@ -116,6 +132,15 @@ export class Sim {
     f.flk = s;
     if (!s) return;
     if (s === f.flkDir && this.time - f.flkT < 0.32) { f.wantDash = s; f.flkT = -9; } else { f.flkDir = s; f.flkT = this.time; }
+  }
+
+  // Provocazione: dura un paio di secondi, si interrompe appena fai altro o ti colpiscono.
+  emote(slot, id) {
+    const f = this.fighters.find((g) => g.slot === slot);
+    if (!f || !f.alive || !EMOTES.some((e) => e.id === id) || f.stun > 0 || f.broken > 0 || f.atk || this.time < f.emoNext) return false;
+    f.emo = id; f.emoT = 0; f.emoNext = this.time + 1.2;
+    this.emit('emote', { slot, id, x: f.x, y: f.y - this.BH });
+    return true;
   }
 
   foes(a, b) { return a !== b && (a.team === null || a.team !== b.team); }
@@ -198,7 +223,7 @@ export class Sim {
         if (!f.alive || f.inkCool > 0 || f.invuln > 0) continue;
         for (let k = 1; k <= 6; k++) {
           const x = s.x + (cx * s.len * k) / 6, y = s.y + (cy * s.len * k) / 6;
-          if (x < f.x - HW - 5 || x > f.x + HW + 5 || y < f.y - BODY_H - 5 || y > f.y + 5) continue;
+          if (x < f.x - this.HW - 5 || x > f.x + this.HW + 5 || y < f.y - this.BH - 5 || y > f.y + 5) continue;
           const d = Math.sign(s.speed);
           f.inkCool = 0.6;
           this.hurt(f, null, 15, -cy * d * 620, cx * d * 380 - 260, { unblockable: true, x, y });
@@ -222,8 +247,8 @@ export class Sim {
       if (q.stuck > 0) return (q.stuck -= DT) > 0;
       const oy = q.y; q.y += 980 * DT;
       for (const f of this.fighters) {
-        if (!f.alive || f.invuln > 0 || Math.abs(f.x - q.x) > HW + 9 || q.y < f.y - BODY_H || oy - 50 > f.y) continue;
-        this.hurt(f, null, 20, (f.x < q.x ? -1 : 1) * 320, -240, { unblockable: true, x: q.x, y: f.y - BODY_H + 10 });
+        if (!f.alive || f.invuln > 0 || Math.abs(f.x - q.x) > this.HW + 9 || q.y < f.y - this.BH || oy - 50 > f.y) continue;
+        this.hurt(f, null, 20, (f.x < q.x ? -1 : 1) * 320, -240, { unblockable: true, x: q.x, y: f.y - this.BH + 10 });
         return false;
       }
       const s = [...this.arena.solids, ...this.plats].find((r) => q.x > r.x && q.x < r.x + r.w && oy <= r.y && q.y >= r.y);
@@ -243,6 +268,8 @@ export class Sim {
     inp.pressed = 0;
     for (const k of ['coyote', 'jumpBuf', 'dropT', 'comboT', 'cool', 'broken', 'stun', 'invuln', 'inkCool', 'atkBuf', 'flash', 'dash', 'dashCd', 'coffee', 'magnet', 'glued']) f[k] = Math.max(0, f[k] - DT);
     f.lastHitT += DT;
+    if (this.mut.has('caffe')) f.coffee = Math.max(f.coffee, 0.5);
+    if (f.emo && ((f.emoT += DT) > EMOTE_T || Math.abs(inp.x) > 0.3 || pressed || inp.held || f.stun > 0)) f.emo = null;
     const free = f.stun <= 0 && f.broken <= 0;
 
     // --- mira e direzione
@@ -264,7 +291,7 @@ export class Sim {
     if (f.plat) { f.x += f.plat.dx; f.y += f.plat.dy; }
     const maxRun = RUN * (f.blocking ? 0.32 : 1) * (f.charge > 0.1 ? 0.6 : 1) * (f.coffee > 0 ? 1.4 : 1) * (f.glued > 0 ? 0.25 : 1);
     const want = free ? (Math.abs(inp.x) > 0.18 ? inp.x : 0) * maxRun : 0;
-    const acc = (f.onGround ? ACC : AIR_ACC) * (free ? 1 : f.onGround ? 0.35 : 0.06);
+    const acc = (f.onGround ? ACC * (this.mut.has('bagnato') ? 0.13 : 1) : AIR_ACC) * (free ? 1 : f.onGround ? 0.35 : 0.06);
     if (want !== 0 || f.onGround) {
       const over = Math.abs(f.vx) > maxRun && Math.sign(want) === Math.sign(f.vx);
       const a = (over ? acc * 0.3 : acc) * DT;
@@ -289,7 +316,7 @@ export class Sim {
       else if (f.wall) { f.vx = -f.wall * 520; f.facing = -f.wall; this.jump(f, JUMP_V * 0.94); }
       else if (f.jumps > 0) { f.jumps--; this.jump(f, JUMP2_V, true); }
     }
-    let g = GRAV;
+    let g = GRAV * this.G;
     if (f.vy < 0 && !(inp.held & BTN.JUMP) && free) g *= 1.7;
     if (free && inp.y > 0.6 && !f.onGround) g *= 1.35;
     f.vy = Math.min(FALL_MAX, f.vy + g * DT);
@@ -326,7 +353,7 @@ export class Sim {
     let best = 0.93, bx = ax, by = ay;
     for (const o of this.fighters) {
       if (!this.foes(f, o) || !o.alive) continue;
-      const dx = o.x - f.x, dy = (o.y - 50) - (f.y - 58), d = Math.hypot(dx, dy) || 1;
+      const dx = o.x - f.x, dy = (o.y - 50 * this.K) - (f.y - 58 * this.K), d = Math.hypot(dx, dy) || 1;
       if (d > 1100) continue;
       const need = d < 130 ? 0.6 : best, dot = (dx * ax + dy * ay) / d;
       if (dot > need) { best = Math.max(best, dot); bx = dx / d; by = dy / d; }
@@ -357,11 +384,11 @@ export class Sim {
     const a = f.atk, m = a.m;
     a.t += DT * (f.coffee > 0 ? 1.35 : 1);
     if (a.t >= m.start && a.t < m.start + m.active) {
-      const hx = f.x + f.aimX * m.reach, hy = f.y - 52 + f.aimY * m.reach;
+      const K = this.K, hx = f.x + f.aimX * m.reach * K, hy = f.y - 52 * K + f.aimY * m.reach * K;
       for (const o of this.fighters) {
         if (!this.foes(f, o) || !o.alive || a.hit.has(o.slot)) continue;
-        const cx = clamp(hx, o.x - HW, o.x + HW), cy = clamp(hy, o.y - BODY_H, o.y);
-        if (Math.hypot(hx - cx, hy - cy) > m.r) continue;
+        const cx = clamp(hx, o.x - this.HW, o.x + this.HW), cy = clamp(hy, o.y - this.BH, o.y);
+        if (Math.hypot(hx - cx, hy - cy) > m.r * K) continue;
         a.hit.add(o.slot);
         // Barra piena e mani nude: colpo della Furia.
         const fury = !a.weapon && f.fury >= 100, dmg = fury ? FURY_DMG : m.dmg, kb = fury ? 1500 : m.kb;
@@ -377,7 +404,7 @@ export class Sim {
     }
   }
 
-  muzzle(f, d = 46) { return [f.x + f.aimX * d, f.y - 56 + f.aimY * d]; }
+  muzzle(f, d = 46) { return [f.x + f.aimX * d * this.K, f.y - 56 * this.K + f.aimY * d * this.K]; }
 
   shoot(f, g) {
     f.cool = g.rate;
@@ -416,6 +443,7 @@ export class Sim {
 
   take(f, p) {
     if (ITEMS[p.kind]) {
+      if (p.kind === 'merenda') f.hp = Math.min(100, f.hp + ITEMS.merenda.heal);
       if (p.kind === 'caffe') f.coffee = ITEMS.caffe.time;
       if (p.kind === 'calamita') { // strappa le armi di mano agli avversari
         f.magnet = ITEMS.calamita.time;
@@ -451,6 +479,7 @@ export class Sim {
       by.fury = Math.min(100, by.fury + (dealt * 100) / FURY_NEED);
       if (by.fury > 99.5) { by.fury = 100; this.emit('furyfull', { slot: by.slot, x: by.x, y: by.y - 60 }); }
     }
+    if (melee && this.mut.has('molla')) { kx *= 1.7; ky *= 1.5; }
     const k = 1 + (1 - o.hp / 100) * 0.8;
     o.vx = o.vx * 0.3 + kx * k;
     o.vy = Math.min(o.vy, 0) * 0.3 + ky * k;
@@ -481,7 +510,7 @@ export class Sim {
     this.freeze = Math.max(this.freeze, 4);
     for (const o of this.fighters) {
       if (!o.alive) continue;
-      const dx = o.x - x, dy = o.y - 45 - y, d = Math.hypot(dx, dy);
+      const dx = o.x - x, dy = o.y - 45 * this.K - y, d = Math.hypot(dx, dy);
       if (d > R + 20) continue;
       const f = 1 - (d / (R + 20)) * 0.6, own = o.slot === owner ? 0.6 : 1;
       this.hurt(o, owner, Math.round(58 * f * own), (dx / (d || 1)) * 950 * f, (dy / (d || 1)) * 700 * f - 420 * f, { from: x, x: o.x, y: o.y - 45 });
@@ -495,7 +524,7 @@ export class Sim {
     for (const s of this.shots) {
       let dead = false;
       s.life -= DT;
-      s.vy += s.grav * DT;
+      s.vy += s.grav * this.G * DT;
       const n = Math.max(1, Math.ceil((Math.hypot(s.vx, s.vy) * DT) / 13));
       for (let i = 0; i < n && !dead; i++) {
         const ox = s.x, oy = s.y;
@@ -527,7 +556,7 @@ export class Sim {
           if (!o.alive || o.invuln > 0 || (o.slot === s.owner && s.kind !== 'bomba')) continue;
           if (s.kind === 'bomba' && o.slot === s.owner) continue;
           if (o.team !== null && o.slot !== s.owner && this.fighters.find((f) => f.slot === s.owner)?.team === o.team) continue;
-          if (s.x < o.x - HW - s.r || s.x > o.x + HW + s.r || s.y < o.y - BODY_H - s.r || s.y > o.y + s.r) continue;
+          if (s.x < o.x - this.HW - s.r || s.x > o.x + this.HW + s.r || s.y < o.y - this.BH - s.r || s.y > o.y + s.r) continue;
           if (s.kind === 'razzo') { dead = true; this.explode(s.x, s.y, s.owner); break; }
           if (s.kind === 'bomba') { if (s.life > 0.05) s.life = 0.05; break; }
           const l = Math.hypot(s.vx, s.vy) || 1;
@@ -584,19 +613,38 @@ export class Sim {
     this.pickups = this.pickups.filter((p) => p.life > 0);
     for (const f of this.fighters) {
       if (!f.alive || f.stun > 0) continue;
-      const p = this.pickups.find((q) => (!f.weapon || ITEMS[q.kind]) && Math.abs(q.x - f.x) < 36 && q.y > f.y - BODY_H - 10 && q.y < f.y + 14);
+      const p = this.pickups.find((q) => (!f.weapon || ITEMS[q.kind]) && Math.abs(q.x - f.x) < 19 + this.HW && q.y > f.y - this.BH - 10 && q.y < f.y + 14);
       if (p && !(f.cool > 0)) this.take(f, p);
     }
   }
 
-  dropWeapon() {
+  // Un punto a caso sopra a un appoggio.
+  spot() {
     const spots = [...this.arena.solids.filter((s) => s.w > 120 && s.y > 100), ...this.plats].filter((s) => this.inkY === null || s.y < this.inkY - 30);
-    if (!spots.length) return;
+    if (!spots.length) return null;
     const s = spots[Math.floor(this.rng() * spots.length)];
-    const x = clamp(s.x + 30 + this.rng() * (s.w - 60), 80, W - 80);
-    const set = this.crazy && this.rng() < 0.3 ? CRAZY_KINDS : WEAPON_KINDS;
+    return clamp(s.x + 30 + this.rng() * (s.w - 60), 80, W - 80);
+  }
+
+  dropWeapon() {
+    const x = this.spot(); if (x === null) return;
+    const set = this.mut.has('pugni') ? (this.crazy ? ['caffe'] : []) : this.crazy && this.rng() < 0.3 ? CRAZY_KINDS : WEAPON_KINDS;
+    if (!set.length) return;
     const kind = set[Math.floor(this.rng() * set.length)];
     this.pickups.push(this.pickup(kind, WEAPONS[kind]?.ammo ?? 1, x, -30));
+  }
+
+  // Il regalo votato dal pubblico: un oggetto, o tre matite sulla testa di chi gioca.
+  gift(kind) {
+    if (kind === 'matite') {
+      const a = this.alive(); let x = W / 2;
+      for (let i = 0; i < 3 && a.length; i++) { x = clamp(a[i % a.length].x + (i < a.length ? 0 : (this.rng() - 0.5) * 260), 60, W - 60); this.rain.push({ id: this.uid++, x, y: -60, warn: 0.95 + i * 0.25, stuck: 0 }); }
+      this.emit('warn', { x }); this.emit('gift', { kind, x: W / 2 });
+      return;
+    }
+    const x = this.spot() ?? W / 2;
+    this.pickups.push(this.pickup(kind, WEAPONS[kind]?.ammo ?? 1, x, -30));
+    this.emit('gift', { kind, x });
   }
 
   separate() {
@@ -605,24 +653,24 @@ export class Sim {
       const p = a[i], q = a[j];
       if (!p.alive || !q.alive || Math.abs(p.y - q.y) > 60) continue;
       const d = q.x - p.x;
-      if (Math.abs(d) >= 30) continue;
-      const push = (30 - Math.abs(d)) * 0.12 * (d < 0 ? -1 : d > 0 ? 1 : i % 2 ? 1 : -1);
+      if (Math.abs(d) >= 30 * this.K) continue;
+      const push = (30 * this.K - Math.abs(d)) * 0.12 * (d < 0 ? -1 : d > 0 ? 1 : i % 2 ? 1 : -1);
       if (!this.bodyHits(p.x - push, p.y)) p.x -= push;
       if (!this.bodyHits(q.x + push, q.y)) q.x += push;
     }
   }
 
-  bodyHits(x, y) { return this.arena.solids.some((s) => x + HW > s.x && x - HW < s.x + s.w && y > s.y + 0.01 && y - BODY_H < s.y + s.h); }
+  bodyHits(x, y) { return this.arena.solids.some((s) => x + this.HW > s.x && x - this.HW < s.x + s.w && y > s.y + 0.01 && y - this.BH < s.y + s.h); }
 
   collide(f) {
     const wasGround = f.onGround, vyIn = f.vy;
     f.x += f.vx * DT;
     f.wall = 0;
     for (const s of this.arena.solids) {
-      if (f.x + HW <= s.x || f.x - HW >= s.x + s.w || f.y <= s.y + 0.01 || f.y - BODY_H >= s.y + s.h) continue;
+      if (f.x + this.HW <= s.x || f.x - this.HW >= s.x + s.w || f.y <= s.y + 0.01 || f.y - this.BH >= s.y + s.h) continue;
       if (f.y - s.y < 14 && f.vy >= 0) { f.y = s.y; continue; } // sale i gradini minimi
       const left = f.x < s.x + s.w / 2;
-      f.x = left ? s.x - HW : s.x + s.w + HW;
+      f.x = left ? s.x - this.HW : s.x + s.w + this.HW;
       if (Math.abs(f.vx) > 700 && f.stun > 0) { f.vx *= -0.5; this.emit('thud', { x: f.x, y: f.y - 45 }); } else f.vx = 0;
       if (!f.onGround && s.h > 60 && Math.sign(f.input.x) === (left ? 1 : -1) && Math.abs(f.input.x) > 0.3) f.wall = left ? 1 : -1;
     }
@@ -631,19 +679,19 @@ export class Sim {
     f.onGround = false;
     let ground = null;
     for (const s of this.arena.solids) {
-      if (f.x + HW <= s.x || f.x - HW >= s.x + s.w || f.y <= s.y || f.y - BODY_H >= s.y + s.h) continue;
+      if (f.x + this.HW <= s.x || f.x - this.HW >= s.x + s.w || f.y <= s.y || f.y - this.BH >= s.y + s.h) continue;
       if (f.vy >= 0 && oy <= s.y + 16) { f.y = s.y; ground = s; }
-      else if (f.vy < 0 && oy - BODY_H >= s.y + s.h - 16) { f.y = s.y + s.h + BODY_H; f.vy = 0; }
+      else if (f.vy < 0 && oy - this.BH >= s.y + s.h - 16) { f.y = s.y + s.h + this.BH; f.vy = 0; }
     }
     const C = this.arena.closed;
     if (C) {
-      if (f.y - BODY_H < C.top) { f.y = C.top + BODY_H; f.vy = Math.max(0, f.vy); }
-      f.x = clamp(f.x, C.x0 + HW, C.x1 - HW);
+      if (f.y - this.BH < C.top) { f.y = C.top + this.BH; f.vy = Math.max(0, f.vy); }
+      f.x = clamp(f.x, C.x0 + this.HW, C.x1 - this.HW);
     }
     f.plat = null;
     if (!ground && f.vy >= 0 && f.dropT <= 0) {
       for (const p of this.plats) {
-        if (f.x + HW * 0.6 <= p.x || f.x - HW * 0.6 >= p.x + p.w) continue;
+        if (f.x + this.HW * 0.6 <= p.x || f.x - this.HW * 0.6 >= p.x + p.w) continue;
         if (oy <= p.y + 5 + Math.abs(p.dy) && f.y >= p.y - (wasGround ? 3 : 0)) { f.y = p.y; ground = p; f.plat = p; break; }
       }
     }

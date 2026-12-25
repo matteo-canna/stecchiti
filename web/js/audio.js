@@ -57,6 +57,14 @@ export class Sfx {
       case 'furyfull': [330, 415, 494, 660].forEach((n, i) => this.tone('sawtooth', n, n * 1.02, 0.14, 0.13, i * 0.06)); break;
       case 'fury': if (e.res !== 'colpito') break; this.noise(0.9, 1800, 0.4, 1.1, 'lowpass', 50); this.tone('sine', 150, 24, 0.8, 1); this.tone('sawtooth', 880, 60, 0.5, 0.25); break;
       case 'item': this.tone('triangle', 660, 1320, 0.14, 0.2); this.tone('triangle', 990, 1980, 0.16, 0.16, 0.1); break;
+      case 'emote':
+        if (e.id === 'ridi') for (let i = 0; i < 6; i++) this.tone('sawtooth', 520 - i * 28, 380 - i * 24, 0.09, 0.1, i * 0.12);
+        if (e.id === 'balla') [523, 659, 587, 784, 659, 880].forEach((n, i) => this.tone('square', n, n, 0.09, 0.09, i * 0.13));
+        if (e.id === 'saluta') { this.tone('triangle', 880, 880, 0.14, 0.2); this.tone('triangle', 660, 660, 0.22, 0.2, 0.17); }
+        if (e.id === 'dormi') { this.noise(0.7, 180, 3, 0.7, 'bandpass', 420); this.tone('sine', 700, 1500, 0.35, 0.07, 0.75); }
+        break;
+      case 'gift': [784, 988, 1175].forEach((n, i) => this.tone('triangle', n, n, 0.12, 0.18, i * 0.07)); break;
+      case 'tifo': if (e.v) for (let i = 0; i < 7; i++) this.tone('square', 1500 + Math.random() * 1400, 700, 0.02, 0.05, i * 0.05 + Math.random() * 0.03); else this.tone('sawtooth', 170, 120, 0.6, 0.1); break;
       case 'erase': for (let i = 0; i < 4; i++) this.tone('sine', 700 + i * 120, 500, 0.05, 0.14, i * 0.05); break;
       case 'blob': case 'glued': this.tone('sine', 260, 90, 0.16, 0.25); break;
       case 'crack': this.noise(0.08, 1800, 3, 0.3); break;

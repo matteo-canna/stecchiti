@@ -1,18 +1,20 @@
 // Telefono: crea l'omino e fa da controller.
 import { createPad, cleanCode, newId } from './net.js';
-import { INKS, HATS, LESSONS, TEAMS, ART, cleanName, cleanArt } from './looks.js';
-import { pose, drawPose, drawHat, drawArt } from './stickman.js';
-import { BTN, WEAPONS } from './sim.js';
+import { INKS, HATS, FREE_HATS, EMOTES, LESSONS, TEAMS, ART, cleanName, cleanArt } from './looks.js';
+import { pose, drawPose, drawHat, drawArt, drawWeapon, drawLock } from './stickman.js';
+import { BTN, WEAPONS, ITEMS } from './sim.js';
+import { cleanCareer, addMatch, unlocked, progress } from './carriera.js';
 import { layout, pick, slide, onStickSide, cleanCfg } from './padlayout.js';
 
 const $ = (id) => document.getElementById(id);
 const store = { get(k) { try { return localStorage.getItem('stecchiti.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('stecchiti.' + k, v); } catch { /* navigazione privata */ } } };
 let pid = store.get('pid'); if (!pid) { pid = newId(); store.set('pid', pid); }
-let me = { name: '', ink: Math.floor(Math.random() * INKS.length), hat: 1 + Math.floor(Math.random() * (HATS.length - 1)), art: null };
-try { const s = JSON.parse(store.get('me')); if (s) me = { name: cleanName(s.name), ink: INKS[s.ink] ? s.ink : 0, hat: HATS[s.hat] ? s.hat : 0, art: cleanArt(s.art) }; } catch { /* niente di salvato */ }
+let career = cleanCareer(null); try { career = cleanCareer(JSON.parse(store.get('carriera'))); } catch { /* prima partita */ }
+let me = { name: '', ink: Math.floor(Math.random() * INKS.length), hat: 1 + Math.floor(Math.random() * (FREE_HATS - 1)), art: null };
+try { const s = JSON.parse(store.get('me')); if (s) me = { name: cleanName(s.name), ink: INKS[s.ink] ? s.ink : 0, hat: unlocked(s.hat, career) ? s.hat : 0, art: cleanArt(s.art) }; } catch { /* niente di salvato */ }
 
-let net = null, joined = false, wantBack = true, st = null, used = [], linked = false;
-const show = (id) => { for (const p of ['p-codice', 'p-crea', 'p-disegna', 'p-imp', 'comandi']) $(p).hidden = p !== id; };
+let net = null, joined = false, wantBack = true, st = null, used = [], linked = false, watching = false, full = false, fresh = []; // watching: nel pubblico; fresh: cappelli appena sbloccati
+const show = (id) => { for (const p of ['p-codice', 'p-crea', 'p-pubblico', 'p-disegna', 'p-imp', 'comandi']) $(p).hidden = p !== id; };
 const veil = (t, p = '', b = false) => { $('velo').hidden = !t; $('v-t').textContent = t || ''; $('v-p').textContent = p; $('v-b').hidden = !b; };
 
 // ---------- collegamento
@@ -24,7 +26,7 @@ function connect(code) {
       if (s === 'collego') veil('Mi collego…');
       if (s === 'assente') veil('Partita non trovata', `Il codice ${code} non risponde. Controlla che il gioco sia aperto sullo schermo grande. Riprovo da solo.`, true);
       if (s === 'errore') veil('Non riesco a collegarmi', 'Metti telefono e computer sulla stessa rete Wi-Fi. Riprovo da solo.', true);
-      if (s === 'dentro') { reset(); veil(''); if (joined) rejoin(); else if (wantBack) net.send({ t: 'join', pid, back: true }); else form(); }
+      if (s === 'dentro') { reset(); veil(''); if (watching) net.send({ t: 'guarda' }); else if (joined) rejoin(); else if (wantBack) net.send({ t: 'join', pid, back: true }); else form(); }
     },
     onMsg,
   });
@@ -33,18 +35,54 @@ const rejoin = () => net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat:
 function form() { if (!$('p-disegna').hidden) return; joined = false; setOpen = false; show('p-crea'); if (!$('nome').value) $('nome').value = me.name; paintForm(); }
 
 function onMsg(m) {
-  if (m.t === 'ciao') { used = m.used || []; $('nota').textContent = m.full ? 'La classe è piena: 4 giocatori.' : ''; if (joined) rejoin(); /* lo schermo si è ricaricato */ else if (used.includes(me.ink)) me.ink = INKS.findIndex((_, i) => !used.includes(i)); paintForm(); }
+  if (m.t === 'ciao') { used = m.used || []; setFull(m.full); if (watching) { net.send({ t: 'guarda' }); return; } if (joined) rejoin(); /* lo schermo si è ricaricato */ else if (used.includes(me.ink)) me.ink = INKS.findIndex((_, i) => !used.includes(i)); paintForm(); }
   if (m.t === 'fuori') { wantBack = false; form(); }
-  if (m.t === 'pieno') { $('nota').textContent = 'La classe è piena: 4 giocatori.'; }
+  if (m.t === 'pieno') { setFull(true); }
+  if (m.t === 'pubblico' && watching) { crowd = m; paintCrowd(); }
   if (m.t === 'buzz') { buzz(Math.min(400, m.ms | 0)); flash = 1; }
   if (m.t === 'stato') {
     if (setOpen && st?.fase === 'lobby' && m.fase !== 'lobby') closeSettings(); // si comincia!
     st = m; used = (m.used || []).filter((i) => i !== m.ink);
     if (!joined) { joined = true; wantBack = true; if (!editing && !setOpen) { show('comandi'); resizePad(); } }
+    watching = false; if (m.fine) endMatch(m.fine);
     me.ink = m.ink; me.hat = m.hat; me.name = m.nome;
     if (editing && m.fase !== 'lobby') { editing = false; me.art = mine; show('comandi'); resizePad(); }
     paintState();
   }
+}
+
+// Fine partita: la carriera cresce e può sbloccare cappelli.
+function endMatch(f) {
+  const r = addMatch(career, f); if (r.career.ultima === career.ultima) return;
+  career = r.career; fresh = r.news; store.set('carriera', JSON.stringify(career)); if (fresh.length) buzz([60, 60, 60, 60, 200]);
+}
+function setFull(v) {
+  full = !!v; if (joined) return;
+  $('b-entra').textContent = full ? 'Entra nel pubblico' : 'Entra in classe'; $('b-guarda').hidden = full;
+  $('nota').textContent = full ? 'La classe è piena: 4 giocatori. Intanto puoi votare dal pubblico.' : '';
+}
+
+// ---------- pubblico
+let crowd = null;
+function watch() { watching = true; joined = false; $('nome').blur(); show('p-pubblico'); crowd = null; paintCrowd(); net.send({ t: 'guarda' }); navigator.wakeLock?.request('screen').catch(() => {}); }
+$('b-guarda').onclick = watch;
+$('pu-gioca').onclick = () => { watching = false; show('p-crea'); if (!$('nome').value) $('nome').value = me.name; paintForm(); };
+$('pu-bravi').onclick = () => net.send({ t: 'tifo', v: 1 }); $('pu-buu').onclick = () => net.send({ t: 'tifo', v: 0 });
+const giftName = (k) => (k === 'matite' ? 'Matite dal cielo' : (WEAPONS[k] || ITEMS[k])?.name ?? '');
+// Tre pulsanti con il disegno dell'oggetto. `urna`: { id, o: oggetti, m: il mio voto }
+function ballotButtons(urna) {
+  return urna.o.map((k, i) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'voto', onclick: () => net.send({ t: 'voto', id: urna.id, i }) }), c = Object.assign(document.createElement('canvas'), { width: 192, height: 120 });
+    b.setAttribute('aria-pressed', urna.m === i); const x = c.getContext('2d'); x.setTransform(2, 0, 0, 2, 48 * 2, 34 * 2); x.scale(1, 1);
+    drawWeapon(x, k, ITEMS[k] || k === 'matite' ? 0 : { gomma: -13, colla: -12, pistola: -10, bombe: -8, pompa: -12, mitra: -10, bazooka: -8 }[k] ?? -28, 0, 0, '#222736', '#fbfdff');
+    b.append(c, Object.assign(document.createElement('span'), { textContent: giftName(k) })); return b;
+  });
+}
+let crowdKey = '';
+function paintCrowd() {
+  const u = crowd?.urna, key = JSON.stringify(crowd); if (key === crowdKey) return; crowdKey = key;
+  $('pu-t').textContent = u ? (u.m === null ? 'Vota: cosa facciamo cadere?' : 'Votato! Puoi ancora cambiare idea') : crowd?.fase === 'fight' ? 'Tra poco si vota: decidi tu cosa cade nell’arena' : 'Quando inizia la lotta voti cosa far cadere nell’arena';
+  $('pu-urna').replaceChildren(...(u ? ballotButtons(u) : [])); $('pu-gioca').disabled = !crowd?.posto; $('pu-gioca').textContent = crowd && !crowd.posto ? 'Posti finiti' : 'Voglio giocare';
 }
 
 // ---------- crea l'omino
@@ -52,19 +90,23 @@ let editing = false, mine = me.art; // `mine`: il disegno prima delle modifiche
 $('inks').append(...INKS.map((k, i) => { const b = Object.assign(document.createElement('button'), { type: 'button' }); b.setAttribute('aria-label', k.name); b.style.setProperty('--c', k.ink); b.innerHTML = '<span class="macchia"></span>'; b.onclick = () => { me.ink = i; paintForm(); }; return b; }));
 $('hats').append(...HATS.map((h, i) => {
   const b = Object.assign(document.createElement('button'), { type: 'button' }), c = Object.assign(document.createElement('canvas'), { width: 92, height: 92 });
-  b.setAttribute('aria-label', h.name); c.style.width = c.style.height = '46px'; b.append(c); b.onclick = () => { me.hat = i; paintForm(); }; return b;
+  b.setAttribute('aria-label', h.name); c.style.width = c.style.height = '46px'; b.append(c); b.onclick = () => { if (unlocked(i, career)) { me.hat = i; $('cappello').textContent = ''; } else $('cappello').textContent = progress(i, career); paintForm(); }; return b;
 }));
 function paintForm() {
-  $('b-disegna').textContent = me.art ? 'Ritocca il disegno' : 'Disegna la faccia';
+  if (!editing) setFullLabel();
+  $('b-guarda').hidden = full || editing; $('b-disegna').textContent = me.art ? 'Ritocca il disegno' : 'Disegna la faccia';
   [...$('inks').children].forEach((b, i) => { b.setAttribute('aria-pressed', i === me.ink); b.disabled = used.includes(i); });
   [...$('hats').children].forEach((b, i) => {
-    b.setAttribute('aria-pressed', i === me.hat);
-    const c = b.firstChild.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 92, 92); c.setTransform(1.45, 0, 0, 1.45, 44, 60);
+    const open = unlocked(i, career); b.setAttribute('aria-pressed', i === me.hat); b.setAttribute('aria-label', open ? HATS[i].name : `${HATS[i].name}, da sbloccare: ${HATS[i].how}`);
+    const c = b.firstChild.getContext('2d'), z = i >= FREE_HATS ? 1.2 : 1.45; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 92, 92); c.setTransform(z, 0, 0, z, 44, i >= FREE_HATS ? 64 : 60); c.globalAlpha = open ? 1 : 0.3;
     c.strokeStyle = INKS[me.ink].ink; c.lineWidth = 4; c.fillStyle = '#fbfdff'; c.beginPath(); c.arc(0, 0, 13, 0, 7); c.fill(); c.stroke(); drawHat(c, i, INKS[me.ink].ink, '#fbfdff', 1);
+    if (!open) { c.globalAlpha = 1; c.setTransform(1.8, 0, 0, 1.8, 72, 72); drawLock(c, 0, 0); }
   });
 }
+const setFullLabel = () => { $('b-entra').textContent = full ? 'Entra nel pubblico' : 'Entra in classe'; };
 $('f-crea').onsubmit = (e) => {
   e.preventDefault();
+  if (full && !editing) return watch();
   me.name = cleanName($('nome').value);
   if (!me.name) { $('nota').textContent = 'Scrivi un nome.'; $('nome').focus(); return; }
   $('nome').blur(); store.set('me', JSON.stringify(me)); editing = false; joined = false;
@@ -98,7 +140,7 @@ function insets() { const s = getComputedStyle($('bordi')), n = (k) => parseFloa
 function resizePad() {
   const r = $('comandi').getBoundingClientRect(); if (!r.width) return;
   D = Math.min(2, devicePixelRatio || 1); PW = r.width; PH = r.height; cv.width = PW * D; cv.height = PH * D;
-  geo = layout(PW, PH, insets(), cfg); $('comandi').classList.toggle('girato', cfg.swap);
+  geo = layout(PW, PH, insets(), cfg); $('emo').style.translate = `${geo.emo.x}px ${geo.emo.y}px`; $('comandi').classList.toggle('girato', cfg.swap);
 }
 addEventListener('resize', () => { reset(); sendInput(); resizePad(); if (st) paintState(); if (setOpen) paintSettings(); paintTela(); });
 
@@ -172,6 +214,12 @@ function icon(c, b, x, y, r) {
   c.stroke();
 }
 
+// ---------- provocazioni
+let emoT = 0;
+function emoMenu(on) { $('emo-menu').hidden = !on; $('b-emo').setAttribute('aria-expanded', on); clearTimeout(emoT); if (on) emoT = setTimeout(() => emoMenu(false), 3500); }
+$('emo-menu').append(...EMOTES.map((e) => Object.assign(document.createElement('button'), { type: 'button', textContent: e.name, onclick: () => { net.send({ t: 'emo', v: e.id }); buzz(12); emoMenu(false); } })));
+$('b-emo').onclick = () => emoMenu($('emo-menu').hidden);
+
 let centerKey = '';
 const learned = store.get('imparato') === '1';
 function paintState() {
@@ -181,12 +229,14 @@ function paintState() {
   $('t-arma').textContent = st.arma ? `${WEAPONS[st.arma]?.name ?? ''} ×${st.colpi}` : 'Mani nude';
   $('t-furia').style.transform = `scaleX(${st.furia / 100})`; $('b-furia').classList.toggle('piena', st.furia >= 100);
   $('b-pausa').hidden = !['count', 'fight', 'end', 'replay'].includes(st.fase) || st.pausa !== null;
+  const canEmo = st.pausa === null && st.vivo && ['lobby', 'fight', 'end', 'final'].includes(st.fase); $('emo').hidden = !canEmo; if (!canEmo) emoMenu(false);
+  if (st.fase !== 'final' && st.fase !== 'lobby') fresh = [];
   // Le mosse da provare in classe, finché non le ha fatte tutte una volta.
   const done = st.prova >= LESSONS.length; if (done) store.set('imparato', '1');
   const teach = st.fase === 'lobby' && !st.pronto && (!learned || done), tip = teach ? (done ? 'Le sai tutte!' : `Prova ${st.prova + 1} di ${LESSONS.length}: ${LESSONS[st.prova].text}`)
     : st.fase === 'fight' && st.vivo && st.furia >= 100 ? (st.arma ? 'Furia pronta! Lancia l’arma: funziona solo a mani nude' : '') : '';
   $('prova').hidden = !tip || st.pausa !== null; $('prova').textContent = tip;
-  const key = [st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, st.vivo, st.n, st.vince, st.io, innerHeight > innerWidth].join();
+  const key = [st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, st.vivo, st.n, st.vince, st.io, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth].join();
   if (key === centerKey) return; centerKey = key;
   const box = $('centro'), els = [];
   const btn = (t, f, cl = '') => { const b = Object.assign(document.createElement('button'), { textContent: t, className: cl, onclick: f }); els.push(b); };
@@ -197,9 +247,10 @@ function paintState() {
     if (innerHeight > innerWidth) p('Gira il telefono: in orizzontale si gioca più comodi');
     if (st.pronto) { p(st.n < 2 ? 'Pronto! Serve almeno un altro giocatore' : 'Pronto! Aspetto gli altri'); btn('Aspetta, non ancora', () => net.send({ t: 'pronto', v: false }), 'piano'); }
     else { btn('Sono pronto', () => net.send({ t: 'pronto', v: true })); btn('Cambia omino', () => { editing = true; $('nome').value = me.name; $('b-entra').textContent = 'Salva'; mine = me.art; show('p-crea'); paintForm(); }, 'piano'); team(); }
-  } else if (st.fase === 'final') { p(`${st.io ? (st.squadra !== null ? 'Avete vinto voi!' : 'Hai vinto tu!') : `Vince ${st.vince}.`}${st.voto ? ` Il tuo voto: ${st.voto.v}, «${st.voto.t}»` : ''}`); btn('Rivincita', () => net.send({ t: 'ancora' })); btn('Torna in classe', () => net.send({ t: 'classe' }), 'piano'); }
+  } else if (st.fase === 'final') { p(`${st.io ? (st.squadra !== null ? 'Avete vinto voi!' : 'Hai vinto tu!') : `Vince ${st.vince}.`}${st.voto ? ` Il tuo voto: ${st.voto.v}, «${st.voto.t}»` : ''}`); if (fresh.length) p(`${fresh.length > 1 ? 'Nuovi cappelli' : 'Nuovo cappello'}: ${fresh.map((i) => HATS[i].name).join(', ')}. ${fresh.length > 1 ? 'Li' : 'Lo'} trovi in «Cambia omino»`); else if (st.serie) p(st.serie); btn(st.ancora || 'Rivincita', () => net.send({ t: 'ancora' })); btn('Torna in classe', () => net.send({ t: 'classe' }), 'piano'); }
   else if (st.fase === 'replay') { p('Guarda il replay'); btn('Salta', () => net.send({ t: 'salta' }), 'piano'); }
-  else if (!st.vivo) p('Stecchito! Aspetta il prossimo round');
+  else if (!st.vivo && st.urna) { p(st.urna.m === null ? 'Stecchito! Intanto vota: cosa cade?' : 'Votato!'); const d = Object.assign(document.createElement('div'), { className: 'urna' }); d.append(...ballotButtons(st.urna)); els.push(d); }
+  else if (!st.vivo) p(st.fase === 'fight' ? 'Stecchito! Tra poco voti cosa far cadere' : 'Stecchito! Aspetta il prossimo round');
   else if (st.fase === 'count') p('Guarda lo schermo grande');
   box.replaceChildren(...els);
 }

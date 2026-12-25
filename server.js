@@ -10,7 +10,7 @@ import { WebSocketServer } from 'ws';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'web');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
 const ROOM = /^[A-Z0-9]{4,8}$/;
-const MAX_PADS = 12;
+const MAX_PADS = 30; // quattro giocano, gli altri stanno nel pubblico
 
 export function lanAddress() {
   const found = [];

@@ -15,40 +15,62 @@
     <section id="lobby">
       <div class="titolo"><h1>Stecchiti!</h1><p id="sottotitolo">Botte tra omini, da 2 a 4 giocatori</p></div>
       <div class="passi"><h2 id="passi-t">Come si entra</h2><ol id="passi"><li>Inquadra il codice con la fotocamera del telefono</li><li>Disegna il tuo omino</li><li>Provalo qui sotto, poi premi «Sono pronto»</li></ol></div>
-      <div class="posti"><h2>In classe</h2><ul id="posti"></ul></div>
+      <div class="posti"><h2>In classe</h2><ul id="posti"></ul><p id="pubblico" hidden></p></div>
       <div class="sotto-qr" id="sotto"><b id="codice"></b><span id="indirizzo">Cerco la rete…</span></div>
-      <p class="tasti" id="tasti" hidden>Tastiera: <b>WASD</b> muovi e mira, <b>Spazio</b> salta, <b>F</b> colpisci, <b>G</b> para, <b>H</b> lancia</p>
+      <p class="tasti" id="tasti" hidden>Tastiera: <b>WASD</b> muovi e mira, <b>Spazio</b> salta, <b>F</b> colpisci, <b>G</b> para, <b>H</b> lancia, <b>1-4</b> provoca</p>
       <fieldset class="modi"><legend>Modalità</legend><div id="modi"></div><p id="modo-nota"></p></fieldset>
       <div class="barra">
         <button class="btn" id="b-bot">Aggiungi un bot</button>
         <button class="btn" id="b-key">Gioca con la tastiera</button>
         <button class="btn" id="b-regole" aria-expanded="false">Regole</button>
+        <button class="btn" id="b-classifica">Classifica</button>
         <button class="btn" id="b-arene">Disegna un’arena</button>
         <button class="btn forte" id="b-start">Inizia la partita</button>
       </div>
     </section>
     <section class="foglietto" id="regole" role="dialog" aria-label="Regole" hidden>
       <h2>Regole</h2>
+      <div class="colonne"><div>
       <fieldset><legend>Vince chi arriva a</legend><div data-regola="target"><button class="btn" data-v="3">3 punti</button><button class="btn" data-v="5">5 punti</button><button class="btn" data-v="10">10 punti</button></div></fieldset>
       <fieldset><legend>Squadre</legend><div data-regola="teams"><button class="btn" data-v="0">Tutti contro tutti</button><button class="btn" data-v="1">Penne contro Matite</button></div></fieldset>
       <fieldset><legend>Oggetti pazzi</legend><div data-regola="crazy"><button class="btn" data-v="1">Sì</button><button class="btn" data-v="0">Solo armi</button></div></fieldset>
       <fieldset><legend>Replay del colpo decisivo</legend><div data-regola="replays"><button class="btn" data-v="1">Sì</button><button class="btn" data-v="0">No</button></div></fieldset>
+      </div><div>
+      <fieldset><legend>Torneo</legend><div data-regola="tour"><button class="btn" data-v="0">No</button><button class="btn" data-v="3">3 partite</button><button class="btn" data-v="5">5 partite</button></div></fieldset>
+      <fieldset><legend>Mutatori</legend><div data-regola="mut"><button class="btn" data-v="0">No</button><button class="btn" data-v="1">A sorpresa</button><button class="btn" data-v="2">Scelgo io</button></div></fieldset>
+      <div id="mutatori" role="group" aria-label="Mutatori da usare"></div><p id="mut-nota"></p>
+      </div></div>
       <button class="btn forte" id="b-regole-ok">Fatto</button>
     </section>
+    <section class="foglietto" id="classifica" role="dialog" aria-label="Classifica" hidden>
+      <h2>Classifica</h2>
+      <div id="cl-corpo"></div>
+      <p class="spiega">Un punto per ogni avversario che ti finisce dietro, due in più a chi vince.</p>
+      <div class="riga"><button class="btn forte" id="b-cl-ok">Chiudi</button><button class="btn" id="b-cl-via">Azzera</button></div>
+    </section>
+    <section class="foglietto" id="condividi" role="dialog" aria-label="Condividi l’arena" hidden>
+      <h2 id="co-t">Condividi</h2>
+      <div class="colonne"><div><canvas id="co-qr" role="img" aria-label="Codice QR dell’arena"></canvas></div><div>
+        <p>Inquadralo con il telefono e manda il link a chi vuoi, oppure copialo da qui. Si apre sullo schermo grande, da qualsiasi computer.</p>
+        <div class="riga"><button class="btn" id="co-link">Copia il link</button><button class="btn" id="co-codice">Copia il codice</button></div>
+        <form id="co-form"><label for="co-testo">Hai ricevuto un’arena?</label><div class="riga"><input type="text" id="co-testo" placeholder="Incolla il link o il codice" autocomplete="off" spellcheck="false"><button class="btn">Aggiungi</button></div></form>
+        <p id="co-nota" role="status"></p>
+      </div></div>
+      <button class="btn forte" id="co-ok">Chiudi</button>
+    </section>
     <section id="editor" aria-label="Editor di arene" hidden>
-      <div class="ed-riga"><input id="ed-nome" type="text" maxlength="24" aria-label="Nome dell’arena" autocomplete="off" spellcheck="false"><select id="ed-lista" aria-label="Le mie arene"></select><button class="btn" id="ed-nuova">Nuova</button><button class="btn" id="ed-elimina">Elimina</button><button class="btn" id="ed-annulla">Annulla</button>
-        <label>Sfondo <select id="ed-tema"></select></label><label><input type="checkbox" id="ed-chiusa"> Chiusa, non si cade</label><label><input type="checkbox" id="ed-ink"> Inchiostro sotto</label>
+      <div class="ed-riga"><input id="ed-nome" type="text" maxlength="24" aria-label="Nome dell’arena" autocomplete="off" spellcheck="false"><select id="ed-lista" aria-label="Le mie arene"></select><button class="btn" id="ed-nuova">Nuova</button><button class="btn" id="ed-elimina">Elimina</button><button class="btn" id="ed-annulla">Annulla</button><button class="btn" id="ed-condividi">Condividi</button>
         <span class="ed-fine"><button class="btn" id="ed-fatto">Fatto</button><button class="btn forte" id="ed-gioca">Gioca qui</button></span></div>
       <div class="ed-riga" id="ed-strumenti" role="toolbar" aria-label="Pezzi"></div>
-      <p id="ed-nota" role="status"></p>
+      <div class="ed-riga"><label>Sfondo <select id="ed-tema"></select></label><label><input type="checkbox" id="ed-chiusa"> Chiusa, non si cade</label><label><input type="checkbox" id="ed-ink"> Inchiostro sotto</label><p id="ed-nota" role="status"></p></div>
     </section>
     <section class="foglietto" id="pausa" role="dialog" aria-label="Pausa" hidden>
       <h2>Pausa</h2><p id="pausa-chi"></p>
       <div class="riga"><button class="btn forte" id="b-riprendi">Riprendi</button><button class="btn" id="b-lascia">Torna in classe</button></div>
     </section>
     <section class="finale" id="finale" hidden>
-      <h2 id="fin-t"></h2>
-      <table><thead><tr><th>Voto</th><th>Giocatore</th><th>Vittorie</th><th>KO</th><th>Danni</th></tr></thead><tbody id="fin-r"></tbody></table>
+      <h2 id="fin-t"></h2><p id="fin-s"></p>
+      <table><thead><tr><th>Voto</th><th>Giocatore</th><th>Vittorie</th><th>KO</th><th>Danni</th><th id="fin-c">Punti</th></tr></thead><tbody id="fin-r"></tbody></table>
       <div class="riga"><button class="btn forte" id="b-again">Rivincita</button><button class="btn" id="b-lobby">Torna in classe</button></div>
     </section>
     <p class="avviso" id="avviso" role="status" hidden></p>

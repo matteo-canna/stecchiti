@@ -3,7 +3,7 @@ import { W, H } from './arenas.js';
 import { Sim } from './sim.js';
 import { INKS } from './looks.js';
 import { pose, drawPose } from './stickman.js';
-import { blank, buildArena, cleanDraft, support, THEME_NAMES, LIMITS, GRID } from './custom.js';
+import { blank, buildArena, cleanDraft, support, encodeArena, decodeArena, THEME_NAMES, LIMITS, GRID } from './custom.js';
 
 const MAX_ARENAS = 20;
 const TOOLS = [
@@ -19,14 +19,14 @@ const TOOLS = [
 const snap = (v) => Math.round(v / GRID) * GRID;
 
 export class Editor {
-  constructor({ renderer, canvas, root, onChange, onPlay, onClose }) {
-    Object.assign(this, { renderer, canvas, root, onChange, onPlay, onClose, open: false, tool: 'sposta', undo: [], drag: null });
+  constructor({ renderer, canvas, root, onChange, onPlay, onClose, onShare }) {
+    Object.assign(this, { renderer, canvas, root, onChange, onPlay, onClose, onShare, open: false, tool: 'sposta', undo: [], drag: null });
     try { this.list = JSON.parse(localStorage.getItem('stecchiti.arene')) || []; } catch { this.list = []; }
     if (!Array.isArray(this.list)) this.list = [];
     this.list = this.list.slice(0, MAX_ARENAS).map(cleanDraft);
     this.i = 0;
     const $ = (id) => (this[id] = root.querySelector('#ed-' + id));
-    for (const id of ['nome', 'lista', 'nuova', 'elimina', 'gioca', 'fatto', 'strumenti', 'tema', 'chiusa', 'ink', 'annulla', 'nota']) $(id);
+    for (const id of ['nome', 'lista', 'nuova', 'elimina', 'gioca', 'fatto', 'strumenti', 'tema', 'chiusa', 'ink', 'annulla', 'nota', 'condividi']) $(id);
     this.strumenti.append(...TOOLS.map((t) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: t.name }); b.dataset.tool = t.id; b.onclick = () => { this.tool = t.id; this.paint(); }; return b; }));
     this.tema.append(...Object.entries(THEME_NAMES).map(([value, textContent]) => Object.assign(document.createElement('option'), { value, textContent })));
     this.nome.oninput = () => { this.d.name = this.nome.value; this.save(); this.paintList(); };
@@ -41,6 +41,7 @@ export class Editor {
     };
     this.annulla.onclick = () => { const p = this.undo.pop(); if (p) { this.d = this.list[this.i] = JSON.parse(p); this.save(); this.rebuild(); this.paint(); } };
     this.gioca.onclick = () => { if (!buildArena(this.d)) return; this.commit(); this.onPlay(this.d); };
+    this.condividi.onclick = () => { this.commit(); this.onShare(this.d); };
     this.fatto.onclick = () => { this.hide(); this.onClose(); };
     canvas.addEventListener('pointerdown', (e) => this.down(e));
     canvas.addEventListener('pointermove', (e) => this.move(e));
@@ -56,6 +57,19 @@ export class Editor {
     this.i = i; this.d = this.list[i] || { ...blank(), name: 'Arena 1' }; this.undo = [];
     this.nome.value = this.d.name; this.rebuild(); this.paint(); this.paintList();
   }
+  /** Aggiunge un'arena ricevuta: ritorna { d, neu } oppure un messaggio d'errore. */
+  add(text) {
+    const d = decodeArena(text);
+    if (!d) return 'Codice non valido: controlla di averlo copiato tutto.';
+    if (!buildArena(d)) return 'In quest’arena non c’è nemmeno un appoggio.';
+    const code = encodeArena(d), old = this.list.find((q) => encodeArena(q) === code);
+    if (old) return { d: old, neu: false };
+    if (this.list.length >= MAX_ARENAS) return `Hai già ${MAX_ARENAS} arene: eliminane una per fare posto.`;
+    this.list.push(d); this.i = this.list.length - 1; this.save();
+    if (this.open) this.load(this.i);
+    return { d, neu: true };
+  }
+
   commit() { if (!this.list.includes(this.d)) { this.list[this.i] = this.d; } this.save(); this.paintList(); }
   save() { try { localStorage.setItem('stecchiti.arene', JSON.stringify(this.list)); } catch { /* resta solo per ora */ } this.onChange(); }
   change(fn) { this.undo.push(JSON.stringify(this.d)); if (this.undo.length > 60) this.undo.shift(); fn(this.d); this.clean(); this.commit(); this.rebuild(); this.paint(); }
