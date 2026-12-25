@@ -46,6 +46,20 @@ export const TALENTI = [
   { id: 'anguilla', name: 'Anguilla', note: 'Schiva due volte più spesso' },
   { id: 'mani', name: 'Mani lunghe', note: 'Le armi raccolte hanno metà colpi in più' },
 ];
+// Mossa speciale: una a testa, poi va aspettata. `cd`: secondi di ricarica.
+export const SPECIALI = [
+  { id: 'gancio', name: 'Gancio', cd: 5, note: 'Un montante che ti porta su e lancia in aria chi becchi' },
+  { id: 'scivolata', name: 'Scivolata', cd: 4.5, note: 'Passi sotto ai colpi e fai lo sgambetto a tutti' },
+  { id: 'capriola', name: 'Capriola', cd: 5, note: 'Attraversi tutti senza farti male e rubi l’arma a chi incroci' },
+  { id: 'piroetta', name: 'Piroetta', cd: 6, note: 'Giri su te stesso: colpisci intorno e rimandi indietro i proiettili' },
+  { id: 'schianto', name: 'Schianto', cd: 6, note: 'Salti e ti butti giù: trema il pavimento' },
+];
+export const cleanMossa = (v) => (SPECIALI.some((t) => t.id === v) ? v : SPECIALI[0].id);
+// Un segno per ogni inchiostro: i giocatori si riconoscono anche senza distinguere i colori. Disegnati in un quadrato 24x24.
+export const SEGNI = [
+  'M12 3a9 9 0 1 0 .01 0z', 'M12 2.5L22 20.5H2z', 'M3.5 3.5h17v17h-17z', 'M12 1.5l3.1 7 7.4.7-5.6 5 1.7 7.5L12 17.8l-6.6 3.9 1.7-7.5-5.6-5 7.4-.7z',
+  'M12 1.5L21.5 12 12 22.5 2.5 12z', 'M8.5 2.5h7v6h6v7h-6v6h-7v-6h-6v-7h6z', 'M12 21.5C4 15 2 11.5 2 8a5 5 0 0 1 10-1.500a5 5 0 0 1 10 1.500c0 3.500-2 7-10 13.500z', 'M15.500 2.500a9.700 9.700 0 1 0 5.500 13.500A8.500 8.500 0 0 1 15.500 2.500z',
+];
 export const cleanTal = (v) => (TALENTI.some((t) => t.id === v) ? v : TALENTI[0].id);
 export const TEAMS = [{ name: 'Penne', color: '#0a93d6' }, { name: 'Matite', color: '#f08a00' }];
 
@@ -58,6 +72,7 @@ export const LESSONS = [
   { id: 'para', text: 'Tieni premuto Para' },
   { id: 'schivata', text: 'Due colpetti di levetta dalla stessa parte: schivata' },
   { id: 'lancio', text: 'Raccogli un’arma e premi Lancia' },
+  { id: 'mossa', text: 'Premi Mossa: è il tuo colpo speciale' },
 ];
 
 // Disegno fatto a mano sulla testa. Tratti: [colore, x, y, x, y, ...] su un foglio 0-120

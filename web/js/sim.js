@@ -1,9 +1,10 @@
 // Simulazione pura (niente DOM): passo fisso, input in ingresso, eventi in uscita.
 import { W, H, spawnsFor, fanOn } from './arenas.js';
-import { EMOTES } from './looks.js';
+import { EMOTES, SPECIALI } from './looks.js';
+import { MIE, colpo } from './armi.js';
 
 export const DT = 1 / 60;
-export const BTN = { JUMP: 1, ATK: 2, BLOCK: 4, THROW: 8 };
+export const BTN = { JUMP: 1, ATK: 2, BLOCK: 4, THROW: 8, MOVE: 16 };
 export const BODY_W = 34;
 export const BODY_H = 88;
 
@@ -14,23 +15,29 @@ export const WEAPONS = {
   spada: { name: 'Spada', ammo: 9, melee: { dmg: 26, reach: 74, r: 34, kb: 520, start: 0.07, active: 0.09, rec: 0.2 } },
   mazza: { name: 'Mazza', ammo: 8, melee: { dmg: 22, reach: 62, r: 37, kb: 1050, start: 0.13, active: 0.09, rec: 0.26 } },
   pistola: { name: 'Pistola', ammo: 10, gun: { rate: 0.26, speed: 1500, dmg: 14, n: 1, spread: 0.02, kb: 220, recoil: 60 } },
-  pompa: { name: 'Fucile a pompa', ammo: 4, gun: { rate: 0.75, speed: 1300, dmg: 6.5, n: 7, spread: 0.2, kb: 190, recoil: 420, life: 0.36 } },
-  mitra: { name: 'Mitra', ammo: 28, gun: { rate: 0.085, speed: 1500, dmg: 6, n: 1, spread: 0.07, kb: 110, recoil: 45, auto: true } },
-  bazooka: { name: 'Bazooka', ammo: 2, gun: { rate: 0.9, speed: 820, dmg: 0, n: 1, spread: 0, kb: 0, recoil: 480, kind: 'razzo' } },
-  bombe: { name: 'Bombe', ammo: 3, gun: { rate: 0.55, speed: 760, dmg: 0, n: 1, spread: 0, kb: 0, recoil: 0, kind: 'bomba' } },
+  pompa: { name: 'Fucile a pompa', ammo: 4, gun: { rate: 0.8, speed: 1300, dmg: 5.2, n: 7, spread: 0.2, kb: 190, recoil: 420, life: 0.36 } },
+  mitra: { name: 'Mitra', ammo: 26, gun: { rate: 0.09, speed: 1500, dmg: 3.9, n: 1, spread: 0.07, kb: 110, recoil: 45, auto: true } },
+  bazooka: { name: 'Bazooka', ammo: 3, gun: { rate: 0.85, speed: 820, dmg: 0, n: 1, spread: 0, kb: 0, recoil: 480, kind: 'razzo' } },
+  bombe: { name: 'Bombe', ammo: 4, gun: { rate: 0.55, speed: 760, dmg: 0, n: 1, spread: 0, kb: 0, recoil: 0, kind: 'bomba' } },
   tridente: { name: 'Tridente', ammo: 9, melee: { dmg: 30, reach: 108, r: 38, kb: 330, start: 0.07, active: 0.12, rec: 0.15, lunge: 240, pose: 'affondo' } },
-  martello: { name: 'Martellone', ammo: 5, melee: { dmg: 40, reach: 66, r: 44, kb: 1250, start: 0.25, active: 0.11, rec: 0.3, slam: 18 } },
-  motosega: { name: 'Motosega', ammo: 36, gun: { rate: 0.09, speed: 0, dmg: 6, n: 0, spread: 0, kb: 130, recoil: -30, auto: true, kind: 'sega' } },
+  martello: { name: 'Martellone', ammo: 5, melee: { dmg: 40, reach: 66, r: 44, kb: 1250, start: 0.22, active: 0.11, rec: 0.3, slam: 18 } },
+  motosega: { name: 'Motosega', ammo: 34, gun: { rate: 0.1, speed: 0, dmg: 3.1, n: 0, spread: 0, kb: 130, recoil: -30, auto: true, kind: 'sega' } },
   balestra: { name: 'Balestra', ammo: 4, gun: { rate: 0.8, speed: 1900, dmg: 26, n: 1, spread: 0, kb: 420, recoil: 120, kind: 'dardo' } },
   laser: { name: 'Laser', ammo: 7, gun: { rate: 0.42, speed: 2300, dmg: 15, n: 1, spread: 0, kb: 150, recoil: 30, kind: 'laser', life: 1.1 } },
-  lanciafiamme: { name: 'Lanciafiamme', ammo: 60, gun: { rate: 0.05, speed: 640, dmg: 3, n: 1, spread: 0.2, kb: 60, recoil: 12, auto: true, kind: 'fiamma', life: 0.36 } },
+  lanciafiamme: { name: 'Lanciafiamme', ammo: 56, gun: { rate: 0.05, speed: 640, dmg: 1.9, n: 1, spread: 0.2, kb: 60, recoil: 12, auto: true, kind: 'fiamma', life: 0.36 } },
   boomerang: { name: 'Boomerang', ammo: 3, gun: { rate: 0.5, speed: 1050, dmg: 17, n: 1, spread: 0, kb: 420, recoil: 0, kind: 'boomerang' } },
   mine: { name: 'Mine', ammo: 5, gun: { rate: 0.5, speed: 0, dmg: 0, n: 0, spread: 0, kb: 0, recoil: 0, kind: 'mina' } },
   righello: { name: 'Righello', ammo: 1e9, boss: true, melee: { dmg: 26, reach: 62, r: 38, kb: 900, start: 0.6, active: 0.14, rec: 0.5 } },
   gomma: { name: 'Gomma', ammo: 3, crazy: true, gun: { rate: 0.45, speed: 950, dmg: 8, n: 1, spread: 0, kb: 260, recoil: 0, kind: 'gomma' } },
+  palla: { name: 'Pallone', ammo: 1, crazy: true, gun: { rate: 0.35, speed: 900, dmg: 0, n: 1, spread: 0, kb: 0, recoil: 0, kind: 'palla' } },
   colla: { name: 'Colla', ammo: 3, crazy: true, gun: { rate: 0.5, speed: 800, dmg: 6, n: 1, spread: 0, kb: 60, recoil: 0, kind: 'colla' } },
 };
 export const WEAPON_KINDS = Object.keys(WEAPONS).filter((k) => !WEAPONS[k].crazy && !WEAPONS[k].boss);
+/** Aggiunge (o toglie) l'arma disegnata da chi sta in quel posto. */
+export function setMia(slot, art, name = '') {
+  const k = 'mia' + slot; MIE.delete(k); delete WEAPONS[k]; if (!art) return null;
+  MIE.set(k, art); WEAPONS[k] = { name: `L’arma di ${name}`, mia: true, ...colpo(art) }; return k;
+}
 // Oggetti che fanno effetto appena li prendi, anche con un'arma in mano.
 export const ITEMS = { caffe: { name: 'Caffè', time: 7 }, calamita: { name: 'Calamita', time: 5 }, merenda: { name: 'Merenda', heal: 30 } };
 const CRAZY_KINDS = ['gomma', 'colla', 'caffe', 'calamita']; // la merenda arriva solo dal pubblico
@@ -58,6 +65,12 @@ const COMBO = [
 ];
 const AIR_KICK = { dmg: 12, reach: 42, r: 32, kb: 560, start: 0.05, active: 0.2, rec: 0.12, pose: 'volante' };
 
+// Mosse speciali che colpiscono. `at`: dove, rispetto ai piedi (x verso dove guardi); `via`: spinta fissa.
+const SPECIAL = {
+  gancio: { dmg: 18, at: [26, -84], r: 36, via: [190, -980], start: 0.05, active: 0.24, rec: 0.16, pose: 'gancio' },
+  scivolata: { dmg: 13, at: [30, -16], r: 30, via: [170, -600], start: 0.03, active: 0.36, rec: 0.14, pose: 'scivolata', low: true },
+  piroetta: { dmg: 13, at: [0, -50], r: 84, via: [760, -300], start: 0.05, active: 0.36, rec: 0.16, pose: 'piroetta', spin: true },
+};
 const HEAVY = { dmg: 24, reach: 54, r: 34, kb: 1100, start: 0.06, active: 0.12, rec: 0.26, pose: 'pugno1', heavy: true };
 const DASH_T = 0.17, DASH_V = 1050;
 
@@ -65,10 +78,11 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const num = (v) => (Number.isFinite(v) ? clamp(v, -1, 1) : 0);
 
 export class Sim {
-  constructor(arena, { rng = Math.random, lobby = false, suddenAt = 50, crazy = true, mut = [], respawn = 0, lives = null, king = false, bags = false, ghosts = false, eventi = false, kinds = null } = {}) {
+  constructor(arena, { rng = Math.random, lobby = false, suddenAt = 50, crazy = true, mut = [], respawn = 0, lives = null, king = false, bags = false, ghosts = false, eventi = false, kinds = null, mie = [], palla = 0 } = {}) {
     if (king) arena = { ...arena, solids: arena.solids.map((s) => ({ ...s })) }; // la cattedra si sposta
     const z = arena.size || 1; this.z = z; this.W = W * z; this.H = H * z; this.spawns = spawnsFor(arena);
     this.backIn = respawn; this.lives = lives; // chi viene steso ritorna: sempre, o finché ci sono vite
+    this.mie = mie; this.palla = palla > 0 ? { x: this.W / 2, on: true, secs: 32 } : null; this.fuori = [[], []]; // palla avvelenata: la linea di metà campo e chi è uscito
     this.kinds = kinds; this.ghosts = ghosts; this.foeBack = false;
     this.evAt = eventi && !lobby ? 9 + rng() * 6 : Infinity; this.lastEv = ''; this.darkT = 0; this.wetT = 0; this.mop = null; // imprevisti
     this.score = [0, 0]; this.bags = bags ? [0, 1].map((t) => { const [x, y] = arena.spawns[t]; return { team: t, hx: x, hy: y + 4, x, y: y + 4, by: null, t: 0 }; }) : null;
@@ -98,14 +112,15 @@ export class Sim {
     this.spinners = (arena.spinners || []).map((s, i) => ({ ...s, a: i * 2 }));
     this.rain = [];
     this.nextRain = 2.5;
+    if (this.palla) for (let i = 0; i < palla; i++) this.pickups.push(this.pickup('palla', 1, this.W / 2 + (i - (palla - 1) / 2) * 60, -30 - (i % 3) * 40));
   }
 
   emit(type, data) { this.events.push({ type, ...data }); }
   drain() { const e = this.events; this.events = []; return e; }
 
-  addFighter(slot, { K = this.K, tal = null, hp = tal === 'roccia' ? 130 : 100, boss = false, foe = false, team = null } = {}) {
+  addFighter(slot, { K = this.K, tal = null, mossa = null, hp = tal === 'roccia' ? 130 : 100, boss = false, foe = false, team = null } = {}) {
     const f = {
-      K, HW: (BODY_W / 2) * K, BH: BODY_H * K, hpMax: hp, boss, foe, tal, jmax: tal === 'molla' ? 2 : 1, king: 0, deskIn: 0, ride: null,
+      K, HW: (BODY_W / 2) * K, BH: BODY_H * K, hpMax: hp, boss, foe, tal, mossa, mcd: 0, jmax: tal === 'molla' ? 2 : 1, king: 0, deskIn: 0, ride: null,
       slot, team, fury: 0, flk: 0, flkDir: 0, flkT: -9, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, facing: slot % 2 ? -1 : 1, aimX: 1, aimY: 0,
       input: { x: 0, y: 0, held: 0, pressed: 0 }, runPhase: 0,
     };
@@ -118,8 +133,8 @@ export class Sim {
 
   resetFighter(f) {
     let [x, y] = f.boss ? this.arena.prof : this.spawns[f.slot % this.spawns.length];
-    const mine = this.bags && f.team !== null ? this.spawns.filter((s) => (f.team ? s[0] > this.W / 2 : s[0] < this.W / 2)) : this.spawns;
-    if (((this.backIn && this.time > 0) || this.bags) && !f.boss) { // si rientra lontano dai guai
+    const mine = (this.bags || this.palla) && f.team !== null ? this.spawns.filter((s) => (f.team ? s[0] > this.W / 2 : s[0] < this.W / 2)) : this.spawns;
+    if (((this.backIn && this.time > 0) || this.bags || this.palla) && !f.boss) { // si rientra lontano dai guai
       let bd = -1e9; for (const s of mine) { if (this.desk && this.bodyHits(f, s[0], s[1])) continue; const d = Math.min(2000, ...this.fighters.filter((o) => o.alive && o !== f && this.foes(f, o)).map((o) => Math.hypot(o.x - s[0], o.y - s[1]))) + this.rng() * 80 - (this.fighters.some((o) => o !== f && o.alive && Math.hypot(o.x - s[0], o.y - s[1]) < 70) ? 1500 : 0); if (d > bd) { bd = d; [x, y] = s; } }
     }
     Object.assign(f, {
@@ -128,7 +143,7 @@ export class Sim {
       atk: null, step: 0, comboT: 0, atkBuf: 0, cool: 0,
       blocking: false, blockT: 0, guard: 100, broken: 0, stun: 0, invuln: this.lobby ? 1 : 0.6,
       inkCool: 0, weapon: null, lastHit: null, lastHitT: 0, respawn: 0, flash: 0,
-      dash: 0, dashDir: 0, dashCd: 0, wantDash: 0, charge: 0, coffee: 0, magnet: 0, glued: 0, emo: null, emoT: 0, emoNext: 0, tele: null, back: false,
+      dash: 0, dashDir: 0, dashCd: 0, wantDash: 0, charge: 0, coffee: 0, magnet: 0, glued: 0, sp: null, emo: null, emoT: 0, emoNext: 0, tele: null, back: false,
     });
     f.aimX = f.facing; f.aimY = 0;
     f.input.pressed = 0;
@@ -138,7 +153,7 @@ export class Sim {
   setInput(slot, x, y, held, bot = false) {
     const f = this.fighters.find((g) => g.slot === slot);
     if (!f) return;
-    const h = (held | 0) & 15;
+    const h = (held | 0) & 31;
     f.input.pressed |= h & ~f.input.held;
     f.input.held = h;
     f.input.x = num(x);
@@ -189,7 +204,7 @@ export class Sim {
     this.stepKing();
     this.stepBags();
     this.stepRain();
-    this.stepShots();
+    this.stepShots(); this.stepLine();
     this.stepGlue();
     this.stepPickups();
   }
@@ -233,6 +248,49 @@ export class Sim {
     for (const q of this.pickups) if (q.rest === p) q.rest = null;
     this.glue = this.glue.filter((g) => g.rest !== p);
     this.mines = this.mines.filter((g) => g.rest !== p);
+  }
+
+  // --- mosse speciali
+  special(f) {
+    const M = SPECIALI.find((q) => q.id === f.mossa); if (!M || f.mcd > 0 || f.dash > 0) return false;
+    if (f.mossa === 'scivolata' && !f.onGround) return false;
+    f.mcd = M.cd * (f.coffee > 0 ? 0.6 : 1); f.sp = { id: f.mossa, t: 0, dir: f.facing }; f.charge = 0; f.atkBuf = 0; f.atk = null; f.step = 0;
+    const m = SPECIAL[f.mossa]; if (m) f.atk = { m: { ...m, sp: true, kb: 0, reach: 0 }, t: 0, hit: new Set(), weapon: null };
+    if (f.mossa === 'gancio') { f.vy = -860; f.vx = f.facing * 240; f.onGround = false; f.plat = null; }
+    if (f.mossa === 'capriola') { f.invuln = Math.max(f.invuln, 0.48); f.sp.ladro = false; }
+    if (f.mossa === 'schianto' && f.onGround) { f.vy = -720; f.onGround = false; f.plat = null; }
+    this.emit('mossa', { slot: f.slot, id: f.mossa, x: f.x, y: f.y - f.BH }); return true;
+  }
+  stepSpecial(f) {
+    const s = f.sp; s.t += DT;
+    if (s.id === 'gancio' && s.t > 0.42) f.sp = null;
+    if (s.id === 'scivolata') { if (s.t > 0.38 || !f.onGround) f.sp = null; else f.vx = s.dir * 820 * (1 - s.t); }
+    if (s.id === 'piroetta') {
+      f.vx *= 0.94; if (s.t > 0.42) f.sp = null;
+      for (const q of this.shots) { const o = this.fighters.find((g) => g.slot === q.owner); if (q.owner !== f.slot && (!o || this.foes(f, o)) && !['bomba', 'provetta', 'palla'].includes(q.kind) && Math.hypot(q.x - f.x, q.y - f.y + 50 * f.K) < 100 * f.K) { q.vx *= -1; q.vy *= -1; q.owner = f.slot; q.life = Math.max(q.life, 0.6); if (q.hit) q.hit = []; this.emit('parry', { slot: f.slot, x: q.x, y: q.y }); } }
+    }
+    if (s.id === 'capriola') {
+      if (s.t > 0.44) { f.sp = null; return; } f.vx = s.dir * 780; if (f.vy < 0) f.vy *= 0.8;
+      if (!f.weapon && !this.palla) for (const o of this.fighters) if (o.alive && o.weapon && !o.boss && this.foes(f, o) && Math.abs(o.x - f.x) < 40 && Math.abs(o.y - f.y) < 70) { f.weapon = o.weapon; o.weapon = null; o.atk = null; o.cool = 0.5; f.cool = 0.15; this.emit('scippo', { slot: f.slot, from: o.slot, weapon: f.weapon.kind, x: f.x, y: f.y - f.BH }); break; }
+    }
+    if (s.id === 'schianto') {
+      if (s.t < 0.26) f.vx *= 0.96; else { f.vy = 1150; f.vx *= 0.9; }
+      if (s.t > 0.26 && f.onGround) { f.sp = null; f.vy = 0; f.cool = Math.max(f.cool, 0.2); this.slam(f, 190 * f.K, 20); } else if (s.t > 1.6) f.sp = null;
+    }
+  }
+
+  // Palla avvelenata: finché c'è la linea ognuno resta nella sua metà.
+  stepLine() {
+    const P = this.palla; if (!P?.on) return;
+    if (this.time > P.secs) { P.on = false; this.emit('linea', { x: P.x, y: this.H * 0.4 }); return; }
+    for (const f of this.fighters) if (f.alive && f.team !== null) { const x = f.team ? Math.max(f.x, P.x + f.HW + 3) : Math.min(f.x, P.x - f.HW - 3); if (x !== f.x) { f.x = x; f.vx = 0; } }
+  }
+  /** Presa al volo: esce chi ha tirato e rientra il primo dei compagni usciti. */
+  presa(f, s) {
+    const by = this.fighters.find((g) => g.slot === s.owner); this.freeze = Math.max(this.freeze, 5); this.emit('presa', { slot: f.slot, by: s.owner, x: f.x, y: f.y - f.BH });
+    if (!f.weapon) { f.weapon = { kind: 'palla', ammo: 1 }; f.cool = 0.25; } else this.pickups.push(this.pickup('palla', 1, f.x, f.y - 60, true));
+    if (by?.alive) { by.lastHit = f.slot; by.lastHitT = 0; this.kill(by, 'presa'); }
+    const primo = this.fuori[f.team]?.shift(), back = this.fighters.find((g) => g.slot === primo); if (back && !back.alive) { this.resetFighter(back); back.invuln = 1.2; this.emit('spawn', { slot: back.slot, x: back.x, y: back.y }); this.emit('rientro', { slot: back.slot, x: back.x, y: back.y - back.BH }); }
   }
 
   // Il cancellino: si annuncia, poi attraversa tutta l'arena spingendo via chiunque e pulendo per terra.
@@ -426,11 +484,11 @@ export class Sim {
     }
     const inp = f.input, pressed = inp.pressed;
     inp.pressed = 0;
-    for (const k of ['coyote', 'jumpBuf', 'dropT', 'comboT', 'cool', 'broken', 'stun', 'invuln', 'inkCool', 'atkBuf', 'flash', 'dash', 'dashCd', 'coffee', 'magnet', 'glued']) f[k] = Math.max(0, f[k] - DT);
+    for (const k of ['coyote', 'jumpBuf', 'dropT', 'comboT', 'cool', 'broken', 'stun', 'invuln', 'inkCool', 'atkBuf', 'flash', 'dash', 'dashCd', 'mcd', 'coffee', 'magnet', 'glued']) f[k] = Math.max(0, f[k] - DT);
     f.lastHitT += DT;
     if (this.mut.has('caffe')) f.coffee = Math.max(f.coffee, 0.5);
     if (f.emo && ((f.emoT += DT) > EMOTE_T || Math.abs(inp.x) > 0.3 || pressed || inp.held || f.stun > 0)) f.emo = null;
-    const free = f.stun <= 0 && f.broken <= 0;
+    const free = f.stun <= 0 && f.broken <= 0 && !f.sp;
 
     // --- mira e direzione
     const mag = Math.hypot(inp.x, inp.y);
@@ -473,6 +531,8 @@ export class Sim {
     f.wantDash = 0;
     if (f.dash > 0) f.vx = f.dashDir * DASH_V;
     else if (f.dashDir) { f.vx = f.dashDir * RUN; f.dashDir = 0; }
+    if (pressed & BTN.MOVE && free && !f.blocking && f.glued <= 0) this.special(f);
+    if (f.sp) this.stepSpecial(f);
 
     // --- salto (normale, doppio, dal muro), con un po' di tolleranza
     if (pressed & BTN.JUMP) f.jumpBuf = 0.12;
@@ -491,13 +551,13 @@ export class Sim {
 
     // --- azioni
     if (pressed & BTN.ATK) f.atkBuf = 0.14;
-    if (free && !f.blocking) {
+    if (free && !f.blocking && !f.sp) {
       const gun = f.weapon && WEAPONS[f.weapon.kind].gun;
       if ((f.atkBuf > 0 || (gun?.auto && inp.held & BTN.ATK)) && !f.atk && f.cool <= 0 && f.dash <= 0) { f.atkBuf = 0; this.attack(f); }
       if (pressed & BTN.THROW) this.throwOrSwap(f);
     }
     // Colpo caricato: tieni premuto Colpisci, poi lascia. Vale a mani nude, con spada e mazza.
-    const canCharge = free && !f.blocking && !f.atk && f.dash <= 0 && (!f.weapon || WEAPONS[f.weapon.kind].melee);
+    const canCharge = free && !f.sp && !this.palla?.on && !f.blocking && !f.atk && f.dash <= 0 && (!f.weapon || WEAPONS[f.weapon.kind].melee);
     if (canCharge && inp.held & BTN.ATK) {
       const was = f.charge; f.charge = Math.min(0.8, f.charge + DT * (f.coffee > 0 ? 1.4 : 1));
       if (was < CHARGE && f.charge >= CHARGE) this.emit('charged', { slot: f.slot, x: f.x, y: f.y - 50 });
@@ -533,6 +593,7 @@ export class Sim {
   }
 
   attack(f, heavy = false) {
+    if (this.palla?.on && !f.weapon) return; // si gioca solo con la palla
     const w = f.weapon && WEAPONS[f.weapon.kind];
     if (w?.gun) return this.shoot(f, w.gun);
     let m;
@@ -551,17 +612,17 @@ export class Sim {
     a.t += DT * (f.coffee > 0 ? 1.35 : 1);
     if (m.slam && t0 < m.start && a.t >= m.start && f.onGround) this.slam(f, 180, m.slam);
     if (a.t >= m.start && a.t < m.start + m.active) {
-      const K = f.K, hx = f.x + f.aimX * m.reach * K, hy = f.y - 52 * K + f.aimY * m.reach * K;
+      const K = f.K, hx = f.x + (m.sp ? m.at[0] * f.facing : f.aimX * m.reach) * K, hy = f.y + (m.sp ? m.at[1] : f.aimY * m.reach - 52) * K;
       for (const o of this.fighters) {
         if (!this.foes(f, o) || !o.alive || a.hit.has(o.slot)) continue;
         const cx = clamp(hx, o.x - o.HW, o.x + o.HW), cy = clamp(hy, o.y - o.BH, o.y);
         if (Math.hypot(hx - cx, hy - cy) > m.r * K) continue;
         a.hit.add(o.slot);
         // Barra piena e mani nude: colpo della Furia.
-        const fury = !a.weapon && f.fury >= 100, dmg = fury ? (o.boss ? 150 : FURY_DMG) : m.dmg, kb = fury ? 1500 : m.kb;
-        const res = this.hurt(o, f.slot, dmg, f.aimX * kb, f.aimY * kb * 0.7 - kb * 0.35, { from: f.x, x: cx, y: cy, melee: true, bare: !a.weapon, heavy: m.heavy, fury });
+        const fury = !a.weapon && !m.sp && f.fury >= 100, dmg = fury ? (o.boss ? 150 : FURY_DMG) : m.dmg, kb = fury ? 1500 : m.kb;
+        const res = this.hurt(o, f.slot, dmg, m.sp ? m.via[0] * (m.spin ? Math.sign(o.x - f.x || f.facing) : f.facing) : f.aimX * kb, m.sp ? m.via[1] : f.aimY * kb * 0.7 - kb * 0.35, { from: f.x, x: cx, y: cy, melee: true, bare: !a.weapon, heavy: m.heavy, fury });
         if (fury && res) { f.fury = 0; this.emit('fury', { slot: f.slot, on: o.slot, res, x: cx, y: cy }); }
-        if (res === 'parata') { if (f.boss) f.broken = 1.3; else { f.stun = 0.5; f.vx = -f.facing * 380; f.vy = -220; } f.atk = null; return; }
+        if (res === 'parata') { if (f.boss) f.broken = 1.3; else { f.stun = 0.5; f.vx = -f.facing * 380; f.vy = -220; } f.atk = null; f.sp = null; return; }
         if (f.weapon && a.weapon === f.weapon.kind) f.weapon.ammo--;
       }
     }
@@ -576,7 +637,7 @@ export class Sim {
   shoot(f, g) {
     if (g.kind === 'mina') { // si posa per terra
       const rest = f.plat || (f.onGround && this.arena.solids.find((s) => f.x > s.x && f.x < s.x + s.w && Math.abs(f.y - s.y) < 2)); if (!rest) return;
-      this.mines.push({ id: this.uid++, x: f.x, y: rest.y, rest, owner: f.slot, team: f.team, arm: 0.45, life: 20 });
+      this.mines.push({ id: this.uid++, x: f.x, y: rest.y, rest, owner: f.slot, team: f.team, arm: 0.3, life: 20 });
     }
     f.cool = g.rate;
     if (g.kind === 'sega') for (const o of this.fighters) {
@@ -595,6 +656,7 @@ export class Sim {
       if (g.kind === 'laser') Object.assign(s, { bounce: 3, r: 5 });
       if (g.kind === 'fiamma') Object.assign(s, { r: 13, vx: s.vx + f.vx * 0.5, life: g.life * (0.8 + this.rng() * 0.4) });
       if (g.kind === 'boomerang') Object.assign(s, { r: 15, life: 2.6, age: 0, hit: [], from: f.weapon });
+      if (g.kind === 'palla') Object.assign(s, { grav: 230, r: 20, life: 4 });
       if (g.kind === 'razzo') Object.assign(s, { r: 9, life: 2.6 });
       this.shots.push(s);
     }
@@ -613,6 +675,7 @@ export class Sim {
       this.pickups.push(this.pickup(old.kind, old.ammo, f.x, f.y - 20, true));
       return;
     }
+    if (f.weapon.kind === 'palla') { if (f.cool <= 0) this.shoot(f, WEAPONS.palla.gun); return; }
     const [x, y] = this.muzzle(f, 34);
     this.shots.push({ id: this.uid++, kind: 'lancio', weapon: f.weapon, x, y, vx: f.aimX * 1050 + f.vx * 0.3, vy: f.aimY * 1050 - 130, owner: f.slot, dmg: 18, kb: 520, r: 15, life: 3, grav: 1000 });
     f.weapon = null; f.atk = null; f.cool = 0.2;
@@ -633,7 +696,7 @@ export class Sim {
       this.emit('item', { slot: f.slot, x: f.x, y: f.y - 50, item: p.kind });
       return;
     }
-    f.weapon = { kind: p.kind, ammo: f.tal === 'mani' && !p.used ? Math.ceil(p.ammo * 1.5) : p.ammo };
+    f.weapon = { kind: p.kind, ammo: f.tal === 'mani' && !p.used && p.kind !== 'palla' ? Math.ceil(p.ammo * 1.5) : p.ammo };
     f.atk = null; f.cool = 0.15;
     this.pickups = this.pickups.filter((q) => q !== p);
     this.emit('pickup', { slot: f.slot, x: f.x, y: f.y - 50, weapon: p.kind });
@@ -667,7 +730,7 @@ export class Sim {
     if (ky < -60) { o.onGround = false; o.plat = null; }
     const force = Math.hypot(kx, ky) * k;
     if (o.boss) { if (fury) { o.broken = 1.2; o.atk = null; } } else o.stun = Math.max(o.stun, 0.08 + Math.min(0.4, force / 2800));
-    if (o.stun > 0.14) o.atk = null;
+    if (o.stun > 0.14) { o.atk = null; o.sp = null; }
     o.flash = o.boss ? 0.075 : 0.12; o.charge = 0; o.dash = 0; o.dashDir = 0;
     if (bySlot !== null && bySlot !== o.slot) { o.lastHit = bySlot; o.lastHitT = 0; }
     if (melee || dmg > 15) this.freeze = Math.max(this.freeze, fury ? 15 : Math.ceil((dmg >= 18 ? 5 : dmg > 10 ? 3 : 2) * (this.fighters.length > 5 ? 0.5 : 1)));
@@ -679,7 +742,7 @@ export class Sim {
   kill(o, cause) {
     if (!o.alive) return;
     o.alive = false; o.hp = 0; o.atk = null; o.blocking = false; o.respawn = this.lobby ? 1.4 : this.backIn * (this.bags && this.time > 120 ? 2.2 : 1); // zaino: alla lunga si torna più tardi, così qualcuno passa
-    o.tele = null;
+    o.tele = null; o.sp = null; if (this.palla && o.team !== null) this.fuori[o.team].push(o.slot);
     if (this.backIn && o.foe) o.back = this.foeBack; else if (this.backIn && !o.boss) { o.back = this.lives === null || this.lives > 0; if (o.back && this.lives !== null) this.lives--; } o.charge = 0; o.coffee = o.magnet = 0;
     const by = o.lastHit !== null && o.lastHitT < 4 ? o.lastHit : null;
     if (o.weapon && cause !== 'vuoto') this.pickups.push(this.pickup(o.weapon.kind, o.weapon.ammo, o.x, o.y - 40, true));
@@ -731,6 +794,9 @@ export class Sim {
           if (wall && this.solidAt(s.x, oy) && !this.solidAt(ox, s.y)) { s.x = ox; s.vx *= -0.85; } else { s.y = oy; s.vy *= -0.82; if (Math.abs(s.vy) < 160) s.vy = -260; }
           this.emit('thud', { x: s.x, y: s.y }); break;
         }
+        if (s.kind === 'palla' && (wall || onPlat)) { // chi tocca terra o muro non fa più male
+          dead = true; this.emit('thud', { x: s.x, y: oy }); this.pickups.push(Object.assign(this.pickup('palla', 1, clamp(ox, 60, this.W - 60), oy, true), { vx: wall && this.solidAt(s.x, oy) ? s.vx * -0.25 : s.vx * 0.3 })); break;
+        }
         if (s.kind === 'provetta' && (wall || onPlat)) { dead = true; this.splash(ox, oy, s.owner, s.dmg); break; }
         if (s.kind === 'bomba' && (wall || onPlat)) {
           if (wall && !this.solidAt(s.x, oy)) { s.y = oy; s.vy *= -0.45; s.vx *= 0.75; }
@@ -757,9 +823,16 @@ export class Sim {
           if (!o.alive || o.invuln > 0 || (o.slot === s.owner && s.kind !== 'bomba')) continue;
           if (s.kind === 'bomba' && o.slot === s.owner) continue;
           if (o.team !== null && o.slot !== s.owner && this.fighters.find((f) => f.slot === s.owner)?.team === o.team) continue;
-          if (s.x < o.x - o.HW - s.r || s.x > o.x + o.HW + s.r || s.y < o.y - o.BH - s.r || s.y > o.y + s.r) continue;
+          if (s.x < o.x - o.HW - s.r || s.x > o.x + o.HW + s.r || s.y < o.y - o.BH * (o.sp?.id === 'scivolata' ? 0.45 : 1) - s.r || s.y > o.y + s.r) continue;
           if (s.kind === 'razzo') { dead = true; this.explode(s.x, s.y, s.owner); break; }
           if (s.kind === 'bomba') { if (s.life > 0.05) s.life = 0.05; break; }
+          if (s.kind === 'palla') {
+            dead = true; const front = Math.sign(s.x - s.vx * 0.05 - o.x) === o.facing;
+            if (o.blocking && front && o.blockT < 0.4) { this.presa(o, s); break; }
+            this.pickups.push(Object.assign(this.pickup('palla', 1, s.x, s.y, true), { vx: s.vx * -0.25, vy: -260 }));
+            if (o.blocking && front) { o.guard -= 50; if (o.guard <= 0) { o.guard = 40; o.broken = 0.9; o.blocking = false; this.emit('guardbreak', { slot: o.slot, x: o.x, y: o.y - 90 }); } else this.emit('block', { slot: o.slot, x: s.x, y: s.y }); break; }
+            o.lastHit = s.owner; o.lastHitT = 0; o.vx = s.vx * 0.4; o.vy = -420; this.freeze = Math.max(this.freeze, 5); this.emit('hit', { slot: o.slot, by: s.owner, x: s.x, y: s.y, dmg: 30, dealt: 30, kx: s.vx, ky: -200, bare: false, fury: false }); this.kill(o, 'palla'); break;
+          }
           if (s.hit?.includes(o.slot)) continue;
           const l = Math.hypot(s.vx, s.vy) || 1;
           const res = this.hurt(o, s.owner, s.dmg, (s.vx / l) * s.kb, (s.vy / l) * s.kb * 0.5 - s.kb * 0.25, { from: s.x - s.vx * 0.05, x: s.x, y: s.y });
@@ -791,13 +864,14 @@ export class Sim {
 
   stepPickups() {
     this.nextDrop -= DT;
-    if (this.nextDrop <= 0) {
+    if (this.nextDrop <= 0 && !this.palla) {
       const crowd = Math.max(1, this.fighters.length / 4);
       this.nextDrop = ((this.lobby ? 7 : 2.6) + this.rng() * 2) / crowd;
       if (this.pickups.length < (this.lobby ? 2 : 4 * crowd)) this.dropWeapon();
     }
     for (const p of this.pickups) {
-      p.life -= DT;
+      if (p.kind !== 'palla') p.life -= DT;
+      if (p.vx) { const nx = clamp(p.x + p.vx * DT, 60, this.W - 60); if (this.solidAt(nx, p.y - 12)) p.vx *= -0.5; else p.x = nx; p.vx *= p.rest ? 0.97 : 0.995; if (Math.abs(p.vx) < 8) p.vx = 0; }
       const m = this.fighters.find((f) => f.alive && f.magnet > 0 && (!f.weapon || ITEMS[p.kind]) && Math.hypot(f.x - p.x, f.y - 40 - p.y) < 750);
       if (m) {
         const dx = m.x - p.x, dy = m.y - 30 - p.y, d = Math.hypot(dx, dy) || 1, v = Math.min(d, 640 * DT);
@@ -815,6 +889,7 @@ export class Sim {
           if (p.x > s.x && p.x < s.x + s.w && oy <= s.y + 8 && p.y >= s.y - 4) { p.rest = s; p.y = s.y - 4; p.vy = 0; break; }
         }
       }
+      if (p.kind === 'palla' && p.y > this.H + 60) { p.x = this.W / 2; p.y = -30; p.vy = 0; p.vx = 0; p.rest = null; continue; }
       if (p.y > this.H + 100 || (this.inkY !== null && p.y > this.inkY + 10)) p.life = 0;
     }
     this.pickups = this.pickups.filter((p) => p.life > 0);
@@ -835,6 +910,7 @@ export class Sim {
 
   dropWeapon() {
     const x = this.spot(); if (x === null) return;
+    if (this.mie.length && !this.kinds && !this.mut.has('pugni') && this.rng() < 0.24) { const k = this.mie[Math.floor(this.rng() * this.mie.length)]; if (WEAPONS[k]) { this.pickups.push(this.pickup(k, WEAPONS[k].ammo, x, -30)); return; } }
     const set = this.mut.has('pugni') ? (this.crazy ? ['caffe'] : []) : this.crazy && this.rng() < 0.3 ? CRAZY_KINDS : this.kinds || WEAPON_KINDS;
     if (!set.length) return;
     const kind = set[Math.floor(this.rng() * set.length)];

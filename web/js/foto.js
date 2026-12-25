@@ -27,15 +27,24 @@ export function drawFoto(cv, d) {
   return cv;
 }
 
+/** Mostra il video del KO, con i pulsanti per condividerlo o salvarlo. */
+export function showVideo(root, blob, name) {
+  const url = URL.createObjectURL(blob), v = Object.assign(document.createElement('video'), { src: url, controls: true, autoplay: true, loop: true, muted: true, playsInline: true }); v.setAttribute('playsinline', '');
+  v.onerror = () => { v.replaceWith(Object.assign(document.createElement('p'), { textContent: 'Questo telefono non apre il video. Salvalo dallo schermo grande.' })); };
+  file(root, v, blob, url, name);
+}
 /** Mostra la foto dentro `root`, con i pulsanti per condividerla o salvarla. */
 export async function showFoto(root, d) {
   await document.fonts?.ready;
   const blob = await new Promise((ok) => drawFoto(document.createElement('canvas'), d).toBlob(ok, 'image/png')), url = URL.createObjectURL(blob);
-  const file = new File([blob], 'stecchiti.png', { type: 'image/png' }), make = (t, cl, f) => Object.assign(document.createElement('button'), { type: 'button', className: cl, textContent: t, onclick: f });
-  const img = Object.assign(document.createElement('img'), { src: url, alt: `Foto ricordo: ${txt(d.t, 60)}` }), row = Object.assign(document.createElement('div'), { className: 'riga' });
-  const save = () => { const a = Object.assign(document.createElement('a'), { href: url, download: 'stecchiti.png' }); document.body.append(a); a.click(); a.remove(); };
+  file(root, Object.assign(document.createElement('img'), { src: url, alt: `Foto ricordo: ${txt(d.t, 60)}` }), blob, url, 'stecchiti.png');
+}
+function file(root, el, blob, url, name) {
+  const file = new File([blob], name, { type: blob.type }), make = (t, cl, f) => Object.assign(document.createElement('button'), { type: 'button', className: cl, textContent: t, onclick: f });
+  const row = Object.assign(document.createElement('div'), { className: 'riga' });
+  const save = () => { const a = Object.assign(document.createElement('a'), { href: url, download: name }); document.body.append(a); a.click(); a.remove(); };
   let can = false; try { can = !!navigator.canShare?.({ files: [file] }); } catch { /* non si può */ }
   if (can) row.append(make('Condividi', 'btn forte', () => navigator.share({ files: [file] }).catch(() => {})));
   row.append(make('Salva', can ? 'btn' : 'btn forte', save), make('Chiudi', 'btn', () => { root.hidden = true; root.replaceChildren(); URL.revokeObjectURL(url); }));
-  root.replaceChildren(img, row); root.hidden = false;
+  root.replaceChildren(el, row); root.hidden = false;
 }

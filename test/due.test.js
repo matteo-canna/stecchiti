@@ -69,9 +69,9 @@ test('urlo: andata e ritorno in pezzi piccoli; dati strani rifiutati', () => {
 
 test('inglese: tutto quello che il gioco nomina è tradotto', () => {
   const miss = [], need = (...v) => { for (const s of v) if (s && cerca(s) === null) miss.push(s); };
-  for (const x of [...LO.INKS, ...LO.HATS, ...LO.VESTI, ...LO.TEAMS, ...LO.EMOTES, ...LO.BOTS]) need(x.name, x.how); for (const x of LO.TALENTI) need(x.name, x.note, `Talento: ${x.name}`); for (const x of LO.LESSONS) need(x.text, `Prova 1 di 7: ${x.text}`);
+  for (const x of [...LO.INKS, ...LO.HATS, ...LO.VESTI, ...LO.TEAMS, ...LO.EMOTES, ...LO.BOTS]) need(x.name, x.how); for (const x of LO.TALENTI) need(x.name, x.note); for (const x of LO.SPECIALI) need(x.name, x.note, `Molla + ${x.name}`); for (const x of MA.GRUPPI) need(x.name, x.note); for (const x of LO.LESSONS) need(x.text, `Prova 1 di 7: ${x.text}`);
   for (const x of Object.values(MA.GIOCHI)) need(x.name, x.note); for (const x of MA.GUIDA) need(x.note); for (const x of [...Object.values(SI.WEAPONS), ...Object.values(SI.ITEMS), ...Object.values(SI.MUTATORS)]) need(x.name, x.note);
-  for (const a of [...Object.values(AR.MODES).flatMap((m) => m.arenas), ...Object.values(AR.KING).flat(), ...Object.values(AR.ZAINO).flat(), AR.AULA]) need(a.name, a.hint); for (const m of Object.values(AR.MODES)) need(m.name, m.note);
+  for (const a of [...Object.values(AR.MODES).flatMap((m) => m.arenas), ...Object.values(AR.KING).flat(), ...Object.values(AR.ZAINO).flat(), ...Object.values(AR.PALLA).flat(), AR.AULA]) need(a.name, a.hint); for (const m of Object.values(AR.MODES)) need(m.name, m.note);
   for (const p of Object.values(BO.PROFS)) need(p.name, p.materia); need(...Object.values(BO.MOSSE_NOMI)); for (const m of AN.ANNO) need(m.mese, m.titolo, m.nota, `${m.titolo}. ${m.nota}`, `2° anno, ${m.mese}: ${m.titolo}`, `Comincia ${m.mese.toLowerCase()}`, `${m.mese} superato con 8½!`); for (const c of Object.values(CHARS)) need(c.note); need(...Object.values(THEME_NAMES));
   for (let i = 0; i < 40; i++) need(sfidaDelGiorno(new Date(2027, 2, i)).nota); assert.deepEqual(miss, []);
   for (const [k, v] of Object.entries(EN)) assert.ok(v && !/[àèìòù]/.test(v), k);

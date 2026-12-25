@@ -20,7 +20,7 @@
     <div><label for="nome">Nome</label><input type="text" id="nome" maxlength="12" autocomplete="off" spellcheck="false" enterkeyhint="done"></div>
     <fieldset><legend>Inchiostro</legend><div class="scelte" id="inks"></div></fieldset>
     <fieldset><legend><button type="button" class="linguetta" id="tab-testa" aria-pressed="true">In testa</button> <button type="button" class="linguetta" id="tab-addosso" aria-pressed="false">Addosso</button> <span id="cappello" role="status"></span></legend><div class="scelte" id="hats"></div><div class="scelte" id="vesti" hidden></div></fieldset>
-    <div class="mano"><button type="button" class="btn" id="b-disegna">Disegna la faccia</button><button type="button" class="btn" id="b-talento"></button></div>
+    <div class="mano"><button type="button" class="btn" id="b-disegna">Disegna la faccia</button><button type="button" class="btn" id="b-arma">Disegna un’arma</button><button type="button" class="btn" id="b-talento"></button></div>
     <div class="invio"><button class="entra" id="b-entra">Entra in classe</button><button type="button" class="btn" id="b-guarda">Guardo e basta</button><span class="nota" id="nota" role="status"></span></div>
   </form>
 </div>
@@ -33,7 +33,7 @@
   </div>
 </div>
 <div class="foglio" id="p-talento" hidden>
-  <div class="scheda"><h1>Il tuo talento</h1><p>Uno solo, sempre attivo. Puoi cambiarlo quando vuoi.</p><div class="talenti" id="talenti"></div></div>
+  <div class="scheda"><div class="capo"><h1>Talento e mossa</h1><button class="entra" id="ta-ok">Fatto</button></div><p>Il talento è sempre attivo.</p><div class="talenti" id="talenti"></div><p>La mossa speciale parte con il pulsante Mossa, poi si ricarica.</p><div class="talenti" id="speciali"></div></div>
 </div>
 <div class="foglio" id="p-record" hidden>
   <div class="scheda"><div class="capo"><h1>I tuoi record</h1><button class="entra" id="b-rec-ok">Fatto</button></div><dl class="record" id="record"></dl></div>
@@ -50,19 +50,33 @@
     </div>
   </div>
 </div>
+<div class="foglio" id="p-arma" hidden>
+  <div class="disegna arma">
+    <canvas id="tela2" aria-label="Foglio per disegnare un’arma"></canvas>
+    <div class="matite">
+      <h1>Disegna la tua arma</h1>
+      <p>La impugni nel cerchietto. Lunga arriva lontano; con tanto inchiostro fa più male, ma è lenta.</p>
+      <dl class="doti"><dt>Danno</dt><dd><i id="a-danno"></i></dd><dt>Velocità</dt><dd><i id="a-vel"></i></dd><dt>Portata</dt><dd><i id="a-port"></i></dd></dl>
+      <div class="scelte" id="colori2"></div>
+      <p class="nota" id="a-nota" role="status"></p>
+      <div class="fine"><button class="entra" id="a-fatto">Fatto</button><button class="btn" id="a-indietro">Annulla tratto</button><button class="btn" id="a-via">Cancella tutto</button></div>
+    </div>
+  </div>
+</div>
 <div class="foglio" id="p-imp" hidden>
   <form class="imp" id="f-imp">
-    <div class="capo"><h1>Impostazioni</h1><button type="button" class="btn" id="b-record">I tuoi record</button><button class="entra">Fatto</button></div>
-    <div class="campi">
+    <div class="capo"><h1>Impostazioni</h1><div class="schede" id="schede" role="group" aria-label="Quali impostazioni"><button type="button" class="linguetta" data-s="comandi">Comandi</button><button type="button" class="linguetta" data-s="suoni">Suoni</button><button type="button" class="linguetta" data-s="altro">Altro</button></div><button class="entra">Fatto</button></div>
+    <div class="campi" data-in="comandi">
       <fieldset><legend>Levetta di movimento</legend><div class="due"><button type="button" id="i-sx">A sinistra</button><button type="button" id="i-dx">A destra</button></div></fieldset>
       <label for="i-sens">Sensibilità della levetta <output id="o-sens"></output></label><input type="range" id="i-sens" min="0" max="100" step="5">
       <label for="i-size">Grandezza dei pulsanti</label><input type="range" id="i-size" min="0" max="100" step="5">
       <label for="i-dist">Distanza tra i pulsanti</label><input type="range" id="i-dist" min="0" max="100" step="5">
     </div>
-    <fieldset class="urlo"><legend>Il tuo urlo</legend><p id="u-nota">Si sente quando stendi qualcuno.</p><div class="fine"><button type="button" class="btn" id="u-rec">Registra</button><button type="button" class="btn" id="u-play" hidden>Riascolta</button><button type="button" class="btn" id="u-via" hidden>Cancella</button></div></fieldset>
-    <div class="altro"><button type="button" class="btn" id="i-icona">Metti l’icona sul telefono</button><button type="button" class="btn" id="i-lang" data-nt>English</button><p id="i-come" role="status"></p></div>
-    <div class="prova"><canvas id="mini" role="img" aria-label="Anteprima dei comandi"></canvas><p>L’anello è quanto devi spostare il pollice per correre al massimo. <span id="i-rtt"></span></p>
-      <div class="fine"><label class="spunta" id="l-vibe"><input type="checkbox" id="i-vibe"> Vibrazione</label><label class="spunta"><input type="checkbox" id="i-suoni"> Suoni</label><button type="button" class="btn" id="i-reset">Ripristina</button></div></div>
+    <fieldset class="urlo" data-in="suoni"><legend>Il tuo urlo</legend><p id="u-nota">Si sente quando stendi qualcuno.</p><div class="fine"><button type="button" class="btn" id="u-rec">Registra</button><button type="button" class="btn" id="u-play" hidden>Riascolta</button><button type="button" class="btn" id="u-via" hidden>Cancella</button></div></fieldset>
+    <div class="altro" data-in="altro"><button type="button" class="btn" id="b-record">I tuoi record</button><button type="button" class="btn" id="i-icona">Metti l’icona sul telefono</button><button type="button" class="btn" id="i-lang" data-nt>English</button><p id="i-come" role="status"></p></div>
+    <div class="prova" data-in="comandi"><canvas id="mini" role="img" aria-label="Anteprima dei comandi"></canvas><p>L’anello è quanto devi spostare il pollice per correre al massimo. <span id="i-rtt"></span></p>
+      <div class="fine"><button type="button" class="btn" id="i-reset">Ripristina</button></div></div>
+    <div class="spunte" data-in="suoni"><label class="spunta"><input type="checkbox" id="i-suoni"> Suoni sul telefono</label><label class="spunta" id="l-vibe"><input type="checkbox" id="i-vibe"> Vibrazione</label></div>
   </form>
 </div>
 <div id="comandi" hidden>

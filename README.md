@@ -24,20 +24,22 @@ Apri http://localhost:3000 sullo schermo grande. Computer e telefoni devono star
 | Lancia | H | Scaglia l'arma; vicino a un'altra arma la scambia |
 | Due colpetti di levetta dalla stessa parte | Due volte A o D | Schivata: uno scatto in cui non ti colpisce niente |
 | Tieni premuto Colpisci, poi lascia | F tenuto | Colpo caricato (mani nude, spada, mazza): più forte e sfonda la guardia |
+| Mossa | J | La mossa speciale scelta sul telefono, poi si ricarica |
 | Faccina, poi Balla, Ridi, Saluta o Dormi | 1, 2, 3, 4 | Provocazione: si interrompe appena ti muovi o ti colpiscono |
 | Pausa | P o Esc | Ferma la partita per tutti; chiunque può riprenderla |
 
 Le armi si raccolgono passandoci sopra. Se il round va per le lunghe suona la campanella e sale l'inchiostro rosso.
 
-Dal pulsante in alto a destra sul telefono si aprono le **impostazioni**: levetta a sinistra o a destra, sensibilità, grandezza e distanza dei pulsanti, vibrazione, suoni. Da lì si aprono anche **i tuoi record** e si può mettere **l'icona sulla schermata Home** (su iPhone è l'unico modo per giocare a tutto schermo). Toccando il proprio nome in alto, lo schermo grande mostra dov'è il tuo omino. Le tre tacche accanto dicono quanto è veloce il collegamento. Restano salvate su quel telefono.
+Dal pulsante in alto a destra sul telefono si aprono le **impostazioni**, in tre schede: Comandi (levetta a sinistra o a destra, sensibilità, grandezza e distanza dei pulsanti), Suoni (suoni, vibrazione, il tuo urlo) e Altro. Da lì si aprono anche **i tuoi record** e si può mettere **l'icona sulla schermata Home** (su iPhone è l'unico modo per giocare a tutto schermo). Toccando il proprio nome in alto, lo schermo grande mostra dov'è il tuo omino. Le tre tacche accanto dicono quanto è veloce il collegamento. Restano salvate su quel telefono.
 
 ## Che si gioca
 
-**Gioca subito** sceglie tutto da solo e insegna una cosa nuova a ogni round. Altrimenti:
+**Gioca subito** sceglie tutto da solo e insegna una cosa nuova a ogni round. Altrimenti si sceglie come stare insieme (tutti contro tutti, a squadre, tutti insieme) e poi il gioco:
 
 - **Botte**: vince il round chi resta in piedi.
 - **Re della cattedra**: conta il tempo passato da soli sopra la cattedra; chi viene steso ritorna. Se lassù ci sono più squadre, comanda chi c'è da più tempo ma i secondi vanno a metà. Ogni tanto la cattedra si sposta. Dopo un minuto il tempo vale doppio, dopo quasi due il triplo.
 - **Ruba lo zaino**: due squadre; si prende lo zaino degli altri e lo si porta dalla propria parte. Se chi ce l'ha viene steso, lo zaino resta a terra per qualche secondo.
+- **Palla avvelenata**: due squadre divise da una linea. Colpisci tira la palla; chi viene colpito esce. Chi la para al momento giusto la prende al volo: esce chi ha tirato e rientra un compagno. Dopo 32 secondi la linea sparisce.
 - **L'anno scolastico**: due anni da dieci mesi, tutte sfide da affrontare insieme: ondate di bulli, cattedre da tenere, zaini da riprendere, fughe dal bidello e professori, nel secondo anno anche due alla volta. Superato un mese si apre il successivo; voti e progressi restano in quel browser. Dopo due bocciature di fila sullo stesso mese si può riprovare con un aiuto: più vite, ma il voto si ferma a 8.
 - **I professori**: gli stessi quattro (matematica, ginnastica, scienze, Preside), da sfidare quando si vuole. Ogni attacco si annuncia; una parata perfetta sul righello, o sulla carica di quello di ginnastica, li stordisce. Chi viene steso torna finché ci sono vite. Con «Lo guida uno di voi» il professore lo fa un giocatore, a turno: levetta per muoversi e quattro mosse sui quattro pulsanti, ognuna con la sua ricarica.
 - **Sfida del giorno**: ricavata dalla data, quindi uguale per tutti: tipo di sfida, arena, mutatori e professore. Alla fine c'è un punteggio e un risultato da copiare o mandare.
@@ -47,6 +49,8 @@ Si gioca fino in otto (dalle regole si possono limitare i posti a 4 o 6): sopra 
 ## Armi
 
 Spada, mazza, tridente, martellone (batte anche per terra), motosega, pistola, fucile a pompa, mitra, balestra (inchioda per un attimo), laser (rimbalza), lanciafiamme, boomerang (se manca torna in mano), bazooka, bombe, mine.
+
+**Armi disegnate**: quando si crea l'omino, «Disegna un'arma». Quella che disegni cade nell'arena insieme alle altre, e può prenderla chiunque. La forma decide come colpisce: lunga arriva lontano, con tanto inchiostro fa più male ma è lenta. Nella sfida del giorno non ci sono.
 
 ## Furia
 
@@ -63,6 +67,7 @@ Oltre ai cappelli ci sono i **vestiti** (scheda «Addosso»), da sbloccare allo 
 ## Talenti, fantasmi, imprevisti
 
 - **Talento**: si sceglie sul telefono quando si crea l'omino. Molla (triplo salto), Roccia (30% di vita in più), Testa calda (Furia più veloce), Anguilla (schivate più spesso), Mani lunghe (armi con metà colpi in più).
+- **Mossa speciale**: una a testa. Gancio (ti porta su e lancia in aria), Scivolata (passa sotto ai colpi e fa lo sgambetto), Capriola (attraversa tutti e ruba un'arma), Piroetta (colpisce intorno e rimanda i proiettili), Schianto (fa tremare il pavimento). Si ricarica in 4,5-6 secondi.
 - **Fantasmi**: nelle Botte chi viene steso vola per l'arena e con Colpisci fa BUU: spinge un po', ma non toglie vita.
 - **Imprevisti**: a metà round salta la luce, scatta l'antincendio, passa il bidello col mocio, arriva la merenda o una verifica.
 
@@ -86,13 +91,29 @@ Bassa gravità, omini giganti, omini minuscoli, tutto al buio, pavimento bagnato
 
 Dieci cappelli si sbloccano giocando (partite, KO, schivate, parate, provocazioni, Furia, danni, voto, torneo vinto, Professore battuto). I progressi restano sul telefono; toccando un cappello col lucchetto si legge che cosa manca.
 
-## Lingua e telecamera
+## Da case diverse
+
+Sul sito online, «Altro», «Giocate da case diverse» copia un link (`guarda.html#CODICE`). Chi lo apre sul suo computer vede e sente l'arena in diretta, e gioca inquadrando il codice con il suo telefono. Fino a tre schermi lontani. L'immagine viaggia come video da un computer all'altro, quindi arriva con un attimo di ritardo e dipende dalla velocità di invio di chi ospita; se una delle due reti blocca i collegamenti diretti, non funziona.
+
+## Classifica mondiale
+
+La sfida del giorno può avere una classifica mondiale. Serve un database gratuito, da preparare una volta sola:
+
+1. Su https://console.firebase.google.com crea un progetto (Analytics non serve), poi «Realtime Database», «Crea database», posizione Belgio, modalità bloccata.
+2. Nella scheda «Regole» incolla il contenuto di `mondo/regole.json` e pubblica.
+3. Copia l'indirizzo che si vede in cima ai dati (finisce con `firebasedatabase.app`) dentro `web/js/config.js`.
+
+Finché l'indirizzo manca, i pulsanti della classifica mondiale restano nascosti. Si mandano solo numeri: punteggio, quanti giocavano, giorno e nome della squadra scelto da due elenchi; nessun testo libero. Le regole rifiutano punteggi impossibili, altri giorni e modifiche ai punteggi degli altri. Chi è pratico può comunque mandare un punteggio falso ma possibile: dal solo browser non si può impedire del tutto.
+
+## Lingua, telecamera e leggibilità
+
+Ogni inchiostro ha un segno (cerchio, triangolo, stella…) accanto al nome, così ci si riconosce anche senza distinguere i colori. Dalle opzioni si possono avere le **scritte grandi**, per la TV lontana.
 
 Il gioco parla italiano o inglese: sceglie da solo in base al browser, e si cambia dalle opzioni (schermo) o dalle impostazioni (telefono). La telecamera si stringe quando chi lotta è vicino; si spegne dalle opzioni, e si ferma da sola sui computer lenti.
 
 ## Telecronaca e foto ricordo
 
-La telecronaca usa la voce italiana del browser, se c'è, e una scritta in basso; si spegne dalle opzioni. A fine partita «Foto ricordo», sullo schermo e sui telefoni, trasforma la pagella in un'immagine da salvare o condividere.
+La telecronaca usa la voce italiana del browser, se c'è, e una scritta in basso; si spegne dalle opzioni. A fine partita «Foto ricordo», sullo schermo e sui telefoni, trasforma la pagella in un'immagine da salvare o condividere. «Video del KO» rigira il colpo più bello della partita in un video di circa cinque secondi. Il formato dipende dal browser dello schermo grande: MP4 se lo sa creare, altrimenti WebM, che alcuni iPhone non aprono.
 
 ## Prima di iniziare
 
@@ -116,9 +137,9 @@ A ogni push su `main` il workflow `pages.yml` esegue i test e aggiorna il sito.
 
 ## Com'è fatto
 
-- `web/js/sim.js` regole e fisica, senza grafica; `arenas.js` arene; `match.js` round e punteggi; `bot.js` bot; `boss.js` i professori; `anno.js` l'anno scolastico; `diario.js` riepilogo tecnico; `giorno.js` sfida del giorno; `voce.js` urlo; `lingua.js`, `inglese.js` traduzione; `commento.js` frasi della telecronaca; `foto.js` foto ricordo; `replay.js` replay; `pagella.js` voti e titoli; `custom.js` arene disegnate e codici per condividerle; `torneo.js` classifica e tornei; `carriera.js` cappelli da sbloccare
+- `web/js/sim.js` regole e fisica, senza grafica; `arenas.js` arene; `match.js` round e punteggi; `bot.js` bot; `boss.js` i professori; `anno.js` l'anno scolastico; `diario.js` riepilogo tecnico; `giorno.js` sfida del giorno; `voce.js` urlo; `armi.js` armi disegnate; `video.js`, `spedizione.js` video del KO; `mondiale.js`, `config.js` classifica mondiale; `lingua.js`, `inglese.js` traduzione; `commento.js` frasi della telecronaca; `foto.js` foto ricordo; `replay.js` replay; `pagella.js` voti e titoli; `custom.js` arene disegnate e codici per condividerle; `torneo.js` classifica e tornei; `carriera.js` cappelli da sbloccare
 - `web/js/render.js`, `stickman.js`, `audio.js`, `music.js` disegno, suoni e musica; `editor.js` editor di arene
-- `web/js/main.js` schermo grande; `pad.js` telefono; `padlayout.js` disposizione dei comandi; `net.js` collegamento (WebSocket o WebRTC)
+- `web/js/main.js` schermo grande; `guarda.js` schermo lontano; `pad.js` telefono; `padlayout.js` disposizione dei comandi; `net.js` collegamento (WebSocket o WebRTC)
 - `server.js` server locale, riutilizzabile così com'è dentro l'app Mac
 
-Test: `npm test` (regole), `node test/bilancia.mjs armi|mutatori|arene|prof|anno|cattedra|zaino|caratteri [partite] [seme]` (misura l'equilibrio con i bot), `npm run e2e` (browser veri, richiede Playwright). Un testo nuovo va aggiunto anche in `inglese.js`: `npm test` si lamenta se manca il nome di un'arma, di un'arena o di una sfida.
+Test: `npm test` (regole), `node test/bilancia.mjs armi|mutatori|arene|prof|anno|cattedra|zaino|caratteri [partite] [seme]` (misura l'equilibrio con i bot), `node test/armi.mjs` (quanto vale ogni arma), `npm run e2e` (browser veri, richiede Playwright). Un testo nuovo va aggiunto anche in `inglese.js`: `npm test` si lamenta se manca il nome di un'arma, di un'arena o di una sfida.

@@ -26,4 +26,4 @@ export function punteggio(M, won, secs, lives) {
   if (!won) return Math.min(600, Math.round(secs * 8));
   return 1000 + Math.max(0, lives) * 150 + (M.tipo === 'resisti' ? 0 : Math.max(0, Math.round((150 - secs) * 5)));
 }
-export function cleanGiorno(v, key = dayKey()) { let s = null; try { s = JSON.parse(v); } catch { /* prima volta */ } return s?.key === key && Number.isFinite(s.best) ? { key, best: Math.max(0, Math.round(s.best)), tries: Math.max(1, Math.round(s.tries) || 1) } : { key, best: 0, tries: 0 }; }
+export function cleanGiorno(v, key = dayKey()) { let s = null; try { s = JSON.parse(v); } catch { /* prima volta */ } return s?.key === key && Number.isFinite(s.best) ? { key, best: Math.max(0, Math.round(s.best)), ...(Number.isInteger(s.n) && { n: Math.max(1, Math.min(8, s.n)) }), tries: Math.max(1, Math.round(s.tries) || 1) } : { key, best: 0, tries: 0 }; }

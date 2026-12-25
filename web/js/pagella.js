@@ -1,14 +1,16 @@
 // Pagella di fine partita: voti e titoli ricavati da quello che ognuno ha combinato.
+import { isMia } from './armi.js';
 export const newStats = () => ({ dmg: 0, bare: 0, taken: 0, parry: 0, falls: 0, alone: 0, dash: 0, jumps: 0, shots: 0, throws: 0, picks: 0, fury: 0, best: 0, heavy: 0, emo: 0, zaini: 0, w: {}, v: {}, arma: 'mani' });
 
 /** Aggiorna le statistiche con un evento della lotta. `of(slot)` ritorna le statistiche del giocatore. */
 export function record(e, of) {
   if (e.type === 'king' || e.type === 'prof') return;
+  if (e.type === 'rientro') return;
   const me = e.slot !== undefined ? of(e.slot) : null, by = e.by !== undefined && e.by !== null && e.by !== e.slot ? of(e.by) : null;
   if (e.type === 'hit') { if (me) me.taken += e.dealt; if (by) { const k = e.bare ? 'mani' : by.arma; by.w[k] = (by.w[k] || 0) + e.dealt; by.dmg += e.dealt; by.best = Math.max(by.best, e.dealt); if (e.bare) by.bare += e.dealt; } }
   if (!me) return;
-  if ((e.type === 'shoot' || e.type === 'swing') && e.weapon) me.arma = e.weapon;
-  if (e.type === 'parry') me.parry++;
+  if ((e.type === 'shoot' || e.type === 'swing') && e.weapon) me.arma = isMia(e.weapon) ? 'mia' : e.weapon;
+  if (e.type === 'parry' || e.type === 'presa') me.parry++;
   if (e.type === 'ko' && e.cause === 'vuoto') { me.falls++; if (e.by === null) me.alone++; }
   if (e.type === 'dash') me.dash++;
   if (e.type === 'jump') me.jumps++;

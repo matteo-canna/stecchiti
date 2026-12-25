@@ -27,6 +27,9 @@ export function layout(W, H, ins, cfg) {
   const m = (x) => (cfg.swap ? W - x : x);
   const throwR = clamp((land ? 62 : 54) * Math.pow(2.2, 1 - 2 * pct(cfg.sens)), 24, Math.min(W * 0.21, (H - y0) * 0.42)); // corsa piena della levetta
   const stick = { x: m(inL + Math.max(throwR + 22, land ? W * 0.13 : W * 0.17)), y: y1 - Math.max(throwR, 70) - 6 };
+  // La mossa speciale, più piccola: di fianco se il telefono è in orizzontale, sopra se è in verticale.
+  const rs = clamp(R * 0.62, 24, 38), near = R + rs + MIN_GAP, side = Math.sqrt(Math.max(0, near * near - (rd * 0.5) ** 2)), far = Math.sqrt(Math.max(0, (r + rs + MIN_GAP) ** 2 - (rd * 0.5) ** 2));
+  const mossa = land ? { x: sx - cd - Math.max(side, far), y: sy - rd * 0.5 } : { x: sx - cd / 2, y: sy - rd - Math.sqrt(Math.max(0, (r + rs + MIN_GAP) ** 2 - (cd / 2) ** 2)) };
   return {
     land, throwR, split: m(land ? W / 2 : W * 0.38), swap: cfg.swap,
     stick,
@@ -36,6 +39,7 @@ export function layout(W, H, ins, cfg) {
       { b: BTN.JUMP, name: 'Salta', x: m(sx), y: sy, r: R, main: true },
       { b: BTN.BLOCK, name: 'Para', x: m(sx - cd), y: sy - rd, r },
       { b: BTN.THROW, name: 'Lancia', x: m(sx), y: sy - rd, r },
+      { b: BTN.MOVE, name: 'Mossa', x: m(mossa.x), y: mossa.y, r: rs, small: true },
     ],
   };
 }

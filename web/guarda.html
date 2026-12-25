@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stecchiti! Da lontano</title>
+<link rel="icon" href="icone/192.png"><meta name="theme-color" content="#222736">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="arena lontano">
+<main id="stage">
+  <video id="film" playsinline autoplay muted aria-label="Arena di gioco"></video>
+  <div id="ui">
+    <section id="g-lobby" hidden>
+      <div class="titolo"><h1>Stecchiti!</h1></div>
+      <div class="scelta"><h2 id="g-gioco"></h2><p id="g-nota"></p><p class="consiglio">Sei collegato a uno schermo lontano: l’arena la vedi qui, i comandi sono sul tuo telefono.</p></div>
+      <p class="invito">Inquadra con il telefono</p>
+      <canvas id="g-qr" aria-hidden="true"></canvas>
+      <div class="posti"><div class="capo-posti"><h2>In classe</h2><span id="g-quanti"></span></div><ul id="g-posti"></ul></div>
+      <div class="sotto-qr"><b id="g-codice" data-nt></b><span id="g-dove" data-nt></span></div>
+    </section>
+    <section class="finale" id="g-finale" hidden><h2 id="g-t"></h2><p id="g-s"></p><table><tbody id="g-r"></tbody></table><p>Per continuare usate i telefoni</p></section>
+    <section class="foglietto" id="g-pausa" hidden><h2>Pausa</h2><p id="g-chi"></p></section>
+    <p class="detto" id="detto" aria-hidden="true" hidden></p>
+    <section class="foglietto" id="g-entra" hidden><h2 id="g-et">Guarda da lontano</h2><p id="g-ep">Scrivi il codice che vede chi ospita la partita.</p>
+      <form id="g-form"><div class="riga"><input type="text" id="g-cod" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Codice della partita"><button class="btn forte">Collegati</button></div></form></section>
+    <div class="angolo"><button class="btn" id="g-suono">Accendi l’audio</button><button class="btn" id="g-full">Schermo intero</button></div>
+  </div>
+</main>
+<script type="module" src="js/guarda.js"></script>
+</body>
+</html>

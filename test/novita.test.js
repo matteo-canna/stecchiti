@@ -114,7 +114,7 @@ test('prove in classe: ogni mossa viene riconosciuta', () => {
   const m = new Match({ rng: rng(2) }), p = m.add({ type: 'phone', name: 'A', pid: 'a' }), go = (x, y, b, n) => { m.input(p.slot, x, y, b); for (let i = 0; i < n; i++) m.tick(); };
   go(0, 0, 0, 60); assert.equal(m.lesson(p), 0);
   go(1, 0, 0, 20); go(0, 0, 0, 40); go(0, 0, 1, 4); go(0, 0, 0, 6); go(0, 0, 1, 4); go(0, 0, 0, 60); go(0, 0, 2, 3); go(0, 0, 0, 30); go(0, 0, 2, 60); go(0, 0, 0, 30); go(0, 0, 4, 30); go(0, 0, 0, 20);
-  go(-1, 0, 0, 4); go(0, 0, 0, 4); go(-1, 0, 0, 4); go(0, 0, 0, 30); m.sim.fighters[0].weapon = { kind: 'spada', ammo: 3 }; go(0, 0, 8, 3);
+  go(-1, 0, 0, 4); go(0, 0, 0, 4); go(-1, 0, 0, 4); go(0, 0, 0, 30); m.sim.fighters[0].weapon = { kind: 'spada', ammo: 3 }; go(0, 0, 8, 3); go(0, 0, 0, 30); go(0, 0, 16, 3);
   assert.deepEqual([...p.learned].sort(), LESSONS.map((l) => l.id).sort()); assert.equal(m.lesson(p), LESSONS.length);
 });
 

@@ -4,7 +4,7 @@ import { TEAMS } from './looks.js';
 import { cerca } from './lingua.js';
 import { LINES_EN, ARMI_EN } from './inglese.js';
 
-const ARMI = { spada: 'la spada', mazza: 'la mazza', tridente: 'il tridente', martello: 'il martellone', motosega: 'la motosega', balestra: 'la balestra', laser: 'il laser', lanciafiamme: 'il lanciafiamme', boomerang: 'il boomerang', mine: 'una mina', pistola: 'la pistola', pompa: 'il fucile a pompa', mitra: 'il mitra', bazooka: 'il bazooka', bombe: 'le bombe', gomma: 'la gomma', colla: 'la colla' };
+const ARMI = { spada: 'la spada', mazza: 'la mazza', tridente: 'il tridente', martello: 'il martellone', motosega: 'la motosega', balestra: 'la balestra', laser: 'il laser', lanciafiamme: 'il lanciafiamme', boomerang: 'il boomerang', mine: 'una mina', pistola: 'la pistola', pompa: 'il fucile a pompa', mitra: 'il mitra', bazooka: 'il bazooka', bombe: 'le bombe', mia: 'l’arma fatta in casa', palla: 'il pallone', gomma: 'la gomma', colla: 'la colla' };
 const L = {
   via: ['Si comincia! Fuori i pugni!', 'Silenzio in aula… e invece no, botte!', 'Tutti in piedi, per ora!', 'Via! Che nessuno copi!', 'Suona la campanella, volano gli schiaffi!'],
   viaCattedra: ['La cattedra è libera. Chi se la prende?', 'Chi sale lassù comanda. Via!'],
@@ -71,7 +71,7 @@ export class Commento {
         const t = this.ko.get(e.by) ?? -9; this.ko.set(e.by, now);
         if (now - t < 2.5) return this.line('doppio', 3, { a });
         if (e.cause === 'vuoto') return this.line('vuoto', 2, { a, b });
-        const w = this.arma.get(e.by); return w && ARMI[w] ? this.line('arma', 2, { a, b, w: (this.en ? ARMI_EN : ARMI)[w] }) : this.line('mani', 2, { a, b });
+        const w = this.arma.get(e.by)?.replace(/^mia\d+$/, 'mia'); return w && ARMI[w] ? this.line('arma', 2, { a, b, w: (this.en ? ARMI_EN : ARMI)[w] }) : this.line('mani', 2, { a, b });
       }
       case 'furyfull': return this.line('furiaPiena', 1, { a: nome(e.slot) });
       case 'fury': return e.res === 'colpito' ? this.line('furia', 3, { a: nome(e.slot), b: nome(e.on) }) : null;
@@ -101,4 +101,4 @@ export class Commento {
     return this.line(over ? 'vince' : 'round', 3, { a: p.name });
   }
 }
-export const armiDette = Object.keys(WEAPONS).filter((k) => !WEAPONS[k].boss).every((k) => ARMI[k]);
+export const armiDette = Object.keys(WEAPONS).filter((k) => !WEAPONS[k].boss).every((k) => ARMI[k.replace(/^mia\d+$/, 'mia')]);

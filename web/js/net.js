@@ -54,7 +54,7 @@ export async function createHost(cb) {
     const u = new URL('pad.html', local && info?.lan ? info.lan + '/' : location.href);
     u.search = ''; u.hash = code; return u.href;
   };
-  if (mode === 'off') return { mode, code: null, url: null, send() {}, close() {} };
+  if (mode === 'off') return { mode, code: null, url: null, send() {}, close() {}, call() {} };
 
   if (mode === 'lan') {
     const key = room.key; let ws, wait = 400, known = new Set();
@@ -69,7 +69,7 @@ export async function createHost(cb) {
     };
     open();
     const tx = (o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
-    return { mode, code, url: base(), send: (c, d) => tx({ c, d }), close: (c) => tx({ c, e: 'close' }) };
+    return { mode, code, url: base(), send: (c, d) => tx({ c, d }), close: (c) => tx({ c, e: 'close' }), call() {} };
   }
 
   const Peer = await loadPeer(), conns = new Map(); let peer, n = 1;
@@ -80,7 +80,7 @@ export async function createHost(cb) {
       peer.on('open', () => { cb.onStatus('ok'); if (!started) { started = true; ok(); } });
       peer.on('connection', (dc) => {
         const id = n++;
-        dc.on('open', () => { conns.set(id, dc); cb.onOpen(id); });
+        dc.on('open', () => { conns.set(id, dc); cb.onOpen(id, { guarda: dc.metadata?.r === 'guarda' }); });
         dc.on('data', (d) => { let m = d; if (typeof d === 'string') { if (d.length > 8192) return; try { m = JSON.parse(d); } catch { return; } } cb.onMsg(id, m); });
         const bye = () => { if (conns.delete(id)) cb.onClose(id); };
         dc.on('close', bye); dc.on('error', bye);
@@ -97,10 +97,12 @@ export async function createHost(cb) {
     };
     open();
   });
-  return { mode, code, url: base(), send: (c, d) => { const dc = conns.get(c); if (dc?.open) dc.send(JSON.stringify(d)); }, close: (c) => conns.get(c)?.close() };
+  return { mode, code, url: base(), send: (c, d) => { const dc = conns.get(c); if (dc?.open) dc.send(JSON.stringify(d)); }, close: (c) => conns.get(c)?.close(),
+    /** Manda a uno schermo lontano quello che si vede e si sente. */
+    call(c, stream, tune) { const dc = conns.get(c); if (!dc) return; const mc = peer.call(dc.peer, stream); if (!mc) return; dc.on('close', () => mc.close()); const pc = mc.peerConnection; pc?.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'connected') tune?.(pc); }); } };
 }
 
-/** Lato telefono: si ricollega da solo. onState: 'collego' | 'dentro' | 'assente' | 'errore' */
+/** Lato telefono: si ricollega da solo. onState: 'collego' | 'dentro' | 'assente' | 'errore'. Con cb.onStream è uno schermo lontano, che riceve anche il video. */
 export function createPad(code, cb) {
   let link = null, alive = 0, stop = false, wait = 500, timer, tries = 0, peer = null, mode = null, gen = 0;
   const up = (send, close) => { link = { send, close }; rtt = null; alive = performance.now(); wait = 500; tries = 0; cb.onState('dentro'); };
@@ -117,6 +119,7 @@ export function createPad(code, cb) {
     const end = (why) => { if (ended || my !== gen) return; ended = true; down(why); };
     if (!mode) mode = (await detectMode()).mode;
     if (stop || my !== gen) return;
+    if (cb.onStream && mode !== 'p2p') return cb.onState('locale');
     if (mode === 'lan') {
       const ws = new WebSocket(wsURL({ role: 'pad', room: code }));
       ws.onopen = () => { if (my === gen) up((d) => { if (ws.readyState === 1) ws.send(JSON.stringify(d)); }, () => ws.close()); };
@@ -130,11 +133,12 @@ export function createPad(code, cb) {
       const t = setTimeout(() => end('giù'), 12000);
       p.on('open', () => {
         if (my !== gen) return;
-        const dc = p.connect(PREFIX + code, { reliable: true, serialization: 'raw' });
+        const dc = p.connect(PREFIX + code, { reliable: true, serialization: 'raw', ...(cb.onStream && { metadata: { r: 'guarda' } }) });
         dc.on('open', () => { clearTimeout(t); if (my === gen) up((d) => { if (dc.open) dc.send(JSON.stringify(d)); }, () => dc.close()); });
         dc.on('data', (d) => { if (my === gen) got(d); });
         dc.on('close', () => end('giù')); dc.on('error', () => end('giù'));
       });
+      p.on('call', (mc) => { if (my !== gen || !cb.onStream) return mc.close(); mc.answer(); mc.on('stream', (s) => { if (my === gen) cb.onStream(s); }); });
       p.on('error', (e) => { clearTimeout(t); if (e.type !== 'disconnected') end(e.type === 'peer-unavailable' ? 'assente' : 'giù'); });
     }
   }

@@ -1,11 +1,11 @@
 // Regia della partita: posti, fasi (lobby, conto alla rovescia, lotta, fine round, finale), punteggio.
-import { MODES, LOBBY, KING, ZAINO, AULA, EASY, enlarge } from './arenas.js';
+import { MODES, LOBBY, KING, ZAINO, PALLA, AULA, EASY, enlarge } from './arenas.js';
 import { Boss, PROF, PROFS, BOSS_SLOT, BOSS_SLOT2, EXTRA, bossHp } from './boss.js';
 import { ANNO, arenaOf, waveSize, votoAnno, viteAiuto, AIUTO_VOTO } from './anno.js';
 import { sfidaDelGiorno, seeded, punteggio } from './giorno.js';
-import { Sim, DT, WEAPON_KINDS, MUTATORS } from './sim.js';
+import { Sim, DT, WEAPON_KINDS, MUTATORS, setMia } from './sim.js';
 import { Bot } from './bot.js';
-import { INKS, HATS, VESTI, BOTS, LESSONS, cleanTal } from './looks.js';
+import { INKS, HATS, VESTI, BOTS, LESSONS, SPECIALI, cleanTal, cleanMossa } from './looks.js';
 import { Recorder, Replay } from './replay.js';
 import { newStats, record, pagella } from './pagella.js';
 
@@ -15,10 +15,18 @@ export const GIOCHI = {
   botte: { name: 'Botte', note: 'Vince il round chi resta in piedi' },
   cattedra: { name: 'Re della cattedra', note: 'Conta il tempo passato da soli sopra la cattedra' },
   zaino: { name: 'Ruba lo zaino', note: 'A squadre: portate lo zaino degli altri dalla vostra parte' },
+  palla: { name: 'Palla avvelenata', note: 'A squadre: chi viene colpito esce, una presa al volo fa rientrare un compagno' },
   anno: { name: 'L’anno scolastico', note: 'Due anni di sfide, tutti insieme' },
   prof: { name: 'I professori', note: 'Tutti insieme contro un omino gigante' },
   giorno: { name: 'Sfida del giorno', note: 'Oggi è uguale per tutti: fate più punti dei vostri amici' },
 };
+// Tre modi di stare insieme: prima si sceglie questo, poi il gioco.
+export const GRUPPI = [
+  { id: 'soli', name: 'Tutti contro tutti', note: 'Ognuno per sé', giochi: ['botte', 'cattedra'] },
+  { id: 'squadre', name: 'A squadre', note: 'Penne contro Matite', giochi: ['palla', 'zaino'] },
+  { id: 'insieme', name: 'Tutti insieme', note: 'La classe contro la scuola', giochi: ['anno', 'prof', 'giorno'] },
+];
+export const gruppoDi = (g) => GRUPPI.find((q) => q.giochi.includes(g));
 export const ZAINO_GOAL = { 3: 3, 5: 5, 10: 8 };
 // Prima partita: una cosa nuova a ogni round.
 export const GUIDA = [
@@ -42,7 +50,7 @@ export class Match {
     this.custom = []; // arene disegnate da chi gioca
     this.teams = false; this.crazy = true; this.replays = true;
     this.gioco = 'botte'; this.max = MAX_PLAYERS; this.extra = new Map(); this.bossWon = null;
-    this.profKind = 'mate'; this.mese = 0; this.wave = 0; this.talenti = true; this.ghosts = true; this.eventi = true; this.guida = false; this.wantTeams = false;
+    this.profKind = 'mate'; this.mese = 0; this.wave = 0; this.talenti = true; this.speciali = true; this.disegnate = true; this.best = null; this.ghosts = true; this.eventi = true; this.guida = false; this.wantTeams = false;
     this.boss = null; this.boss2 = null; this.profUmano = false; this.umano = null; this.turni = new Set(); // chi ha già fatto il professore
     this.aiuto = false; this.giorno = null; this.punti = 0;
     this.tour = 0; // partite del torneo (0: nessun torneo)
@@ -54,6 +62,7 @@ export class Match {
     this.toLobby();
   }
 
+  get teamGame() { return this.gioco === 'zaino' || this.gioco === 'palla'; }
   get coop() { return ['prof', 'anno', 'giorno'].includes(this.gioco); }
   /** La sfida da affrontare tutti insieme, se ce n'è una. */
   get sfida() { return this.gioco === 'anno' ? ANNO[this.mese] : this.gioco === 'prof' ? { tipo: 'boss', prof: this.profKind } : this.gioco === 'giorno' ? (this.giorno ||= sfidaDelGiorno()) : null; }
@@ -66,6 +75,7 @@ export class Match {
     if (this.guida) return { ...MODES.facile, arenas: EASY.slice(0, 5) };
     if (this.gioco === 'cattedra') { const own = this.custom.filter((a) => a.solids.some((s) => s.desk)); return { ...M, arenas: this.mode === 'mie' && own.length ? own : KING[k], suddenAt: 1e9 }; }
     if (this.gioco === 'zaino') return { ...M, arenas: ZAINO[k], suddenAt: 1e9 };
+    if (this.gioco === 'palla') return { ...M, arenas: PALLA[k], suddenAt: 1e9 };
     if (this.gioco === 'giorno') return { ...MODES.normale, arenas: [arenaOf(this.sfida)], suddenAt: 1e9 };
     if (this.gioco === 'anno') return { ...M, arenas: [arenaOf(this.sfida)], suddenAt: 1e9 };
     if (this.gioco === 'prof') return { ...M, arenas: [AULA], suddenAt: 1e9 };
@@ -75,9 +85,9 @@ export class Match {
 
   // --- squadre
   setTeams(on, remember = true) {
-    if (remember && this.gioco !== 'zaino') this.wantTeams = !!on;
+    if (remember && !this.teamGame) this.wantTeams = !!on;
     if (this.phase !== 'lobby') return;
-    if (this.gioco === 'zaino') on = true;
+    if (this.teamGame) on = true;
     if (this.teams === !!on && this.players.every((p) => (p.team !== null) === !!on)) return;
     this.teams = !!on;
     this.players.forEach((p, i) => { p.team = on ? i % 2 : null; });
@@ -94,8 +104,8 @@ export class Match {
   pause(name) { if (this.paused || !['count', 'fight', 'end', 'replay'].includes(this.phase)) return; this.paused = { name }; this.onPlayers(); }
   resume() { if (!this.paused) return; this.paused = null; this.wait = 1; this.applyInputs(); this.onPlayers(); }
 
-  /** Cambia gioco: lo zaino vuole sempre due squadre. */
-  setGioco(g) { if (this.phase !== 'lobby' || !GIOCHI[g]) return; this.gioco = g; this.setTeams(g === 'zaino' || this.wantTeams, false); }
+  /** Cambia gioco: zaino e palla avvelenata vogliono sempre due squadre. */
+  setGioco(g) { if (this.phase !== 'lobby' || !GIOCHI[g]) return; this.gioco = g; this.setTeams(this.teamGame || this.wantTeams, false); }
 
   get(slot) { return slot >= EXTRA ? this.extra.get(slot) ?? null : this.players.find((p) => p.slot === slot); }
   freeSlot() { for (let i = 0; i < this.max; i++) if (!this.get(i)) return i; return -1; }
@@ -107,7 +117,7 @@ export class Match {
   }
 
   // Un telefono ha sempre la precedenza su un bot.
-  add({ type, name, ink, hat, art = null, pid = null, char, tal, veste }) {
+  add({ type, name, ink, hat, art = null, pid = null, char, tal, veste, mossa, arma = null }) {
     let slot = this.freeSlot();
     if (slot < 0 && type !== 'bot') {
       const bot = this.players.find((p) => p.type === 'bot');
@@ -115,14 +125,14 @@ export class Match {
     }
     if (slot < 0) return null;
     const p = {
-      slot, type, pid, name, ink: this.freeInk(ink), hat: hat || 0, art, tal: cleanTal(tal), veste: VESTI[veste] ? veste : 0, wins: 0, kos: 0, fury: 0, st: newStats(), learned: new Set(),
+      slot, type, pid, name, ink: this.freeInk(ink), hat: hat || 0, art, tal: cleanTal(tal), veste: VESTI[veste] ? veste : 0, mossa: cleanMossa(mossa), arma, wins: 0, kos: 0, fury: 0, st: newStats(), learned: new Set(),
       team: this.teams ? this.smallTeam() : null,
       ready: type !== 'phone', connected: true, bot: type === 'bot' ? new Bot(slot, this.rng, char) : null,
     };
     if (this.teams) p.wins = this.players.find((q) => q.team === p.team)?.wins ?? 0;
     this.players.push(p);
     this.players.sort((a, b) => a.slot - b.slot);
-    if (this.phase === 'lobby') { this.sim.addFighter(slot).team = p.team; this.onEvent({ type: 'spawn', slot, x: LOBBY.spawns[slot][0], y: LOBBY.spawns[slot][1] }); }
+    if (this.phase === 'lobby') { this.sim.addFighter(slot, { mossa: p.mossa }).team = p.team; this.onEvent({ type: 'spawn', slot, x: LOBBY.spawns[slot][0], y: LOBBY.spawns[slot][1] }); }
     this.onPlayers();
     return p;
   }
@@ -130,7 +140,7 @@ export class Match {
   addBot() {
     const used = new Set(this.players.map((p) => p.name));
     const N = (q) => this.nomeBot?.(q.name) ?? q.name, b = BOTS.find((q) => !used.has(N(q))) || { name: 'Bot', char: 'para' };
-    return this.add({ type: 'bot', name: Array.from(N(b)).slice(0, 12).join(''), char: b.char, tal: b.tal, ink: Math.floor(this.rng() * INKS.length), hat: 1 + Math.floor(this.rng() * (HATS.length - 1)), veste: Math.floor(this.rng() * VESTI.length) });
+    return this.add({ type: 'bot', name: Array.from(N(b)).slice(0, 12).join(''), char: b.char, tal: b.tal, ink: Math.floor(this.rng() * INKS.length), hat: 1 + Math.floor(this.rng() * (HATS.length - 1)), veste: Math.floor(this.rng() * VESTI.length), mossa: SPECIALI[Math.floor(this.rng() * SPECIALI.length)].id });
   }
 
   remove(slot) {
@@ -165,7 +175,7 @@ export class Match {
   start() {
     if (!this.canStart()) return false;
     for (const p of this.players) { p.wins = 0; p.kos = 0; p.fury = 0; p.st = newStats(); }
-    this.grades = null; this.mutBag = []; this.bossWon = null; this.extra.clear();
+    this.best = null; this.grades = null; this.mutBag = []; this.bossWon = null; this.extra.clear();
     this.id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
     this.round = 0; this.bag = []; this.last = null; this.champion = null; this.umano = null; if (this.gioco === 'giorno') this.giorno = sfidaDelGiorno();
     if (this.gioco === 'prof' && this.profUmano) this.pickProf();
@@ -192,12 +202,13 @@ export class Match {
     const n = this.players.length - (this.umano !== null ? 1 : 0), king = this.kingGame, D = PROF[this.gioco === 'giorno' ? 'normale' : this.mode] || PROF.normale, M = this.sfida, G = this.guida ? GUIDA[Math.min(this.round - 1, GUIDA.length - 1)] : null, bags = this.bagGame, rng = this.gioco === 'giorno' ? seeded(M.seed) : this.rng, help = this.gioco === 'anno' && this.aiuto;
     this.D = D; this.rngNow = rng;
     let A = R.arenas[this.last] || R.arenas[0]; if (G) A = { ...A, hint: G.note }; if (M?.titolo) A = { ...A, name: M.titolo, hint: M.nota };
-    const plain = !this.coop && !king && !bags; this.extra.clear();
+    const palla = this.gioco === 'palla', plain = !this.coop && !king && !bags && !palla; this.extra.clear();
+    const mie = this.players.map((p) => setMia(p.slot, p.arma, p.name)).filter((k) => k && this.disegnate && !G && !palla && this.gioco !== 'giorno');
     this.sim = new Sim(n > 4 ? enlarge(A, n > 6 ? 1.35 : 1.22) : A, {
-      ...(king && { king }), ...((king || bags) && { respawn: 2.2 }), ...(this.coop && { respawn: 3, lives: n + D.lives + (help ? viteAiuto(n) : 0) }), bags, ghosts: this.ghosts && plain, eventi: this.eventi && !this.coop && !(G && this.round < 4), kinds: G?.kinds, rng, suddenAt: R.suddenAt, crazy: G ? G.crazy : this.crazy, mut: G ? G.mut || [] : M ? M.mut || [] : this.roundMuts() });
+      ...(king && { king }), ...((king || bags) && { respawn: 2.2 }), ...(this.coop && { respawn: 3, lives: n + D.lives + (help ? viteAiuto(n) : 0) }), bags, mie, palla: palla ? Math.min(7, Math.max(3, Math.ceil(n * 0.8) + 1)) : 0, ghosts: this.ghosts && plain, eventi: this.eventi && !this.coop && !palla && !(G && this.round < 4), kinds: G?.kinds, rng, suddenAt: R.suddenAt, crazy: G ? G.crazy : this.crazy, mut: G ? G.mut || [] : M ? M.mut || [] : this.roundMuts() });
     this.lives0 = this.sim.lives; this.ballot = null; this.ballotT = BALLOT.first;
     this.rec = new Recorder(this.sim);
-    for (const p of this.players) if (p.slot !== this.umano) { const f = this.sim.addFighter(p.slot, { team: this.coop ? 0 : p.team, tal: this.talenti && !G ? p.tal : null }); f.fury = p.fury; }
+    for (const p of this.players) if (p.slot !== this.umano) { const f = this.sim.addFighter(p.slot, { team: this.coop ? 0 : p.team, tal: this.talenti && !G ? p.tal : null, mossa: this.speciali && !G ? p.mossa : null }); f.fury = p.fury; }
     this.boss = this.boss2 = null; this.wave = 0; this.waveT = 0; this.mopT = 2;
     if (M?.tipo === 'boss') {
       this.boss = this.addBoss(M.prof, BOSS_SLOT, n, M.hpK); if (M.prof2) this.boss2 = this.addBoss(M.prof2, BOSS_SLOT2, n, M.hpK);
@@ -309,9 +320,9 @@ export class Match {
     this.view = this.replay = null; this.rec = null;
     this.sim = new Sim(LOBBY, { rng: this.rng, lobby: true, crazy: this.crazy });
     for (const p of [...this.players]) if (!p.connected) this.players = this.players.filter((q) => q !== p);
-    for (const p of this.players) { this.sim.addFighter(p.slot).team = p.team; p.ready = p.type !== 'phone'; p.wins = 0; p.kos = 0; }
+    for (const p of this.players) { this.sim.addFighter(p.slot, { mossa: p.mossa }).team = p.team; p.ready = p.type !== 'phone'; p.wins = 0; p.kos = 0; }
     this.setPhase('lobby', 0);
-    if (this.gioco !== 'zaino') this.setTeams(this.wantTeams, false);
+    if (!this.teamGame) this.setTeams(this.wantTeams, false);
     this.applyInputs();
     this.onPlayers();
   }
@@ -354,6 +365,7 @@ export class Match {
       this.t -= DT;
       if (this.el > 0.9) this.slow = 1;
       if (this.t <= 0) {
+        this.keepBest();
         if (this.replays && this.rec.ko && this.rec.frames.length > 20) {
           this.replay = new Replay(this.rec); this.view = this.replay.view;
           this.setPhase('replay', 0);
@@ -364,6 +376,15 @@ export class Match {
       this.view = this.replay.view;
       if (!more) this.closeRound();
     }
+  }
+
+  /** Tiene da parte il KO più bello della partita, per il video. */
+  keepBest() {
+    const k = this.rec?.ko; if (!k || this.rec.frames.length < 30) return; const by = k.by !== null ? this.get(k.by) : null, v = this.get(k.slot), human = (p) => p && p.type !== 'bot' && p.type !== 'nemico';
+    const ev = this.rec.frames.flatMap((f) => f.events), has = (t) => ev.some((e) => e.type === t && e.slot === k.by);
+    const score = 10 + (has('fury') ? 60 : 0) + (k.cause === 'vuoto' && by ? 25 : 0) + (k.cause === 'presa' ? 40 : 0) + (ev.some((e) => e.type === 'explode') ? 20 : 0) + (has('mossa') ? 20 : 0) + Math.min(30, ev.filter((e) => e.type === 'hit' && e.by === k.by).length * 6) + (human(by) ? 25 : 0) + (human(v) ? 8 : 0) + (by ? 0 : -15) + (this.coop || this.champion !== null ? 12 : 0);
+    if (this.best && this.best.score > score) return;
+    this.best = { score, rec: this.rec, a: by?.chi || by?.name || '', b: v?.chi || v?.name || '', by, coop: this.coop, people: new Map([...this.players, ...this.extra.values()].map((p) => [p.slot, { ...p }])) };
   }
 
   skipReplay() { if (this.phase === 'replay' && !this.paused) this.closeRound(); }
@@ -410,6 +431,7 @@ export class Match {
     if (e.type === 'swing') this.learnt(e.slot, e.heavy ? 'carica' : 'colpo');
     if (e.type === 'dash') this.learnt(e.slot, 'schivata');
     if (e.type === 'throw') this.learnt(e.slot, 'lancio');
+    if (e.type === 'mossa') this.learnt(e.slot, 'mossa');
   }
   learnt(slot, id) { this.get(slot)?.learned.add(id); }
   lesson(p) { const i = LESSONS.findIndex((l) => !p.learned.has(l.id)); return i < 0 ? LESSONS.length : i; }

@@ -4,7 +4,7 @@ import { W, H, fanOn } from './arenas.js';
 import { WEAPONS, ITEMS, CHARGE, MUTATORS } from './sim.js';
 import { tr, trCanvas } from './lingua.js';
 import { INKS, TEAMS } from './looks.js';
-import { pose, drawPose, drawWeapon, drawHat, drawArt, drawIcon, drawGhost, drawBag, jitter } from './stickman.js';
+import { pose, drawPose, drawWeapon, drawHat, drawArt, drawIcon, drawGhost, drawBag, drawPalla, drawSegno, jitter } from './stickman.js';
 
 const TAU = Math.PI * 2;
 export const THEMES = {
@@ -33,7 +33,7 @@ function roughRect(ctx, x, y, w, h, rnd) {
 export class Renderer {
   constructor(canvas) {
     this.cv = canvas; this.ctx = trCanvas(canvas.getContext('2d'));
-    this.base = document.createElement('canvas'); this.decal = document.createElement('canvas'); this.dark = document.createElement('canvas'); this.flat = document.createElement('canvas'); this.lite = false;
+    this.base = document.createElement('canvas'); this.decal = document.createElement('canvas'); this.dark = document.createElement('canvas'); this.flat = document.createElement('canvas'); this.lite = false; this.big = false; // big: scritte più grandi, per la TV lontana
     this.parts = []; this.dolls = []; this.words = []; this.rings = []; this.shake = 0;
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.cam = { on: true, z: 1, x: W / 2, y: H / 2 }; this.spots = new Map();
@@ -311,6 +311,11 @@ export class Renderer {
         if (e.res !== 'colpito') { word('PARATA!', e.x, e.y - 90, '#0aa3d9', 60); break; }
         this.rings.push({ x: e.x, y: e.y, r: 120, t: 0, life: 0.4, boom: true }); burst(34, e.x, e.y, '#ffd42e', 800, 200, 9); burst(20, e.x, e.y, th.red, 600, 200, 7, 0.5);
         word('SBADABUM!', e.x, e.y - 110, th.red, 104); this.bump(24); break;
+      case 'mossa': word({ gancio: 'GANCIO!', scivolata: 'SCIVOLATA!', capriola: 'CAPRIOLA!', piroetta: 'PIROETTA!', schianto: 'SCHIANTO!' }[e.id], e.x, e.y - 34, col, 38); burst(6, e.x, e.y + 80, th.hatch, 200, 40, 5); break;
+      case 'scippo': word('SCIPPO!', e.x, e.y - 60, col, 50); break;
+      case 'presa': word('PRESA!', e.x, e.y - 30, col, 84); this.rings.push({ x: e.x, y: e.y + 40, r: 60, t: 0, life: 0.3, star: true }); this.bump(10); break;
+      case 'rientro': word('RIENTRA!', e.x, e.y - 40, col, 50); break;
+      case 'linea': word('VIA LA LINEA!', e.x, e.y, th.red, 80); break;
       case 'dash': burst(7, e.x - e.dir * 20, e.y - 6, th.hatch, 180, 40, 5); this.rings.push({ x: e.x, y: e.y - 45, r: 24, t: 0, life: 0.18, flat: true }); break;
       case 'charged': this.rings.push({ x: e.x, y: e.y, r: 26, t: 0, life: 0.2, star: true }); break;
       case 'item': word({ caffe: 'CAFFÈ!', calamita: 'CALAMITA!', merenda: 'GNAM! +30' }[e.item], e.x, e.y - 80, th.text, 48); break;
@@ -381,10 +386,12 @@ export class Renderer {
     if (sim.desk) this.paintDesk(c, sim.desk, mulberry(5));
     for (const g of sim.glue) this.paintGlue(c, g);
     if (sim.bags) for (const b of sim.bags) { c.strokeStyle = TEAMS[b.team].color; c.lineWidth = 4; c.setLineDash([10, 8]); c.beginPath(); c.ellipse(b.hx, b.hy, 52, 11, 0, 0, TAU); c.stroke(); c.setLineDash([]); if (b.by === null) drawBag(c, b.x, b.y - (b.t > 0 ? 0 : Math.abs(Math.sin(this.time * 3)) * 6), TEAMS[b.team].color, 1.25); }
+    if (sim.palla?.on) { const x = sim.palla.x, y = sim.arena.solids[0].y; c.strokeStyle = th.red; c.lineWidth = 7; c.setLineDash([26, 20]); c.globalAlpha = sim.time > sim.palla.secs - 4 && !this.calm && Math.floor(sim.time * 6) % 2 ? 0.25 : 0.75; c.beginPath(); c.moveTo(x, y); c.lineTo(x, 190); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; for (const t of [0, 1]) { c.fillStyle = TEAMS[t].color; c.globalAlpha = 0.5; c.fillRect(t ? x + 4 : sim.arena.closed?.x0 ?? 0, y - 3, this.W / 2 - 4, 7); c.globalAlpha = 1; } }
     for (const m of sim.mines) { drawIcon(c, 'mine', m.x, m.y - 5, th.line, th.paper); if (m.arm <= 0 && Math.floor(this.time * 5) % 2) { c.fillStyle = '#ff5a3c'; c.beginPath(); c.arc(m.x, m.y - 13, 6, 0, TAU); c.fill(); } }
 
     for (const p of sim.pickups) {
       if (p.life < 4 && Math.floor(p.life * 6) % 2) continue;
+      if (p.kind === 'palla') { drawPalla(c, p.x, p.y - 17, p.x * 0.05, th.chalk ? '#2b2b36' : th.line); continue; }
       const y = p.y - 16 + (p.rest ? Math.sin(this.time * 4 + p.id) * 3 : 0);
       c.fillStyle = WEAPONS[p.kind]?.crazy || ITEMS[p.kind] ? '#ffb3dd' : '#f2ff3d'; c.globalAlpha = th.chalk ? 0.3 : 0.75; c.beginPath(); c.ellipse(p.x + 2, y, 46, 17, -0.08, 0, TAU); c.fill(); c.globalAlpha = 1;
       drawIcon(c, p.kind, p.x, y + 3, th.line, th.paper);
@@ -397,7 +404,7 @@ export class Renderer {
     const names = [], crowded = sim.fighters.filter((f) => f.foe && f.alive).length > 3;
     for (const f of sim.fighters) {
       const pl = match.get(f.slot);
-      if (f.ghost && pl && pl.type !== 'bot') names.push({ t: pl.name, x: f.x, y: f.y - 92, c: this.ink(pl), a: 0.6 });
+      if (f.ghost && pl && pl.type !== 'bot') names.push({ t: pl.name, x: f.x, y: f.y - 92, c: this.ink(pl), a: 0.6, s: pl.ink });
       if (f.ghost && pl) { const x = f.px + (f.x - f.px) * alpha, y = f.py + (f.y - f.py) * alpha; c.globalAlpha = 0.62; drawGhost(c, x, y, { color: this.ink(pl), paper: th.paper, hat: pl.hat, art: pl.art, facing: f.facing, time: this.time + f.slot, boo: f.boo > 3.4 }); c.globalAlpha = 1; continue; }
       if (!f.alive || !pl) continue;
       const K = f.K, g = { ...f, weapon: f.weapon?.kind, x: f.px + (f.x - f.px) * alpha, y: f.py + (f.y - f.py) * alpha, cheer: match.phase === 'final' || (match.phase === 'end' && match.isWinner(f.slot) && f.onGround) };
@@ -405,11 +412,17 @@ export class Renderer {
       if (f.charge > 0.12) { const k = Math.min(1, f.charge / CHARGE), j = k >= 1 && !this.calm ? (Math.random() - 0.5) * 4 : 0; for (const q of [P.head, P.neck, P.hip, P.sh]) q[0] += j - f.facing * 5 * k; }
       if (pl.team !== null) { c.fillStyle = TEAMS[pl.team].color; c.globalAlpha = 0.85; c.beginPath(); c.ellipse(g.x, g.y + 3, 32, 7, 0, 0, TAU); c.fill(); c.globalAlpha = 1; }
       c.save(); if (K !== 1) { c.translate(g.x, g.y); c.scale(K, K); c.translate(-g.x, -g.y); }
+      const sp = f.sp; if (sp) { // le mosse speciali girano tutto il corpo
+        if (sp.id === 'capriola') { c.translate(g.x, g.y - 30); c.rotate((sp.dir * sp.t * TAU) / 0.44); c.scale(0.86, 0.86); c.translate(-g.x, -(g.y - 36)); }
+        if (sp.id === 'scivolata') { c.translate(g.x + sp.dir * 26, g.y - 8); c.rotate(-sp.dir * 1.12); c.translate(-g.x, -g.y); }
+        if (sp.id === 'piroetta') { this.spin(c, g.x, g.y, col); c.translate(g.x, 0); c.scale(Math.cos(sp.t * 38) || 0.1, 1); c.translate(-g.x, 0); }
+        if (sp.id === 'schianto' && sp.t > 0.26) { c.strokeStyle = col; c.globalAlpha = 0.4; c.lineWidth = 5; c.beginPath(); for (const q of [-20, 0, 20]) { c.moveTo(g.x + q, g.y - 110); c.lineTo(g.x + q, g.y - 170); } c.stroke(); c.globalAlpha = 1; }
+      }
       if (rage) this.aura(c, g.x, g.y);
       if (f.magnet > 0) { c.strokeStyle = th.red; c.lineWidth = 3; for (let i = 0; i < 3; i++) { const k = 1 - ((this.time * 1.4 + i / 3) % 1); c.globalAlpha = (1 - k) * 0.7; c.beginPath(); c.arc(g.x, g.y - 45, 40 + k * 130, 0, TAU); c.stroke(); } c.globalAlpha = 1; }
       if (f.coffee > 0 && Math.random() < 0.3 && dt) this.parts.push({ x: g.x + (Math.random() - 0.5) * 20, y: g.y - 95, vx: 0, vy: -60, r: 4, color: '#a9743f', life: 0.4, g: -100 });
       if (f.dash > 0) for (let i = 3; i > 0; i--) { c.globalAlpha = 0.14 * (4 - i); drawPose(c, pose({ ...g, x: g.x - f.dashDir * i * 24 }, this.time), { color: col, paper: th.paper, hat: pl.hat, facing: f.facing, seed: i }); c.globalAlpha = 1; }
-      if (f.atk && f.atk.t > f.atk.m.start && f.atk.t < f.atk.m.start + f.atk.m.active + 0.05) this.swoosh(c, f, g, col);
+      if (f.atk && !f.atk.m.sp && f.atk.t > f.atk.m.start && f.atk.t < f.atk.m.start + f.atk.m.active + 0.05) this.swoosh(c, f, g, col);
       c.globalAlpha = f.invuln > 0 && f.dash <= 0 && Math.floor(this.time * 14) % 2 ? 0.45 : pl.connected ? 1 : 0.35;
       drawPose(c, P, { color: f.flash > 0.05 ? th.red : col, paper: th.paper, hat: pl.hat, art: pl.art, veste: pl.veste, facing: f.facing, seed: boil + f.slot * 31, weapon: g.weapon, hurt: f.stun > 0 || f.broken > 0, fury: rage && !g.weapon ? this.time + 1 : 0 });
       if (f.charge > 0.12) { const k = Math.min(1, f.charge / CHARGE); c.strokeStyle = k >= 1 ? th.red : col; c.lineWidth = 5; c.beginPath(); c.arc(g.x, g.y - 46, 58, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.stroke(); }
@@ -421,9 +434,9 @@ export class Renderer {
       const bag = sim.bags?.find((b) => b.by === f.slot); if (bag) drawBag(c, g.x - f.facing * 17, g.y - 34, TEAMS[bag.team].color, 0.95);
       c.restore();
       if (f.foe && f.hp < f.hpMax) { const y = g.y - 128 * K; c.fillStyle = th.paper; c.fillRect(g.x - 27, y - 32, 54, 8); c.fillStyle = th.red; c.fillRect(g.x - 27, y - 32, (54 * f.hp) / f.hpMax, 8); c.strokeStyle = th.line; c.lineWidth = 2; c.strokeRect(g.x - 27, y - 32, 54, 8); }
-      const top = g.y - (pl.hat > 7 ? 134 : pl.hat || pl.art ? 126 : 108) * K; if (!(f.foe && crowded)) names.push({ t: pl.chi ? pl.chi : f.boss || f.foe ? tr(pl.name) : pl.name, x: g.x, y: top, c: col });
+      const top = g.y - (pl.hat > 7 ? 134 : pl.hat || pl.art ? 126 : 108) * K; if (!(f.foe && crowded)) names.push({ t: pl.chi ? pl.chi : f.boss || f.foe ? tr(pl.name) : pl.name, x: g.x, y: top, c: col, s: pl.ink });
       if (match.phase === 'count' && !f.boss && !f.foe && pl.type !== 'bot') this.spots.set(f.slot, 0.35);
-      const sp = this.spots.get(f.slot); if (sp > 0) { this.spots.set(f.slot, sp - dt); this.arrow(c, g.x, g.y, top - 34, col); }
+      const seen = this.spots.get(f.slot); if (seen > 0) { this.spots.set(f.slot, seen - dt); this.arrow(c, g.x, g.y, top - 34, col); }
       if (g.y < 8) { c.fillStyle = col; c.beginPath(); c.moveTo(g.x, 118); c.lineTo(g.x - 14, 140); c.lineTo(g.x + 14, 140); c.fill(); }
     }
 
@@ -510,20 +523,22 @@ export class Renderer {
 
   // Nomi: se due si pestano, uno sale e una lineetta dice di chi è.
   labels(c, list, z = 1) {
-    c.nomi = true; const size = (24 * Math.min(1.3, this.W / 1600)) / Math.sqrt(z), h = size * 1.02, done = []; c.font = `${size}px ${HAND}`; c.textAlign = 'center';
+    c.nomi = true; const size = ((this.big ? 33 : 25) * Math.min(1.3, this.W / 1600)) / Math.sqrt(z), h = size * 1.02, done = []; c.font = `${size}px ${HAND}`; c.textAlign = 'center';
     for (const n of list.sort((a, b) => b.y - a.y)) {
-      n.w = c.measureText(n.t).width / 2 + 5; n.y0 = n.y;
+      n.d = n.s === undefined ? 0 : size * 0.8; n.w = (c.measureText(n.t).width + n.d) / 2 + 5; n.y0 = n.y;
       for (let i = 0; i < 12; i++) { const hit = done.find((o) => Math.abs(o.x - n.x) < o.w + n.w && Math.abs(o.y - n.y) < h); if (!hit) break; n.y = hit.y - h; }
       done.push(n);
     }
     for (const n of done) if (n.y0 - n.y > h * 1.2) { c.strokeStyle = n.c; c.lineWidth = 2; c.globalAlpha = 0.6; c.beginPath(); c.moveTo(n.x, n.y + 5); c.lineTo(n.x, n.y0 + 6); c.stroke(); c.globalAlpha = 1; }
-    for (const n of done) { c.globalAlpha = n.a || 1; c.lineWidth = 6; c.strokeStyle = this.th.paper; c.strokeText(n.t, n.x, n.y); c.fillStyle = n.c; c.fillText(n.t, n.x, n.y); c.globalAlpha = 1; }
+    for (const n of done) { c.globalAlpha = n.a || 1; c.lineWidth = 6; c.strokeStyle = this.th.paper; const x = n.x + n.d / 2; c.strokeText(n.t, x, n.y); c.fillStyle = n.c; c.fillText(n.t, x, n.y); if (n.d) drawSegno(c, n.s, n.x - n.w + 5 + n.d * 0.36, n.y - size * 0.3, size * 0.66, n.c, this.th.paper); c.globalAlpha = 1; }
     c.nomi = false;
   }
 
   label(c, txt, x, y, col) {
     c.font = `${24 * Math.min(1.3, this.W / 1600)}px ${HAND}`; c.textAlign = 'center'; c.lineWidth = 6; c.strokeStyle = this.th.paper; c.strokeText(txt, x, y); c.fillStyle = col; c.fillText(txt, x, y);
   }
+
+  spin(c, x, y, col) { c.strokeStyle = col; c.lineWidth = 5; for (let i = 0; i < 3; i++) { const a = this.time * 26 + i * 2.1; c.globalAlpha = 0.5; c.beginPath(); c.ellipse(x, y - 30 - i * 17, 62 + i * 8, 13, 0, a, a + 2.2); c.stroke(); } c.globalAlpha = 1; }
 
   swoosh(c, f, g, col) {
     const sword = f.atk.m.pose === 'fendente', r = sword ? 92 : 48, a = Math.atan2(f.aimY, f.aimX);
@@ -548,6 +563,7 @@ export class Renderer {
       const a = Math.atan2(s.vy, s.vx), pl = match.get(s.owner), col = pl ? this.ink(pl) : th.line;
       if (s.kind === 'colpo') { c.strokeStyle = col; c.lineWidth = 5; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - Math.cos(a) * 26, s.y - Math.sin(a) * 26); c.stroke(); }
       if (s.kind === 'lancio') drawWeapon(c, s.weapon.kind, s.x, s.y, this.time * 22 * Math.sign(s.vx || 1), col, th.paper);
+      if (s.kind === 'palla') { drawPalla(c, s.x, s.y, this.time * 11 * Math.sign(s.vx || 1), th.chalk ? '#2b2b36' : th.line); c.strokeStyle = col; c.globalAlpha = 0.5; c.lineWidth = 5; c.beginPath(); for (const q of [-12, 0, 12]) { c.moveTo(s.x - Math.cos(a) * 28, s.y - Math.sin(a) * 28 + q); c.lineTo(s.x - Math.cos(a) * 66, s.y - Math.sin(a) * 66 + q); } c.stroke(); c.globalAlpha = 1; }
       if (s.kind === 'gesso') { c.save(); c.translate(s.x, s.y); c.rotate(this.time * 16 + s.id); c.fillStyle = '#ffffff'; c.strokeStyle = th.line; c.lineWidth = 2; c.beginPath(); c.roundRect(-13, -5, 26, 10, 4); c.fill(); c.stroke(); c.restore(); }
       if (s.kind === 'pallone') { c.save(); c.translate(s.x, s.y); c.rotate(s.x * 0.03); c.fillStyle = '#ff8a1f'; c.strokeStyle = th.line; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 22, 0, TAU); c.fill(); c.stroke(); c.lineWidth = 2; c.beginPath(); c.moveTo(-22, 0); c.lineTo(22, 0); c.moveTo(0, -22); c.lineTo(0, 22); c.moveTo(-15, -16); c.quadraticCurveTo(-4, 0, -15, 16); c.moveTo(15, -16); c.quadraticCurveTo(4, 0, 15, 16); c.stroke(); c.restore(); }
       if (s.kind === 'provetta') { c.save(); c.translate(s.x, s.y); c.rotate(this.time * 9); c.strokeStyle = th.line; c.lineWidth = 2.6; c.fillStyle = '#eafcff'; c.beginPath(); c.moveTo(-5, -18); c.lineTo(5, -18); c.lineTo(5, -6); c.lineTo(15, 13); c.lineTo(-15, 13); c.lineTo(-5, -6); c.closePath(); c.fill(); c.fillStyle = '#7ddc3f'; c.beginPath(); c.moveTo(-9, 2); c.lineTo(9, 2); c.lineTo(15, 13); c.lineTo(-15, 13); c.closePath(); c.fill(); c.beginPath(); c.moveTo(-5, -18); c.lineTo(5, -18); c.lineTo(5, -6); c.lineTo(15, 13); c.lineTo(-15, 13); c.lineTo(-5, -6); c.closePath(); c.stroke(); c.restore(); }
@@ -622,7 +638,7 @@ export class Renderer {
       c.lineWidth = 2.6; c.fillStyle = col; c.beginPath();
       if (f?.alive && p.art && !p.art.eyes) { /* faccia disegnata */ } else if (f?.alive) { c.arc(0.4, -1.5, 2.1, 0, TAU); c.arc(8, -1.5, 2.1, 0, TAU); c.fill(); } else { for (const ex of [-5, 5]) { c.moveTo(ex - 3, -4); c.lineTo(ex + 3, 2); c.moveTo(ex + 3, -4); c.lineTo(ex - 3, 2); } c.stroke(); }
       drawHat(c, p.hat, col, th.paper, 1); if (p.art) drawArt(c, p.art, col, 1); c.restore();
-      c.font = `400 31px ${DISPLAY}`; c.textAlign = 'left'; c.fillStyle = col; c.nomi = true; c.fillText(p.name, x + (slim ? 42 : 58), 45, slim ? cw - 84 : 165); c.nomi = false;
+      c.font = `400 31px ${DISPLAY}`; c.textAlign = 'left'; c.fillStyle = col; const nx = x + (slim ? 42 : 58), B = this.big ? 1.2 : 1; if (p.ink !== undefined) drawSegno(c, p.ink, nx + 11, 34, 22, col); c.font = `400 ${31 * B}px ${DISPLAY}`; c.nomi = true; c.fillText(p.name, nx + 27, 45, slim ? cw - 111 : 150); c.nomi = false;
       if (match.gioco === 'zaino') { /* il punteggio è di squadra, sta sotto */ } else if (king || (slim && !match.coop)) { c.textAlign = 'right'; c.font = `900 30px ${DISPLAY}`; c.fillText(king ? `${p.wins}″` : String(p.wins), x + cw - 2, 45); c.textAlign = 'left'; } else if (!match.coop) this.tally(c, x + cw - 4, 21, p.wins, col);
       // barra vita colorata a pennarello
       const bx = x + (slim ? 42 : 58), by = 54, bw = cw - (slim ? 44 : 62), bh = 19;
@@ -635,7 +651,7 @@ export class Renderer {
       const fu = f?.fury ?? p.fury, fy = by + bh + 4, full = fu >= 100, on = full && (this.calm || Math.floor(this.time * 7) % 2);
       c.fillStyle = th.fill; c.fillRect(bx, fy, bw, 10); c.fillStyle = full ? (on ? '#ffd42e' : th.red) : '#ff8a1f'; c.fillRect(bx, fy, (bw * fu) / 100, 10); c.lineWidth = 2; c.strokeRect(bx, fy, bw, 10);
       if (full) { c.font = `900 24px ${DISPLAY}`; c.textAlign = 'right'; c.lineWidth = 6; c.strokeStyle = th.paper; c.strokeText('FURIA!', bx + bw, 107); c.fillStyle = th.red; c.fillText('FURIA!', bx + bw, 107); c.textAlign = 'left'; }
-      if (f?.weapon) { c.font = `20px ${HAND}`; c.fillStyle = th.text; c.fillText(`${WEAPONS[f.weapon.kind].name} ×${f.weapon.ammo}`, bx, 105, bw - (full ? 70 : 0)); }
+      if (f?.weapon) { c.font = `${this.big ? 25 : 20}px ${HAND}`; c.fillStyle = th.text; c.fillText(`${WEAPONS[f.weapon.kind].name} ×${f.weapon.ammo}`, bx, 105, bw - (full ? 70 : 0)); }
       c.globalAlpha = 1;
     });
   }
@@ -684,7 +700,7 @@ export class Renderer {
       const t = match.sim.time - match.sim.suddenAt;
       if (t < 2.2) big('Suona la campanella! L’inchiostro sale', 310, 66, th.red);
     }
-    if (match.phase === 'replay') { big('Rivediamolo!', 92, 74, th.red, -0.02); }
+    if (match.phase === 'replay') { const t = match.didascalia || 'Rivediamolo!'; c.nomi = !!match.didascalia; big(t, 92, Math.min(74, 2300 / t.length), th.red, -0.02); c.nomi = false; }
     if (match.wait > 0) big('Si riparte!', 460, 150, th.red, -0.04);
     if (match.phase === 'end' && match.el > 0.8) {
       const p = match.winner !== null && match.get(match.winner);

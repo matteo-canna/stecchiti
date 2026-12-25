@@ -153,6 +153,23 @@ export const KING = {
   ],
 };
 
+// Palla avvelenata: due metà uguali divise dalla linea, sempre chiuse ai lati.
+const PALESTRA = (y, more = {}) => ({ solids: [{ x: -100, y, w: 1800, h: 300 }, { x: -100, y: -500, w: 140, h: 1500 }, { x: 1560, y: -500, w: 140, h: 1500 }], plats: [], spikes: [], inkY: null, spawns: [[150, y - 10], [1450, y - 10], [270, y - 10], [1330, y - 10], [390, y - 10], [1210, y - 10], [510, y - 10], [1090, y - 10]], ...more });
+export const PALLA = {
+  facile: [
+    { name: 'Palestra vuota', theme: 'righe', hint: 'Colpisci tira la palla, Para la prende al volo', ...PALESTRA(770) },
+    { name: 'Cortile', theme: 'quadretti', hint: 'Colpisci tira la palla, Para la prende al volo', ...PALESTRA(780, { plats: [{ x: 190, y: 620, w: 200 }, { x: 1210, y: 620, w: 200 }] }) },
+  ],
+  normale: [
+    { name: 'Spalliere', theme: 'righe', hint: 'Colpisci tira la palla, Para la prende al volo', ...PALESTRA(780, { plats: [{ x: 90, y: 630, w: 190 }, { x: 1320, y: 630, w: 190 }, { x: 380, y: 500, w: 200 }, { x: 1020, y: 500, w: 200 }] }) },
+    { name: 'Materassi e tappetoni', theme: 'millimetrata', hint: 'Dietro ai blocchi sei al riparo', ...PALESTRA(780, { solids: [{ x: -100, y: 780, w: 1800, h: 300 }, { x: -100, y: -500, w: 140, h: 1500 }, { x: 1560, y: -500, w: 140, h: 1500 }, { x: 430, y: 690, w: 60, h: 90 }, { x: 1110, y: 690, w: 60, h: 90 }], plats: [{ x: 160, y: 590, w: 190 }, { x: 1250, y: 590, w: 190 }], spawns: [[120, 770], [1480, 770], [210, 770], [1390, 770], [300, 770], [1300, 770], [380, 770], [1220, 770]] }) },
+  ],
+  difficile: [
+    { name: 'Palestra col ventilatore', theme: 'lavagna', hint: 'Il ventilatore spinge verso la linea', ...PALESTRA(780, { plats: [{ x: 180, y: 600, w: 200, flip: { every: 6, at: 4 } }, { x: 1220, y: 600, w: 200, flip: { every: 6, at: 4 } }], fans: [{ x: 60, y: 600, w: 640, h: 180, up: 0, dir: 1, on: 2.2, off: 4.5 }, { x: 900, y: 600, w: 640, h: 180, up: 0, dir: -1, on: 2.2, off: 4.5 }] }) },
+    { name: 'Ora di pulizie', theme: 'protocollo', hint: 'Occhio alla palla, e anche al cancellino', ...PALESTRA(780, { plats: [{ x: 150, y: 610, w: 180 }, { x: 1270, y: 610, w: 180 }, { x: 420, y: 520, w: 170, crumble: true }, { x: 1010, y: 520, w: 170, crumble: true }], wiper: { y: 780, h: 110, w: 90, every: 11, speed: 720 } }) },
+  ],
+};
+
 // Modalità difficile: meno appoggi e ostacoli nuovi.
 export const HARD = [
   {

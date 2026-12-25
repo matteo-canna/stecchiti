@@ -1,5 +1,6 @@
 // Diario tecnico delle partite, da copiare e mandare a chi regola il gioco. Niente nomi: solo numeri.
 const MAX = 40;
+const armaDi = (k) => (/^mia\d+$/.test(k) ? 'mia' : k);
 const r1 = (v) => Math.round(v * 10) / 10;
 
 export class Diario {
@@ -8,8 +9,8 @@ export class Diario {
 
   on(e, match) {
     if (match.phase !== 'fight') return;
-    if (e.type === 'pickup') { const a = (this.armi[e.weapon] ||= [0, 0]); a[0]++; }
-    if (e.type === 'shoot' || e.type === 'swing') this.held.set(e.slot, e.weapon || 'mani');
+    if (e.type === 'pickup') { const a = (this.armi[armaDi(e.weapon)] ||= [0, 0]); a[0]++; }
+    if (e.type === 'shoot' || e.type === 'swing') this.held.set(e.slot, armaDi(e.weapon || 'mani'));
     if (e.type === 'hit' && e.by !== null && e.by !== e.slot) { const k = e.fury ? 'furia' : this.held.get(e.by) || 'altro'; (this.armi[k] ||= [0, 0])[1] += e.dealt; }
     if (e.type === 'ko') this.ko[e.cause === 'vuoto' ? (e.by === null ? 'solo' : 'vuoto') : 'colpo']++;
   }

@@ -1,0 +1,21 @@
+{
+  "rules": {
+    "giorno": {
+      "$g": {
+        ".read": true,
+        ".indexOn": ["p"],
+        "$id": {
+          ".write": "newData.exists() && $id.length >= 20 && $id.length <= 40 && (!data.exists() || newData.child('p').val() > data.child('p').val())",
+          ".validate": "newData.hasChildren(['p', 'n', 'a', 'b', 'g', 't']) && ('' + newData.child('g').val()) == $g && newData.child('g').val() * 86400000 <= now + 50400000 && newData.child('g').val() * 86400000 >= now - 129600000",
+          "p": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3200 && newData.val() % 1 == 0" },
+          "n": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 8 && newData.val() % 1 == 0" },
+          "a": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 15 && newData.val() % 1 == 0" },
+          "b": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 15 && newData.val() % 1 == 0" },
+          "g": { ".validate": "newData.isNumber()" },
+          "t": { ".validate": "newData.val() == now" },
+          "$altro": { ".validate": false }
+        }
+      }
+    }
+  }
+}

@@ -1,8 +1,10 @@
 // Disegno dell'omino: posa procedurale, cappelli, armi. Usato sia dall'arena sia dal telefono.
-import { ART } from './looks.js';
+import { ART, SEGNI } from './looks.js';
+import { MIE, isMia, drawMia } from './armi.js';
 
 const TAU = Math.PI * 2;
 const MELEE = ['spada', 'mazza', 'tridente', 'martello', 'righello'];
+const isMelee = (w) => MELEE.includes(w) || isMia(w);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -60,16 +62,17 @@ export function pose(f, time) {
   else if (!f.onGround) { h1 = [sx + F * 24, sy + (f.vy > 0 ? -14 : 8)]; h2 = [sx - F * 22, sy + (f.vy > 0 ? -12 : 10)]; }
   else { h1 = [sx + F * 15, sy + 18 + breathe]; h2 = [sx - F * 4, sy + 24 + breathe]; }
 
-  const w = f.weapon, gun = w && !MELEE.includes(w);
+  const w = f.weapon, gun = w && !isMelee(w);
   const ax = f.aimX, ay = f.aimY, ang = Math.atan2(ay, ax);
   if (gun) {
     h1 = [sx + ax * 23, sy + ay * 23 + 1]; wAng = ang;
-    if (!['pistola', 'bombe', 'boomerang', 'mine'].includes(w)) h2 = [sx + ax * 10, sy + ay * 10 + 6];
+    if (w === 'palla') { h1 = [sx + F * 13, sy - 12]; h2 = [sx + F * 9, sy - 8]; } else if (!['pistola', 'bombe', 'boomerang', 'mine'].includes(w)) h2 = [sx + ax * 10, sy + ay * 10 + 6];
   } else if (w) { h1 = [sx + F * 19, sy + 12]; wAng = F > 0 ? -1.0 : Math.PI + 1.0; }
 
   if (a) {
     if (a.m.pose === 'pugno1') h1 = [sx + ax * 34 * e, sy + ay * 34 * e + (e < 0 ? 6 : 0)];
     if (a.m.pose === 'pugno2') h2 = [sx + ax * 35 * e, sy + ay * 35 * e + (e < 0 ? 6 : 0)];
+    if (a.m.pose === 'gancio') { const k = Math.max(0.2, e); h1 = [sx + F * 13 * k, sy - 36 * k]; h2 = [sx - F * 12, sy + 16]; f1 = [hx + F * 12, hy + 20]; f2 = [hx - F * 6, hy + 33]; }
     if (a.m.pose === 'calcio') f1 = [hx + ax * 40 * Math.max(0.1, e), hy + ay * 38 * e - 6 * e + (1 - Math.max(0, e)) * 26];
     if (a.m.pose === 'volante') { f1 = [hx + ax * 38 * Math.max(0.2, e), hy + ay * 34 * e + 8]; f2 = [hx + ax * 24, hy + ay * 24 + 16]; }
     if (a.m.pose === 'affondo') { wAng = ang; const k = Math.max(-0.4, e); h1 = [sx + ax * (16 + 20 * k), sy + ay * (16 + 20 * k)]; h2 = [sx + ax * (4 + 20 * k), sy + ay * (4 + 20 * k) + 3]; }
@@ -80,6 +83,10 @@ export function pose(f, time) {
       h2 = [sx + Math.cos(wAng) * 17, sy + Math.sin(wAng) * 17 + 3];
     }
   }
+  if (f.sp?.id === 'scivolata') { f1 = [hx + F * 6, hy + 36]; f2 = [hx - F * 5, hy + 33]; h1 = [sx - F * 16, sy + 18]; h2 = [sx - F * 22, sy + 8]; }
+  if (f.sp?.id === 'capriola') { f1 = [hx + F * 17, hy + 8]; f2 = [hx + F * 13, hy + 13]; h1 = [hx + F * 14, hy + 4]; h2 = [hx + F * 10, hy + 9]; }
+  if (f.sp?.id === 'piroetta') { h1 = [sx + 31, sy - 3]; h2 = [sx - 31, sy - 3]; f1 = [hx + 5, f.y - 2]; f2 = [hx - 3, f.y]; }
+  if (f.sp?.id === 'schianto') { h1 = [sx + 13, sy - 30]; h2 = [sx - 13, sy - 30]; f1 = [hx + 12, hy + 14]; f2 = [hx - 12, hy + 14]; }
   if (f.tele && f.tele !== 'righello') { h2 = [sx - F * 6, sy - 30 + Math.sin(time * 30) * 2]; if (f.tele === 'salto') { h1 = [sx + F * 20, sy - 20]; hy += f.onGround ? 8 : 0; } }
   if (f.blocking) { h1 = [sx + F * 19, sy - 9]; h2 = [sx + F * 15, sy + 5]; if (w) wAng = F > 0 ? -1.45 : Math.PI + 1.45; }
   if (emo === 'balla') { const b = Math.sin(et * 11); h1 = [sx + F * 22, sy - 4 - b * 22]; h2 = [sx - F * 22, sy - 4 + b * 22]; }
@@ -237,9 +244,19 @@ export function drawHat(ctx, hat, color, paper, facing, seed = 0) {
   ctx.restore();
 }
 
+const segni = SEGNI.map((d) => (typeof Path2D === 'undefined' ? null : new Path2D(d)));
+/** Il segno del giocatore, uguale per tutti quelli con lo stesso inchiostro. */
+export function drawSegno(ctx, i, x, y, size, color, paper = null) {
+  if (!segni[i]) return; ctx.save(); ctx.translate(x - size / 2, y - size / 2); ctx.scale(size / 24, size / 24); ctx.lineJoin = 'round';
+  if (paper) { ctx.strokeStyle = paper; ctx.lineWidth = 7; ctx.stroke(segni[i]); } ctx.fillStyle = color; ctx.fill(segni[i]); ctx.restore();
+}
+export function segnoSVG(i, size = '1em') {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'segno'); s.setAttribute('aria-hidden', 'true'); s.style.width = s.style.height = size; p.setAttribute('d', SEGNI[i] || SEGNI[0]); p.setAttribute('fill', 'currentColor'); s.append(p); return s;
+}
+
 // Icona centrata, per regali, voti e oggetti che cadono.
 const OFF = { spada: -30, mazza: -26, tridente: -34, martello: -30, pistola: -10, pompa: -12, mitra: -10, bazooka: -8, bombe: -8, gomma: -13, colla: -12, motosega: -20, balestra: -12, laser: -12, lanciafiamme: -14, boomerang: -8 };
-export function drawIcon(ctx, kind, x, y, color, paper, k = 1) { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); drawWeapon(ctx, kind, OFF[kind] ?? 0, 0, 0, color, paper); ctx.restore(); }
+export function drawIcon(ctx, kind, x, y, color, paper, k = 1) { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); drawWeapon(ctx, kind, OFF[kind] ?? (isMia(kind) ? -46 : 0), 0, 0, color, paper); ctx.restore(); }
 
 // Lucchetto sui cappelli ancora da sbloccare.
 export function drawLock(ctx, x, y) {
@@ -247,10 +264,17 @@ export function drawLock(ctx, x, y) {
   ctx.fillStyle = '#ffd42e'; ctx.beginPath(); ctx.roundRect(-7.5, -3, 15, 11, 2); ctx.fill(); ctx.stroke(); ctx.restore();
 }
 
+export function drawPalla(c, x, y, a, line = '#222736', r = 20) {
+  c.save(); c.translate(x, y); c.rotate(a); c.scale(r / 22, r / 22); c.fillStyle = '#ff8a1f'; c.strokeStyle = line; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 22, 0, TAU); c.fill(); c.stroke();
+  c.lineWidth = 2; c.beginPath(); c.moveTo(-22, 0); c.lineTo(22, 0); c.moveTo(0, -22); c.lineTo(0, 22); c.moveTo(-15, -16); c.quadraticCurveTo(-4, 0, -15, 16); c.moveTo(15, -16); c.quadraticCurveTo(4, 0, 15, 16); c.stroke(); c.restore();
+}
+
 export function drawWeapon(ctx, kind, x, y, ang, color, paper) {
   ctx.save();
   ctx.translate(x, y); ctx.rotate(ang);
   if (Math.cos(ang) < 0) ctx.scale(1, -1);
+  if (isMia(kind)) { const a = MIE.get(kind); if (a) drawMia(ctx, a, color); ctx.restore(); return; }
+  if (kind === 'palla') { drawPalla(ctx, 0, 0, 0); ctx.restore(); return; }
   ctx.lineJoin = ctx.lineCap = 'round'; ctx.strokeStyle = color; ctx.lineWidth = 3;
   const poly = (pts, fill) => { ctx.beginPath(); pts.forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo'](a, b)); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.stroke(); };
   if (kind === 'spada') { poly([[8, -4], [58, -4], [69, 0], [58, 4], [8, 4]], paper); poly([[5, -11], [9, -11], [9, 11], [5, 11]], color); poly([[-8, -2.5], [5, -2.5], [5, 2.5], [-8, 2.5]], color); }

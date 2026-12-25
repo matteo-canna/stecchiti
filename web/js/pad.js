@@ -2,11 +2,13 @@
 import { createPad, cleanCode, newId } from './net.js';
 import { encodeVoce, decodeVoce, pezzi, registra, suona } from './voce.js';
 import { tr, lang, setLang, watchPage } from './lingua.js';
-import { INKS, HATS, VESTI, FREE_HATS, TALENTI, cleanTal, EMOTES, LESSONS, TEAMS, ART, cleanName, cleanArt } from './looks.js';
-import { pose, drawPose, drawHat, drawArt, drawIcon, drawLock } from './stickman.js';
+import { INKS, HATS, VESTI, FREE_HATS, TALENTI, cleanTal, SPECIALI, cleanMossa, EMOTES, LESSONS, TEAMS, ART, cleanName, cleanArt } from './looks.js';
+import { pose, drawPose, drawHat, drawArt, drawIcon, drawLock, segnoSVG } from './stickman.js';
 import { BTN, WEAPONS, ITEMS } from './sim.js';
 import { cleanCareer, addMatch, unlocked, progress, top } from './carriera.js';
-import { showFoto } from './foto.js';
+import { showFoto, showVideo } from './foto.js';
+import { Rimonta, nomeVideo } from './spedizione.js';
+import { FOGLIO, cleanArma, colpo, drawMia } from './armi.js';
 import { layout, pick, slide, onStickSide, cleanCfg } from './padlayout.js';
 
 const $ = (id) => document.getElementById(id);
@@ -14,11 +16,11 @@ watchPage();
 const store = { get(k) { try { return localStorage.getItem('stecchiti.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('stecchiti.' + k, v); } catch { /* navigazione privata */ } } };
 let pid = store.get('pid'); if (!pid) { pid = newId(); store.set('pid', pid); }
 let career = cleanCareer(null); try { career = cleanCareer(JSON.parse(store.get('carriera'))); } catch { /* prima partita */ }
-let me = { name: '', ink: Math.floor(Math.random() * INKS.length), hat: 1 + Math.floor(Math.random() * (FREE_HATS - 1)), art: null, tal: TALENTI[0].id, veste: 0 };
-try { const s = JSON.parse(store.get('me')); if (s) me = { name: cleanName(s.name), ink: INKS[s.ink] ? s.ink : 0, hat: unlocked(s.hat, career) ? s.hat : 0, art: cleanArt(s.art), tal: cleanTal(s.tal), veste: unlocked(s.veste, career, VESTI) ? s.veste : 0 }; } catch { /* niente di salvato */ }
+let me = { name: '', ink: Math.floor(Math.random() * INKS.length), hat: 1 + Math.floor(Math.random() * (FREE_HATS - 1)), art: null, tal: TALENTI[0].id, mossa: SPECIALI[0].id, arma: null, veste: 0 };
+try { const s = JSON.parse(store.get('me')); if (s) me = { name: cleanName(s.name), ink: INKS[s.ink] ? s.ink : 0, hat: unlocked(s.hat, career) ? s.hat : 0, art: cleanArt(s.art), tal: cleanTal(s.tal), mossa: cleanMossa(s.mossa), arma: cleanArma(s.arma), veste: unlocked(s.veste, career, VESTI) ? s.veste : 0 }; } catch { /* niente di salvato */ }
 
 let net = null, joined = false, wantBack = true, st = null, used = [], linked = false, watching = false, full = false, fresh = [], freshV = []; // watching: nel pubblico; fresh: cappelli appena sbloccati
-const show = (id) => { for (const p of ['p-codice', 'p-crea', 'p-pubblico', 'p-talento', 'p-record', 'p-disegna', 'p-imp', 'comandi']) $(p).hidden = p !== id; };
+const show = (id) => { for (const p of ['p-codice', 'p-crea', 'p-pubblico', 'p-talento', 'p-record', 'p-disegna', 'p-arma', 'p-imp', 'comandi']) $(p).hidden = p !== id; };
 const veil = (t, p = '', b = false) => { $('velo').hidden = !t; $('v-t').textContent = t || ''; $('v-p').textContent = p; $('v-b').hidden = !b; };
 
 // ---------- collegamento
@@ -35,8 +37,8 @@ function connect(code) {
     onMsg, onRtt: paintSignal,
   });
 }
-const rejoin = () => net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat: me.hat, art: me.art, tal: me.tal, veste: me.veste });
-function form() { if (!$('p-disegna').hidden || !$('p-talento').hidden) return; joined = false; setOpen = false; show('p-crea'); if (!$('nome').value) $('nome').value = me.name; paintForm(); }
+const rejoin = () => net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat: me.hat, art: me.art, tal: me.tal, mossa: me.mossa, arma: me.arma, veste: me.veste });
+function form() { if (['p-disegna', 'p-arma', 'p-talento'].some((k) => !$(k).hidden)) return; joined = false; setOpen = false; show('p-crea'); if (!$('nome').value) $('nome').value = me.name; paintForm(); }
 
 function onMsg(m) {
   if (m.t === 'ciao') { used = m.used || []; setFull(m.full); if (watching) { net.send({ t: 'guarda' }); return; } if (joined) rejoin(); /* lo schermo si è ricaricato */ else if (used.includes(me.ink)) me.ink = Math.max(0, INKS.findIndex((_, i) => !used.includes(i))); /* tutti presi: classe piena */ paintForm(); }
@@ -45,13 +47,14 @@ function onMsg(m) {
   if (m.t === 'pubblico' && watching) { crowd = m; paintCrowd(); }
   if (m.t === 'buzz') { buzz(Math.min(400, m.ms | 0)); feel(m.k); }
   if (m.t === 'foto' && m.d) showFoto($('foto'), m.d);
+  if (m.t === 'video') film(m);
   if (m.t === 'stato') {
     if (setOpen && st?.fase === 'lobby' && m.fase !== 'lobby') closeSettings(); // si comincia!
     st = m; used = (m.used || []).filter((i) => i !== m.ink);
     if (!joined) { joined = true; wantBack = true; if (!editing && !setOpen) { show('comandi'); resizePad(); } }
     watching = false; sendVoice(); if (m.fase !== 'final' && !$('foto').hidden) { $('foto').hidden = true; $('foto').replaceChildren(); } if (m.fine) endMatch(m.fine);
     me.ink = m.ink; me.hat = m.hat; me.name = m.nome;
-    if (editing && m.fase !== 'lobby') { editing = false; me.art = mine; show('comandi'); resizePad(); }
+    if (editing && m.fase !== 'lobby') { editing = false; me.art = mine; me.arma = mineArma; me.mossa = mineMossa; me.tal = mineTal; show('comandi'); resizePad(); }
     paintState();
   }
 }
@@ -91,8 +94,8 @@ function paintCrowd() {
 }
 
 // ---------- crea l'omino
-let editing = false, mine = me.art; // `mine`: il disegno prima delle modifiche
-$('inks').append(...INKS.map((k, i) => { const b = Object.assign(document.createElement('button'), { type: 'button' }); b.setAttribute('aria-label', k.name); b.style.setProperty('--c', k.ink); b.innerHTML = '<span class="macchia"></span>'; b.onclick = () => { me.ink = i; paintForm(); }; return b; }));
+let editing = false, mineArma = me.arma, mineMossa = me.mossa, mineTal = me.tal, mine = me.art; // `mine`: il disegno prima delle modifiche
+$('inks').append(...INKS.map((k, i) => { const b = Object.assign(document.createElement('button'), { type: 'button' }); b.setAttribute('aria-label', k.name); b.style.setProperty('--c', k.ink); b.innerHTML = '<span class="macchia"></span>'; b.firstChild.append(segnoSVG(i)); b.onclick = () => { me.ink = i; paintForm(); }; return b; }));
 $('hats').append(...HATS.map((h, i) => {
   const b = Object.assign(document.createElement('button'), { type: 'button' }), c = Object.assign(document.createElement('canvas'), { width: 92, height: 92 });
   b.setAttribute('aria-label', h.name); c.style.width = c.style.height = '46px'; b.append(c); b.onclick = () => { if (unlocked(i, career)) { me.hat = i; $('cappello').textContent = ''; } else $('cappello').textContent = progress(i, career); paintForm(); }; return b;
@@ -110,7 +113,7 @@ function paintForm() {
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 92, 92); c.setTransform(0.92, 0, 0, 0.92, 44, 86); c.globalAlpha = open ? 1 : 0.35; drawPose(c, pose(FERMO, 1), { color: INKS[me.ink].ink, paper: '#fbfdff', hat: 0, veste: i, facing: 1 }); c.globalAlpha = 1;
     if (!open) { c.setTransform(1.8, 0, 0, 1.8, 74, 72); drawLock(c, 0, 0); }
   });
-  $('b-talento').textContent = `Talento: ${TALENTI.find((t) => t.id === me.tal).name}`;
+  $('b-talento').textContent = `${TALENTI.find((t) => t.id === me.tal).name} + ${SPECIALI.find((t) => t.id === me.mossa).name}`; $('b-arma').textContent = me.arma ? 'Ritocca l’arma' : 'Disegna un’arma';
   if (!editing) setFullLabel();
   $('b-guarda').hidden = full || editing; $('b-disegna').textContent = me.art ? 'Ritocca il disegno' : 'Disegna la faccia';
   [...$('inks').children].forEach((b, i) => { b.setAttribute('aria-pressed', i === me.ink); b.disabled = used.includes(i); });
@@ -128,14 +131,15 @@ $('f-crea').onsubmit = (e) => {
   me.name = cleanName($('nome').value);
   if (!me.name) { $('nota').textContent = 'Scrivi un nome.'; $('nome').focus(); return; }
   unlockSound(); $('nome').blur(); store.set('me', JSON.stringify(me)); editing = false; joined = false;
-  net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat: me.hat, art: me.art, tal: me.tal, veste: me.veste });
+  rejoin();
   document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
   navigator.wakeLock?.request('screen').catch(() => {});
 };
 // ---------- talento e record
-$('talenti').append(...TALENTI.map((t) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', onclick: () => { me.tal = t.id; show('p-crea'); paintForm(); } }); b.dataset.t = t.id; b.append(Object.assign(document.createElement('b'), { textContent: t.name }), Object.assign(document.createElement('span'), { textContent: t.note })); return b; }));
-$('b-talento').onclick = () => { $('nome').blur(); for (const b of $('talenti').children) b.setAttribute('aria-pressed', b.dataset.t === me.tal); show('p-talento'); };
-const armaName = (k) => (k === 'mani' ? 'Mani nude' : WEAPONS[k]?.name ?? k);
+for (const [id, L, k] of [['talenti', TALENTI, 'tal'], ['speciali', SPECIALI, 'mossa']]) $(id).append(...L.map((t) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', onclick: () => { me[k] = t.id; paintTal(); } }); b.dataset.t = t.id; b.append(Object.assign(document.createElement('b'), { textContent: t.name }), Object.assign(document.createElement('span'), { textContent: t.note })); return b; }));
+const paintTal = () => { for (const [id, v] of [['talenti', me.tal], ['speciali', me.mossa]]) for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.t === v); };
+$('b-talento').onclick = () => { $('nome').blur(); paintTal(); show('p-talento'); }; $('ta-ok').onclick = () => { show('p-crea'); paintForm(); };
+const armaName = (k) => (k === 'mani' ? 'Mani nude' : k === 'mia' ? 'Arma disegnata' : WEAPONS[k]?.name ?? k);
 $('b-record').onclick = () => {
   const c = career, a = top(c.armi), v = top(c.vittime), rows = [['Partite', c.partite], ['Vinte', c.partite ? `${c.vinte} (${Math.round((c.vinte * 100) / c.partite)}%)` : 0], ['Avversari stesi', c.ko], ['Danni fatti', c.danni], ['Arma preferita', a ? `${armaName(a[0])}, ${a[1]} danni` : 'Ancora nessuna'], ['Vittima preferita', v ? `${v[0]}, ${v[1]} volte` : 'Ancora nessuna'], ['Voto più alto', c.meglio ? `${Math.floor(c.meglio / 2)}${c.meglio % 2 ? '½' : ''}` : '-'], ['Colpi della Furia', c.furia], ['Tornei vinti', c.tornei], ['Professori battuti', c.prof], ['Cappelli', `${HATS.filter((_, i) => unlocked(i, c)).length} di ${HATS.length}`]];
   $('record').replaceChildren(...rows.flatMap(([k, x]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: String(x) })])); show('p-record');
@@ -156,7 +160,7 @@ requestAnimationFrame(preview);
 
 // ---------- controller
 const cv = $('tasti'), cx = cv.getContext('2d');
-let PW = 1, PH = 1, D = 1, flash = 0, geo = null;
+let PW = 1, PH = 1, D = 1, flash = 0, geo = null, pieno = null, usata = -1e9; // pieno: con tutti i pulsanti; usata: quando è partita la mossa speciale
 const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, fingers = new Map();
 let lastSent = '', lastT = 0;
 let cfg = cleanCfg(null); try { cfg = cleanCfg(JSON.parse(store.get('comandi'))); } catch { /* valori di partenza */ }
@@ -190,9 +194,11 @@ function insets() { const s = getComputedStyle($('bordi')), n = (k) => parseFloa
 function resizePad() {
   const r = $('comandi').getBoundingClientRect(); if (!r.width) return;
   D = Math.min(2, devicePixelRatio || 1); PW = r.width; PH = r.height; cv.width = PW * D; cv.height = PH * D;
-  geo = layout(PW, PH, insets(), cfg); $('emo').style.translate = `${geo.emo.x}px ${geo.emo.y}px`; $('comandi').classList.toggle('girato', cfg.swap);
+  pieno = layout(PW, PH, insets(), cfg); tasti(); $('emo').style.translate = `${geo.emo.x}px ${geo.emo.y}px`; $('comandi').classList.toggle('girato', cfg.swap);
 }
-addEventListener('resize', () => { reset(); sendInput(); resizePad(); if (st) paintState(); if (setOpen) paintSettings(); paintTela(); });
+// Il pulsante Mossa c'è solo quando serve.
+function tasti() { if (pieno) geo = { ...pieno, btns: pieno.btns.filter((b) => b.b !== BTN.MOVE || (st?.mossa && !st.mosse)) }; }
+addEventListener('resize', () => { reset(); sendInput(); resizePad(); if (st) paintState(); if (setOpen) paintSettings(); paintTela(); paintArma(); });
 
 function moveStick(x, y) {
   const S = geo.throwR; let dx = x - stick.ox, dy = y - stick.oy; const d = Math.hypot(dx, dy);
@@ -233,16 +239,19 @@ function drawPad() {
   if (!geo) return;
   cx.setTransform(D, 0, 0, D, 0, 0); cx.clearRect(0, 0, PW, PH);
   if (flash > 0) { cx.fillStyle = `rgba(${tint},${Math.min(0.6, flash * 0.38)})`; cx.fillRect(0, 0, PW, PH); flash = Math.max(0, flash - 0.08); }
-  drawControls(cx, geo, INKS[me.ink].ink, held(), stick, !!st?.arma, st?.furia >= 100 && !st.arma && !st.mosse, st?.mosse, st?.pronte);
+  drawControls(cx, geo, INKS[me.ink].ink, held(), stick, !!st?.arma, st?.furia >= 100 && !st.arma && !st.mosse, st?.mosse, st?.pronte, ricarica());
 }
 // I due pulsanti principali sono pieni, gli altri due solo contorno; premuti si ingrandiscono.
-function drawControls(c, g, col, b, s, armed, fury = false, mosse = null, pronte = 15) {
+// Quanto manca alla mossa speciale: 1 se è pronta.
+const ricarica = () => (!st || st.mp ? 1 : Math.min(0.97, (performance.now() - usata) / 1000 / (SPECIALI.find((q) => q.id === st.mossa)?.cd || 5)));
+function drawControls(c, g, col, b, s, armed, fury = false, mosse = null, pronte = 15, carica = 1) {
   c.strokeStyle = c.fillStyle = '#fff'; c.lineWidth = 3; c.lineCap = c.lineJoin = 'round';
   const on = s.id !== null, sx = on ? s.ox : g.stick.x, sy = on ? s.oy : g.stick.y, S = g.throwR;
   c.globalAlpha = on ? 0.9 : 0.55; c.beginPath(); c.arc(sx, sy, S, 0, 7); c.stroke(); c.globalAlpha = 1;
   c.beginPath(); c.arc(sx + s.x * S, sy + s.y * S, Math.max(24, Math.min(36, S * 0.55)), 0, 7); c.fill();
   c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const k of g.btns) {
+    if (k.b === BTN.MOVE) { drawMossa(c, k, col, b & k.b, carica); continue; }
     const dn = b & k.b, R = k.r * (dn ? 1.12 : 1), solid = !!k.main !== !!dn, mi = [BTN.ATK, BTN.JUMP, BTN.BLOCK, BTN.THROW].indexOf(k.b), off = mosse ? !(pronte & (1 << mi)) : k.b === BTN.THROW && !armed && !dn;
     c.globalAlpha = off ? 0.5 : 1; c.fillStyle = c.strokeStyle = '#fff';
     const hot = fury && k.b === BTN.ATK && !dn;
@@ -254,6 +263,11 @@ function drawControls(c, g, col, b, s, armed, fury = false, mosse = null, pronte
     c.font = `${Math.max(13, R * 0.36)}px "Patrick Hand", sans-serif`; const txt = tr(mosse ? mosse[mi] : hot ? 'Furia!' : k.name); if (mosse) c.font = `400 ${Math.min(24, (R * 2.9) / txt.length)}px "Londrina Solid", sans-serif`; c.fillText(txt, k.x, k.y + (mosse ? 0 : R * 0.52), R * 1.8);
   }
   c.globalAlpha = 1;
+}
+function drawMossa(c, k, col, dn, carica) {
+  const R = k.r * (dn ? 1.12 : 1), on = carica >= 1; c.globalAlpha = on ? 1 : 0.55; c.fillStyle = c.strokeStyle = '#fff'; c.beginPath(); c.arc(k.x, k.y, R, 0, 7); if (dn) c.fill(); c.stroke();
+  if (!on) { c.fillStyle = '#fff'; c.globalAlpha = 0.45; c.beginPath(); c.moveTo(k.x, k.y); c.arc(k.x, k.y, R - 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * carica); c.closePath(); c.fill(); c.globalAlpha = 0.55; }
+  c.fillStyle = dn ? col : '#fff'; const t = tr(SPECIALI.find((q) => q.id === (st?.mossa || me.mossa))?.name || 'Mossa'); c.font = `400 ${Math.min(18, (R * 3.3) / t.length)}px "Londrina Solid", sans-serif`; c.fillText(t, k.x, k.y, R * 1.8); c.globalAlpha = 1;
 }
 function icon(c, b, x, y, r) {
   c.beginPath();
@@ -270,25 +284,27 @@ function emoMenu(on) { $('emo-menu').hidden = !on; $('b-emo').setAttribute('aria
 $('emo-menu').append(...EMOTES.map((e) => Object.assign(document.createElement('button'), { type: 'button', textContent: e.name, onclick: () => { net.send({ t: 'emo', v: e.id }); buzz(12); emoMenu(false); } })));
 $('b-emo').onclick = () => emoMenu($('emo-menu').hidden);
 
-let centerKey = '';
+let centerKey = '', nomeKey = '', mpPrima = true, mossaPrima = null;
 const learned = store.get('imparato') === '1';
 function paintState() {
   const col = INKS[me.ink].ink; $('comandi').style.setProperty('--c', col);
-  $('t-nome').textContent = me.name; $('t-vita').style.transform = `scaleX(${st.hp / 100})`;
+  if (nomeKey !== me.name + me.ink) { nomeKey = me.name + me.ink; $('t-nome').replaceChildren(segnoSVG(me.ink), me.name); }
+  if (!st.mp && mpPrima) usata = performance.now(); mpPrima = st.mp; if (!!st.mossa !== !!mossaPrima) { mossaPrima = st.mossa; tasti(); }
+  $('t-vita').style.transform = `scaleX(${st.hp / 100})`;
   $('t-vit').textContent = st.vit;
-  $('t-arma').textContent = st.arma ? `${WEAPONS[st.arma]?.name ?? ''} ×${st.colpi}` : 'Mani nude';
+  $('t-arma').textContent = st.arma ? `${st.armaN} ×${st.colpi}` : 'Mani nude';
   $('t-furia').style.transform = `scaleX(${st.furia / 100})`; $('b-furia').classList.toggle('piena', st.furia >= 100);
   $('b-pausa').hidden = !['count', 'fight', 'end', 'replay'].includes(st.fase) || st.pausa !== null;
   $('comandi').classList.toggle('finita', st.fase === 'final');
   const canEmo = !st.mosse && st.pausa === null && st.vivo && ['lobby', 'fight', 'end', 'final'].includes(st.fase); $('emo').hidden = !canEmo; if (!canEmo) emoMenu(false);
-  if (st.fase !== 'final' && st.fase !== 'lobby') fresh = [];
+  if (st.fase !== 'final' && st.fase !== 'lobby') fresh = []; if (st.fase !== 'final') filmando = '';
   // Le mosse da provare in classe, finché non le ha fatte tutte una volta.
   const done = st.prova >= LESSONS.length; if (done) store.set('imparato', '1');
   const teach = st.fase === 'lobby' && !st.pronto && (!learned || done), tip = teach ? (done ? 'Le sai tutte!' : `Prova ${st.prova + 1} di ${LESSONS.length}: ${LESSONS[st.prova].text}`)
     : st.fase === 'fight' && st.mosse ? 'Il professore sei tu! Levetta per muoverti, quattro pulsanti per le mosse' : st.vivo && st.furia >= 100 ? (st.arma ? 'Furia pronta! Lancia l’arma: funziona solo a mani nude' : '') : st.zaino ? 'Hai lo zaino: corri dalla tua parte!' : '';
   const say = st.guida || tip;
   $('prova').hidden = !say || st.pausa !== null; $('prova').textContent = say;
-  const key = [st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, st.vivo, st.n, st.esito, st.torna, st.spettro, st.aiuto, st.risultato, freshV.length, st.servono, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth].join();
+  const key = [st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, st.vivo, st.n, st.esito, st.torna, st.spettro, st.aiuto, st.risultato, st.video, filmando, freshV.length, st.servono, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth].join();
   if (key === centerKey) return; centerKey = key;
   const box = $('centro'), els = [];
   const btn = (t, f, cl = '') => { const b = Object.assign(document.createElement('button'), { textContent: t, className: cl, onclick: f }); els.push(b); };
@@ -298,14 +314,22 @@ function paintState() {
   else if (st.fase === 'lobby') {
     if (innerHeight > innerWidth) p('Gira il telefono: in orizzontale si gioca più comodi');
     if (st.pronto) { p(st.n < st.servono ? 'Pronto! Serve almeno un altro giocatore' : 'Pronto! Aspetto gli altri'); btn('Aspetta, non ancora', () => net.send({ t: 'pronto', v: false }), 'piano'); }
-    else { btn('Sono pronto', () => net.send({ t: 'pronto', v: true })); btn('Cambia omino', () => { editing = true; $('nome').value = me.name; $('b-entra').textContent = 'Salva'; mine = me.art; show('p-crea'); paintForm(); }, 'piano'); team(); }
-  } else if (st.fase === 'final') { p(`${st.esito}${st.voto ? ` Il tuo voto: ${st.voto.v}, «${st.voto.t}»` : ''}`); if (fresh.length) p(`${fresh.length > 1 ? 'Nuovi cappelli' : 'Nuovo cappello'}: ${fresh.map((i) => HATS[i].name).join(', ')}. ${fresh.length > 1 ? 'Li' : 'Lo'} trovi in «Cambia omino»`); else if (st.serie) p(st.serie); if (freshV.length) p(`Nuovo da indossare: ${freshV.map((i) => VESTI[i].name).join(', ')}`); btn(st.ancora || 'Rivincita', () => net.send({ t: 'ancora' })); if (st.aiuto) btn('Riprovate con un aiuto', () => net.send({ t: 'ancora', aiuto: 1 })); if (st.risultato) btn('Manda il risultato', () => share(st.risultato), 'piano'); btn('Foto ricordo', () => net.send({ t: 'foto' }), 'piano'); btn('Torna in classe', () => net.send({ t: 'classe' }), 'piano'); }
+    else { btn('Sono pronto', () => net.send({ t: 'pronto', v: true })); btn('Cambia omino', () => { editing = true; $('nome').value = me.name; $('b-entra').textContent = 'Salva'; mine = me.art; mineArma = me.arma; mineMossa = me.mossa; mineTal = me.tal; show('p-crea'); paintForm(); }, 'piano'); team(); }
+  } else if (st.fase === 'final') { p(`${st.esito}${st.voto ? ` Il tuo voto: ${st.voto.v}, «${st.voto.t}»` : ''}`); if (fresh.length) p(`${fresh.length > 1 ? 'Nuovi cappelli' : 'Nuovo cappello'}: ${fresh.map((i) => HATS[i].name).join(', ')}. ${fresh.length > 1 ? 'Li' : 'Lo'} trovi in «Cambia omino»`); else if (st.serie) p(st.serie); if (freshV.length) p(`Nuovo da indossare: ${freshV.map((i) => VESTI[i].name).join(', ')}`); btn(st.ancora || 'Rivincita', () => net.send({ t: 'ancora' })); if (st.aiuto) btn('Riprovate con un aiuto', () => net.send({ t: 'ancora', aiuto: 1 })); if (st.risultato) btn('Manda il risultato', () => share(st.risultato), 'piano'); if (st.video) btn(filmando || 'Video del KO', () => { if (filmando) return; filmando = 'Preparo il video…'; net.send({ t: 'video' }); paintState(); }, 'piano'); btn('Foto ricordo', () => net.send({ t: 'foto' }), 'piano'); btn('Torna in classe', () => net.send({ t: 'classe' }), 'piano'); }
   else if (st.fase === 'replay') { p('Guarda il replay'); btn('Salta il replay', () => net.send({ t: 'salta' }), 'piano'); }
   else if (!st.vivo && st.torna) p('Stecchito! Torni tra un attimo');
   else if (!st.vivo && st.urna) { p(st.urna.m === null ? st.spettro ? 'Sei un fantasma: vola, e con Colpisci fai BUU. Intanto vota' : 'Stecchito! Intanto vota: cosa cade?' : 'Votato!'); const d = Object.assign(document.createElement('div'), { className: 'urna' }); d.append(...ballotButtons(st.urna)); els.push(d); }
   else if (!st.vivo) p(st.spettro ? 'Sei un fantasma: vola con la levetta, e con Colpisci fai BUU!' : st.fase === 'fight' ? 'Stecchito! Tra poco voti cosa far cadere' : 'Stecchito! Aspetta il prossimo round');
   else if (st.fase === 'count') p('Guarda lo schermo grande');
   box.replaceChildren(...els);
+}
+
+// ---------- video del KO: arriva a pezzi dallo schermo grande
+let filmando = ''; const rimonta = new Rimonta();
+function film(m) {
+  if (m.attesa) return; if (m.no) { filmando = 'Il video non è riuscito'; paintState(); return; }
+  const b = rimonta.add(m); if (b) { filmando = ''; if (st?.fase === 'final') { showVideo($('foto'), b, nomeVideo(b.type)); paintState(); } }
+  else if (filmando && m.i % 8 === 0) { filmando = `Video: ${Math.round((m.i * 100) / m.n)}%`; paintState(); }
 }
 
 // ---------- disegno sulla testa
@@ -342,6 +366,32 @@ $('d-via').onclick = () => { art.s = []; $('d-nota').textContent = ''; paintTela
 $('d-occhi').onchange = (e) => { art.eyes = e.target.checked; paintTela(); };
 $('d-fatto').onclick = () => { me.art = cleanArt(art); show('p-crea'); paintForm(); };
 
+// ---------- l'arma disegnata
+const tela2 = $('tela2'); let arma = null, col2 = 0, tr2 = null, tid2 = null;
+const punti2 = () => arma.s.reduce((n, t) => n + (t.length - 1) / 2, 0);
+$('colori2').append(...ART.colors.map((k, i) => { const b = Object.assign(document.createElement('button'), { type: 'button' }); b.setAttribute('aria-label', ['Il tuo inchiostro', 'Nero', 'Bianco', 'Rosso', 'Giallo', 'Verde', 'Rosa', 'Azzurro'][i]); b.innerHTML = '<span class="macchia"></span>'; b.onclick = () => { col2 = i; paintArma(); }; return b; }));
+$('b-arma').onclick = () => { $('nome').blur(); arma = { s: me.arma ? me.arma.s.map((t) => [...t]) : [] }; $('a-nota').textContent = ''; show('p-arma'); paintArma(); };
+function paintArma() {
+  if ($('p-arma').hidden || !arma) return; const w = tela2.clientWidth, d = Math.min(3, devicePixelRatio || 1), ink = INKS[me.ink].ink, c = tela2.getContext('2d'); if (!w) return;
+  tela2.width = w * d; tela2.height = (w * d) / 2; const k = tela2.width / FOGLIO.w; c.setTransform(k, 0, 0, k, 0, 0); c.fillStyle = '#fff'; c.fillRect(0, 0, FOGLIO.w, FOGLIO.h);
+  c.strokeStyle = '#cfe0f5'; c.lineWidth = 0.7; c.beginPath(); for (let x = 20; x < FOGLIO.w; x += 20) { c.moveTo(x, 0); c.lineTo(x, FOGLIO.h); } for (let y = 20; y < FOGLIO.h; y += 20) { c.moveTo(0, y); c.lineTo(FOGLIO.w, y); } c.stroke();
+  c.save(); c.translate(FOGLIO.x, FOGLIO.y); c.scale(1 / FOGLIO.scala, 1 / FOGLIO.scala); drawMia(c, arma, ink); c.restore();
+  c.strokeStyle = ink; c.lineWidth = 2; c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.arc(FOGLIO.x, FOGLIO.y, 9, 0, 7); c.fill(); c.stroke();
+  [...$('colori2').children].forEach((b, i) => { b.setAttribute('aria-pressed', i === col2); b.style.setProperty('--c', ART.colors[i] || ink); });
+  const ok = cleanArma(arma), m = ok && colpo(ok).melee, bar = (id, v) => { $(id).style.width = `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`; }; bar('a-danno', m ? (m.dmg - 8) / 30 : 0); bar('a-vel', m ? 1.15 - (m.start + m.rec - 0.2) * 2.8 : 0); bar('a-port', m ? (m.reach - 30) / 74 : 0);
+  $('a-indietro').disabled = $('a-via').disabled = !arma.s.length;
+}
+const tela2At = (e) => { const r = tela2.getBoundingClientRect(); return [Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * FOGLIO.w), Math.round(Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * FOGLIO.h)]; };
+tela2.addEventListener('pointerdown', (e) => {
+  if (tid2 !== null) return; e.preventDefault(); if (punti2() >= FOGLIO.maxPoints || arma.s.length >= FOGLIO.maxStrokes) { $('a-nota').textContent = 'Foglio pieno: annulla qualche tratto.'; return; }
+  tid2 = e.pointerId; try { tela2.setPointerCapture(tid2); } catch { /* */ } tr2 = [col2, ...tela2At(e)]; arma.s.push(tr2); $('a-nota').textContent = ''; paintArma();
+});
+tela2.addEventListener('pointermove', (e) => { if (e.pointerId !== tid2) return; const [x, y] = tela2At(e), n = tr2.length; if (Math.hypot(x - tr2[n - 2], y - tr2[n - 1]) < 6 || punti2() >= FOGLIO.maxPoints) return; tr2.push(x, y); paintArma(); });
+for (const ev of ['pointerup', 'pointercancel']) tela2.addEventListener(ev, (e) => { if (e.pointerId === tid2) tid2 = null; });
+for (const ev of ['touchstart', 'touchmove']) tela2.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+$('a-indietro').onclick = () => { arma.s.pop(); paintArma(); }; $('a-via').onclick = () => { arma.s = []; paintArma(); };
+$('a-fatto').onclick = () => { const a = cleanArma(arma); if (!a && arma.s.length) { $('a-nota').textContent = 'Troppo piccola: falla più lunga.'; return; } me.arma = a; show('p-crea'); paintForm(); };
+
 // Risultato della sfida del giorno: menu di condivisione, altrimenti negli appunti.
 async function share(t) { try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); veil('Copiato!'); setTimeout(() => veil(''), 900); } } catch { /* annullato */ } }
 $('t-nome').onclick = () => net?.send({ t: 'dove' });
@@ -368,10 +418,13 @@ $('i-lang').textContent = lang() === 'en' ? 'Italiano' : 'English'; $('i-lang').
 
 // ---------- impostazioni
 let setOpen = false;
+let scheda = 'comandi';
+function paintSchede() { for (const b of $('schede').children) b.setAttribute('aria-pressed', b.dataset.s === scheda); for (const e of $('f-imp').querySelectorAll('[data-in]')) e.hidden = e.dataset.in !== scheda; }
+for (const b of $('schede').children) b.onclick = () => { scheda = b.dataset.s; paintSchede(); paintSettings(); };
 function openSettings() {
   reset(); sendInput(); setOpen = true;
   $('i-sens').value = cfg.sens; $('i-size').value = cfg.size; $('i-dist').value = cfg.dist; $('i-vibe').checked = cfg.vibe; paintVoice(); $('i-come').textContent = ''; $('i-suoni').checked = cfg.suoni;
-  $('l-vibe').hidden = !navigator.vibrate; show('p-imp'); paintSettings();
+  $('l-vibe').hidden = !navigator.vibrate; show('p-imp'); paintSchede(); paintSettings();
 }
 function closeSettings() { setOpen = false; show('comandi'); resizePad(); }
 function setCfg(c) { cfg = cleanCfg({ ...cfg, ...c }); store.set('comandi', JSON.stringify(cfg)); paintSettings(); }

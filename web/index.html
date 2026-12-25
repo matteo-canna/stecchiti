@@ -17,6 +17,7 @@
       <div class="titolo"><h1>Stecchiti!</h1></div>
       <div class="scelta">
         <h2>Che si gioca</h2>
+        <div id="gruppi" role="group" aria-label="Come si gioca"></div>
         <div id="giochi" role="group" aria-label="Che si gioca"></div>
         <div class="dettaglio"><p id="gioco-nota"></p><button class="btn" id="b-mese" hidden></button><div id="profs" role="group" aria-label="Quale professore" hidden></div><button class="btn" id="b-umano" aria-pressed="false" hidden>Lo guida uno di voi, a turno</button></div>
         <fieldset class="modi" id="modi-box"><legend>Difficoltà</legend><div id="modi"></div><p id="modo-nota"></p></fieldset>
@@ -24,21 +25,33 @@
       <p class="invito" id="invito">Inquadra con il telefono</p>
       <div class="posti"><div class="capo-posti"><h2>In classe</h2><span id="quanti"></span><button class="btn" id="b-bot">+ Bot</button><button class="btn" id="b-key">+ Tastiera</button></div><ul id="posti"></ul><p id="pubblico" hidden></p></div>
       <div class="sotto-qr" id="sotto"><b id="codice"></b><span id="indirizzo">Cerco la rete…</span></div>
-      <p class="tasti" id="tasti" hidden>Tastiera: <b>WASD</b> muovi e mira, <b>Spazio</b> salta, <b>F</b> colpisci, <b>G</b> para, <b>H</b> lancia, <b>1-4</b> provoca</p>
+      <p class="tasti" id="tasti" hidden>Tastiera: <b>WASD</b> muovi e mira, <b>Spazio</b> salta, <b>F</b> colpisci, <b>G</b> para, <b>H</b> lancia, <b>J</b> mossa speciale, <b>1-4</b> provoca</p>
       <div class="barra">
         <button class="btn" id="b-regole" aria-expanded="false">Regole</button>
-        <button class="btn" id="b-classifica">Classifica</button>
-        <button class="btn" id="b-arene">Disegna un’arena</button>
+        <button class="btn" id="b-altro" aria-expanded="false">Altro</button>
         <button class="btn subito" id="b-subito">Gioca subito</button>
         <button class="btn forte" id="b-start">Inizia la partita</button>
       </div>
+    </section>
+    <div id="altro" role="group" aria-label="Altro" hidden><button class="btn" id="b-classifica">Classifica</button><button class="btn" id="b-mondo" hidden>Classifica mondiale</button><button class="btn" id="b-arene">Disegna un’arena</button><button class="btn" id="b-lontani" hidden>Giocate da case diverse</button></div>
+    <section class="foglietto" id="lontani" role="dialog" aria-label="Giocate da case diverse" hidden>
+      <h2>Da case diverse</h2>
+      <ol><li>Mandate questo link a chi è lontano: lo apre sul suo computer.</li><li>Vede l’arena in diretta, con i suoni.</li><li>Inquadra il codice con il suo telefono, e gioca con voi.</li></ol>
+      <div class="riga"><button class="btn forte" id="lo-copia">Copia il link</button><button class="btn" id="lo-ok">Fatto</button></div>
+      <p id="lo-nota" role="status"></p>
+    </section>
+    <section class="foglietto" id="mondo" role="dialog" aria-label="Classifica mondiale" hidden>
+      <h2>Classifica mondiale</h2><p id="mo-testo"></p>
+      <ol id="mo-lista"></ol>
+      <div class="riga"><span id="mo-nome"></span><button class="btn" id="mo-cambia">Cambia nome</button><button class="btn" id="mo-manda">Manda il punteggio</button></div>
+      <button class="btn forte" id="mo-ok">Chiudi</button>
     </section>
     <section class="foglietto" id="regole" role="dialog" aria-label="Regole" hidden>
       <h2>Regole</h2>
       <div class="colonne"><div>
       <fieldset id="r-target"><legend>Vince chi arriva a</legend><div data-regola="target"><button class="btn" data-v="3">3 punti</button><button class="btn" data-v="5">5 punti</button><button class="btn" data-v="10">10 punti</button></div></fieldset>
       <fieldset id="r-teams"><legend>Squadre</legend><div data-regola="teams"><button class="btn" data-v="0">Tutti contro tutti</button><button class="btn" data-v="1">Penne contro Matite</button></div></fieldset>
-      <fieldset><legend>Extra</legend><div class="extra"><button type="button" class="btn" data-extra="crazy">Oggetti pazzi</button><button type="button" class="btn" data-extra="eventi">Imprevisti</button><button type="button" class="btn" data-extra="ghosts">Fantasmi</button><button type="button" class="btn" data-extra="talenti">Talenti</button><button type="button" class="btn" data-extra="replays">Replay</button></div></fieldset>
+      <fieldset><legend>Extra</legend><div class="extra"><button type="button" class="btn" data-extra="crazy">Oggetti pazzi</button><button type="button" class="btn" data-extra="eventi">Imprevisti</button><button type="button" class="btn" data-extra="ghosts">Fantasmi</button><button type="button" class="btn" data-extra="talenti">Talenti</button><button type="button" class="btn" data-extra="speciali">Mosse speciali</button><button type="button" class="btn" data-extra="disegnate">Armi disegnate</button><button type="button" class="btn" data-extra="replays">Replay</button></div></fieldset>
       </div><div>
       <fieldset><legend>Posti in classe</legend><div data-regola="max"><button class="btn" data-v="4">4</button><button class="btn" data-v="6">6</button><button class="btn" data-v="8">8</button></div></fieldset>
       <fieldset id="r-tour"><legend>Torneo</legend><div data-regola="tour"><button class="btn" data-v="0">No</button><button class="btn" data-v="3">3 partite</button><button class="btn" data-v="5">5 partite</button></div></fieldset>
@@ -83,11 +96,11 @@
     <section class="finale" id="finale" hidden>
       <h2 id="fin-t"></h2><p id="fin-s"></p>
       <table><thead><tr><th>Voto</th><th>Giocatore</th><th id="fin-v">Vittorie</th><th>KO</th><th>Danni</th><th id="fin-c">Punti</th></tr></thead><tbody id="fin-r"></tbody></table>
-      <div class="riga"><button class="btn forte" id="b-again">Rivincita</button><button class="btn" id="b-aiuto" hidden>Riprovate con un aiuto</button><button class="btn" id="b-risultato" hidden>Copia il risultato</button><button class="btn" id="b-foto">Foto ricordo</button><button class="btn" id="b-lobby">Torna in classe</button></div>
+      <div class="riga"><button class="btn forte" id="b-again">Rivincita</button><button class="btn" id="b-aiuto" hidden>Riprovate con un aiuto</button><button class="btn" id="b-risultato" hidden>Copia il risultato</button><button class="btn" id="b-mondo2" hidden>Classifica mondiale</button><button class="btn" id="b-video" hidden>Video del KO</button><button class="btn" id="b-foto">Foto ricordo</button><button class="btn" id="b-lobby">Torna in classe</button></div>
     </section>
     <section class="foglietto" id="opzioni" role="dialog" aria-label="Opzioni" hidden>
       <h2>Opzioni</h2>
-      <div class="due-col"><button class="btn" id="b-mus" aria-pressed="true">Musica sì</button><button class="btn" id="b-snd" aria-pressed="true">Effetti sì</button><button class="btn" id="b-voce" aria-pressed="true">Telecronaca sì</button><button class="btn" id="b-cam" aria-pressed="true">Telecamera sì</button><button class="btn" id="b-full">Schermo intero</button><button class="btn" id="b-lang" data-nt>English</button></div>
+      <div class="due-col"><button class="btn" id="b-mus" aria-pressed="true">Musica sì</button><button class="btn" id="b-snd" aria-pressed="true">Effetti sì</button><button class="btn" id="b-voce" aria-pressed="true">Telecronaca sì</button><button class="btn" id="b-cam" aria-pressed="true">Telecamera sì</button><button class="btn" id="b-grandi" aria-pressed="false">Scritte grandi no</button><button class="btn" id="b-full">Schermo intero</button><button class="btn" id="b-lang" data-nt>English</button></div>
       <button class="btn forte" id="b-op-ok">Fatto</button>
     </section>
     <section class="foglietto foto" id="foto" role="dialog" aria-label="Foto ricordo" hidden></section>

@@ -30,6 +30,10 @@ export class Sfx {
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.005); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g).connect(this.out); o.start(t); o.stop(t + dur + 0.02);
   }
+  /** Una copia che suona solo dentro a un file (il video del KO), senza farsi sentire. */
+  clip(dest) { const s = Object.create(Object.getPrototypeOf(this)); Object.assign(s, { ctx: this.ctx, noiseBuf: this.noiseBuf, on: true, last: {}, out: this.ctx.createDynamicsCompressor(), vol: this.ctx.createGain() }); s.vol.gain.value = 0.6; s.out.connect(s.vol).connect(dest); return s; }
+  /** Tutto quello che si sente, musica compresa, come traccia da mandare lontano. */
+  stream() { this.unlock(); if (!this.ctx) return null; if (!this.far) { this.far = this.ctx.createMediaStreamDestination(); this.vol.connect(this.far); } return this.far.stream; }
   /** Urlo registrato da un giocatore. */
   voce(f32) { if (this.ctx?.state === 'running' && this.on) suona(this.ctx, this.out, f32); }
   play(e) {
@@ -73,6 +77,10 @@ export class Sfx {
         if (e.id === 'saluta') { this.tone('triangle', 880, 880, 0.14, 0.2); this.tone('triangle', 660, 660, 0.22, 0.2, 0.17); }
         if (e.id === 'dormi') { this.noise(0.7, 180, 3, 0.7, 'bandpass', 420); this.tone('sine', 700, 1500, 0.35, 0.07, 0.75); }
         break;
+      case 'mossa': this.noise(0.2, 700, 1.4, 0.3, 'bandpass', 3000); this.tone('square', 330, 880, 0.12, 0.1); break;
+      case 'scippo': this.tone('square', 880, 440, 0.12, 0.14); this.tone('square', 660, 1320, 0.1, 0.12, 0.1); break;
+      case 'presa': [523, 784, 1047].forEach((n, i) => this.tone('triangle', n, n, 0.12, 0.26, i * 0.06)); break;
+      case 'linea': for (let i = 0; i < 3; i++) this.tone('square', 1900, 1850, 0.2, 0.13, i * 0.24); break;
       case 'evento': if (e.k === 'luce') this.tone('sawtooth', 300, 40, 0.7, 0.3); else if (e.k === 'incendio') for (let i = 0; i < 6; i++) this.tone('square', i % 2 ? 880 : 1180, i % 2 ? 880 : 1180, 0.16, 0.12, i * 0.17); else [660, 880, 990].forEach((n, i) => this.tone('triangle', n, n, 0.12, 0.2, i * 0.1)); break;
       case 'trasloco': this.noise(0.8, 140, 0.8, 0.6, 'lowpass', 90); break;
       case 'buu': this.tone('sine', 320, 120, 0.7, 0.3); this.tone('sine', 326, 124, 0.7, 0.3); break;

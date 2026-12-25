@@ -300,3 +300,42 @@ body.pad .foto .riga { display: flex; gap: 10px; flex: none; } body.pad .foto .b
 .prova .fine { flex-wrap: wrap; justify-content: start; gap: 4px 14px; } .prova .fine .btn { margin-left: 0; }
 @media (max-height: 340px) { .crea #anteprima { height: 126px; width: 100px; } }
 @media (max-height: 340px) and (orientation: landscape) { .foglio form.crea { gap: 5px 28px; } .crea .mano .btn { min-height: 40px; } }
+
+/* --- tre modi di giocare, segni, case diverse, video, armi disegnate --- */
+#gruppi { display: grid; gap: calc(var(--u) * 7); margin-top: calc(var(--u) * 6); }
+#gruppi .btn { display: flex; align-items: baseline; justify-content: space-between; gap: calc(var(--u) * 12); padding: calc(var(--u) * 7) calc(var(--u) * 18); } #gruppi b { font: 400 calc(var(--u) * 38) / 1.15 var(--titolo); } #gruppi span { font-size: calc(var(--u) * 23); }
+#gruppi .btn[aria-pressed=true] { background: var(--scuro); color: #fff; }
+#giochi { display: flex; flex-wrap: wrap; } #giochi .btn, #giochi .btn:first-child { flex: 1 1 auto; font-size: calc(var(--u) * 29); padding: calc(var(--u) * 7) calc(var(--u) * 12); }
+#giochi .btn[aria-pressed=true] { background: var(--blu); border-color: var(--blu); }
+#altro { position: absolute; left: calc(var(--u) * 206); bottom: calc(var(--u) * 112); z-index: 3; display: grid; gap: calc(var(--u) * 8); padding: calc(var(--u) * 14); background: var(--carta); border: calc(var(--u) * 4) solid var(--scuro); border-radius: calc(var(--u) * 12); } #altro .btn { text-align: left; font-size: calc(var(--u) * 30); }
+.segno { display: inline-block; vertical-align: -0.12em; margin-right: 0.28em; flex: none; } .nome .segno, b .segno { width: 0.78em !important; height: 0.78em !important; vertical-align: -0.02em; }
+#lontani { width: calc(var(--u) * 820); } #lontani ol, #g-lobby ol { padding-left: 1.2em; display: grid; gap: calc(var(--u) * 6); font-size: calc(var(--u) * 30); line-height: 1.2; } #lo-nota { min-height: 1.2em; overflow-wrap: anywhere; user-select: text; }
+#mondo { width: calc(var(--u) * 760); } #mondo h2 { font-size: calc(var(--u) * 60); } #mo-lista { list-style: none; padding: 0; width: 100%; } #mo-lista li { display: flex; gap: calc(var(--u) * 14); align-items: baseline; border-bottom: calc(var(--u) * 2) solid var(--riga); font-size: calc(var(--u) * 27); padding: 0.05em 0.3em; } #mo-lista .nome { font: 400 calc(var(--u) * 30) / 1.25 var(--titolo); } #mo-lista em { margin-left: auto; font-style: normal; } #mo-lista .io { background: var(--evid); } #mondo .riga { align-items: center; } #mo-nome { font: 400 calc(var(--u) * 34) / 1.1 var(--titolo); color: var(--blu); }
+.foglietto.foto video { height: calc(var(--u) * 640); max-width: calc(var(--u) * 1200); display: block; background: #000; }
+body.pad .foto video { max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; } body.pad .foto p { color: #fff; font-size: 20px; max-width: 260px; }
+@media (orientation: portrait) { body.pad .foto video { max-height: calc(100% - 70px); } }
+body.grande .detto { font-size: calc(var(--u) * 46); } body.grande .posti li .nome { font-size: calc(var(--u) * 42); } body.grande .posti ul.fitti li .nome { font-size: calc(var(--u) * 36); } body.grande .posti li .stato, body.grande .scelta p, body.grande .dettaglio p { font-size: calc(var(--u) * 27); }
+
+body.lontano #film { display: block; width: 100%; height: 100%; object-fit: contain; background: var(--carta); } body.lontano .scelta p { margin-top: calc(var(--u) * 8); font-size: calc(var(--u) * 28); line-height: 1.2; } body.lontano .consiglio { background: var(--evid); padding: 0.3em 0.5em; }
+#g-qr { position: absolute; left: 40%; top: calc(var(--u) * 262); width: calc(var(--u) * 320) !important; height: calc(var(--u) * 320) !important; } #g-posti { list-style: none; padding: 0; } #g-cod { width: calc(var(--u) * 320); font: 400 calc(var(--u) * 44) / 1.2 var(--titolo); border: calc(var(--u) * 3) solid var(--scuro); border-radius: calc(var(--u) * 10); padding: 0.1em 0.4em; background: #fff; pointer-events: auto; }
+body.lontano:not(.lotta) .angolo { bottom: auto; top: calc(var(--u) * 20); } body.lontano .angolo { z-index: 4; }
+
+.macchia .segno { display: block; margin: 0; width: 56% !important; height: 56% !important; color: #fff; } .macchia { display: grid; place-items: center; }
+.testa button.nome { white-space: nowrap; }
+.schede { display: flex; gap: 6px 14px; margin: 0 auto 0 22px; } .foglio .schede .linguetta { font: 400 22px/1.2 var(--titolo); min-height: 44px; }
+.spunte { display: grid; align-content: start; gap: 4px; } .foglio .spunta { font-size: 21px; }
+.scheda .capo { align-items: center; } .scheda p { font-size: 17px; line-height: 1.2; } #talenti, #speciali { grid-auto-rows: 1fr; }
+#tela2 { width: min(92vw, 440px); aspect-ratio: 2; border: 3px solid var(--scuro); border-radius: 12px; touch-action: none; }
+.doti { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; align-items: center; font-size: 17px; line-height: 1.1; } .doti dd { margin: 0; height: 12px; border: 2px solid var(--scuro); border-radius: 4px; background: #fff; } .doti i { display: block; height: 100%; background: var(--blu); }
+.arma .matite p { font-size: 16px; line-height: 1.2; } #colori2 { flex-wrap: nowrap; gap: 4px; }
+#colori2 button { flex: 1 1 0; min-width: 0; width: auto; height: 40px; } #colori2 .macchia { width: 26px; height: 26px; }
+@media (orientation: portrait) { .imp .capo { flex-wrap: wrap; } .imp .schede { order: 3; flex-basis: 100%; margin: 0; } .crea .mano { display: grid; grid-template-columns: 1fr 1fr; } .crea .mano #b-talento { grid-column: 1 / -1; } }
+@media (orientation: landscape) { .disegna.arma { grid-template-columns: minmax(0, 46vw) minmax(0, 360px); } #tela2 { width: 100%; align-self: center; } .arma .matite { gap: 5px; } .arma h1 { font-size: 26px; } .imp .urlo, .imp .spunte { grid-row: 2; } .imp .spunte { grid-column: 2; } .imp .altro { grid-column: 1 / -1; } #talenti, #speciali { grid-template-columns: repeat(5, 1fr); } .talenti .btn { padding: 6px 9px; align-content: start; } .talenti b { font-size: 20px; } .talenti span { font-size: 15px; } }
+@media (max-height: 340px) and (orientation: landscape) { .arma .matite .fine { gap: 6px; } .arma .matite .fine .btn, .arma .matite .fine .entra { padding: 6px 10px; min-height: 40px; font-size: 16px; } .crea .mano .btn { min-height: 36px !important; padding: 4px 8px; } .crea #anteprima { height: 118px !important; width: 93px !important; } }
+#giochi { flex-wrap: nowrap; } #giochi .btn, #giochi .btn:first-child { white-space: nowrap; } #giochi:has(:nth-child(5):not([hidden])) .btn { font-size: calc(var(--u) * 25); padding-inline: calc(var(--u) * 6); }
+#g-finale td:first-child { width: 1%; } #g-finale td:nth-child(2) { width: auto; } #g-finale table { width: 70%; }
+@media (orientation: portrait) { .crea .mano { grid-template-columns: repeat(3, 1fr); } .crea .mano .btn, .crea .mano #b-talento { grid-column: auto; white-space: normal; font-size: 16px; line-height: 1.05; padding: 5px 4px; } .crea h1 { font-size: 38px !important; } .crea #anteprima { height: 122px !important; width: 96px !important; } .talenti .btn { padding: 5px 14px; min-height: 48px; } .talenti { gap: 6px; } .talenti b { font-size: 21px; } .talenti span { font-size: 16px; } #talenti, #speciali { grid-auto-rows: auto; } }
+@media (orientation: landscape) { .disegna.arma { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-width: 860px; margin: 0 auto; } }
+@media (max-height: 340px) and (orientation: landscape) { .scheda { gap: 3px; } .scheda .capo .entra { min-height: 38px; padding: 5px 18px; } #talenti .btn, #speciali .btn { padding: 3px 7px; } .talenti b { font-size: 18px; } .talenti span { font-size: 14px; line-height: 1.08; } .scheda p { font-size: 15px; } }
+.arma .matite { grid-template-columns: minmax(0, 1fr); } @media (orientation: landscape) { #colori2 button { border-width: 2px; } #colori2 .macchia { width: 22px; height: 22px; } }
+#gruppi { gap: calc(var(--u) * 5); margin-top: calc(var(--u) * 4); } #gruppi .btn { padding-block: calc(var(--u) * 3); } #gruppi b { font-size: calc(var(--u) * 35); } #giochi { margin-top: calc(var(--u) * 6); } #giochi .btn, #giochi .btn:first-child { padding-block: calc(var(--u) * 5); } .dettaglio { min-height: calc(var(--u) * 58); margin-top: calc(var(--u) * 5); } #b-mese { padding-block: 0.16em; } .scelta .modi { margin-top: calc(var(--u) * 2); }

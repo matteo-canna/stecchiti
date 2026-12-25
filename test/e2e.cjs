@@ -24,6 +24,7 @@ const ok = (t) => console.log(`  ok  [${mode}] ${t}`);
   try {
     const hc = await prep(await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'it-IT' })), host = await hc.newPage(); watch(host, 'schermo');
     await host.goto(base); await host.waitForFunction(() => window.__stecchiti?.net.url, null, { timeout: 15000 });
+    const gioco = async (g, k) => { await host.click(`#gruppi [data-k=${k}]`); await host.click(`#giochi [data-g=${g}]`); };
     const S = (fn, a) => host.evaluate(fn, a), until = (fn, a) => host.waitForFunction(fn, a, { timeout: 12000 });
     await host.waitForTimeout(300);
     const real = await S(() => __stecchiti.net.url), png = PNG.sync.read(await host.screenshot()), qr = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
@@ -55,7 +56,7 @@ const ok = (t) => console.log(`  ok  [${mode}] ${t}`);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [L2, { x: btn.x, y: btn.y, id: 2 }] });
     await until((s) => __stecchiti.match.sim.fighters.find((g) => g.slot === s).y < 740, slot);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await until((s) => Math.abs(__stecchiti.match.sim.fighters.find((g) => g.slot === s).vx) < 5, slot); await a.waitForFunction(() => /Prova 2 di 7/.test(document.getElementById('prova').textContent)); ok('levetta e salto insieme muovono l’omino; al rilascio si ferma');
+    await until((s) => Math.abs(__stecchiti.match.sim.fighters.find((g) => g.slot === s).vx) < 5, slot); await a.waitForFunction(() => /Prova 2 di 8/.test(document.getElementById('prova').textContent)); ok('levetta e salto insieme muovono l’omino; al rilascio si ferma');
 
 
     // impostazioni: levetta a destra, poi il lato destro muove e il sinistro salta
@@ -95,11 +96,11 @@ const ok = (t) => console.log(`  ok  [${mode}] ${t}`);
     await a.waitForFunction(() => JSON.parse(localStorage.getItem('stecchiti.carriera')).partite === 1); await a.click('text=Prossima partita'); await until(() => __stecchiti.match.phase === 'fight'); ok('vittoria, replay saltato, pagella e rivincita dal telefono');
     await a.waitForFunction(() => document.getElementById('t-segnale').dataset.n); assert.ok(await S(() => [...__stecchiti.pads.values()].every((p) => Number.isFinite(p.rtt)))); ok('il telefono misura il collegamento');
 
-    await S(() => __stecchiti.match.toLobby()); await host.click('#giochi [data-g=prof]'); await a.click('text=Sono pronto'); await b.click('text=Sono pronto'); await until(() => __stecchiti.match.phase === 'fight' && __stecchiti.match.sim.fighters.some((f) => f.boss));
+    await S(() => __stecchiti.match.toLobby()); await gioco('prof', 'insieme'); await a.click('text=Sono pronto'); await b.click('text=Sono pronto'); await until(() => __stecchiti.match.phase === 'fight' && __stecchiti.match.sim.fighters.some((f) => f.boss));
     await a.waitForSelector('text=/Vite: 2/'); await S(() => { const s = __stecchiti.match.sim; s.kill(s.fighters.find((f) => f.boss), 'colpo'); }); await until(() => __stecchiti.match.phase === 'replay'); await a.click('text=Salta >> nth=0'); await a.waitForSelector('text=/Promossi/'); ok('tutti contro il Professore');
     await a.click('text=Foto ricordo'); await a.waitForSelector('#foto img'); assert.ok(await a.evaluate(() => document.querySelector('#foto img').naturalWidth === 1080)); await a.click('#foto >> text=Chiudi'); ok('foto ricordo sul telefono');
 
-    await S(() => __stecchiti.match.toLobby()); await host.click('#giochi [data-g=anno]'); await host.click('#b-mese'); assert.equal(await host.locator('#mesi button:not([disabled])').count(), 1); await host.click('#b-anno-ok');
+    await S(() => __stecchiti.match.toLobby()); await gioco('anno', 'insieme'); await host.click('#b-mese'); assert.equal(await host.locator('#mesi button:not([disabled])').count(), 1); await host.click('#b-anno-ok');
     await S(() => __stecchiti.match.start()); await until(() => __stecchiti.match.phase === 'fight' && __stecchiti.match.foes().length); await S(() => { const m = __stecchiti.match; m.wave = 9; for (const f of m.foes()) m.sim.kill(f, 'colpo'); });
     await until(() => __stecchiti.match.phase === 'replay'); await a.click('text=Salta >> nth=0'); await a.click('text=Avanti: Ottobre'); await until(() => __stecchiti.match.mese === 1 && __stecchiti.match.phase === 'fight'); ok('anno scolastico: superato settembre si passa a ottobre');
     await S(() => __stecchiti.match.toLobby()); await host.click('#b-subito'); await a.waitForSelector('text=/Solo pugni e calci/'); await until(() => __stecchiti.match.phase === 'fight');
