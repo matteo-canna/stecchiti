@@ -1,4 +1,4 @@
-// Prova completa con browser veri: node test/e2e.cjs lan | p2p | online   (serve Playwright)
+// Prova completa con browser veri: node test/e2e.cjs lan | p2p | online | https://indirizzo/   (serve Playwright)
 const { chromium, devices } = require('playwright');
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const jsQR = require('jsqr'), { PNG } = require('pngjs');
@@ -7,7 +7,8 @@ const ok = (t) => console.log(`  ok  [${mode}] ${t}`);
 
 (async () => {
   const closers = []; let base, peerOpt = null;
-  if (mode === 'lan') {
+  if (mode.startsWith('http')) base = mode; // sito già pubblicato
+  else if (mode === 'lan') {
     const { createServer } = await import('../server.js'); const s = createServer();
     await new Promise((r) => s.listen(0, r)); base = `http://localhost:${s.address().port}/`; closers.push(() => { s.closeAllConnections(); s.close(); });
   } else { // sito statico puro, come online
