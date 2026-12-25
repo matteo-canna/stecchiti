@@ -30,6 +30,7 @@ const ok = (t) => console.log(`  ok  [${mode}] ${t}`);
     assert.equal(qr?.data, real); ok('il QR sullo schermo si legge e porta a ' + real.replace(/#.*/, '#…'));
     const url = base + 'pad.html' + real.slice(real.indexOf('#'));
 
+    await host.click('#b-regole'); await host.click('[data-regola=max] [data-v="4"]'); await host.click('#b-regole-ok');
     const phone = async (name) => {
       const { defaultBrowserType, ...d } = devices['iPhone 13 landscape']; const c = await prep(await browser.newContext(d)), p = await c.newPage(); watch(p, name); p.setDefaultTimeout(15000);
       await p.goto(url); await p.waitForSelector('#p-crea:not([hidden])'); await p.fill('#nome', name);
@@ -92,6 +93,11 @@ const ok = (t) => console.log(`  ok  [${mode}] ${t}`);
     await S(() => { const m = __stecchiti.match; m.target = 3; m.sim.kill(m.sim.fighters[1], 'colpo'); });
     await until(() => __stecchiti.match.phase === 'replay'); await b.click('text=Salta'); await until(() => __stecchiti.match.phase === 'final'); await a.waitForSelector('text=/Il tuo voto/'); await a.waitForSelector('text=/Torneo, partita 1 di 3/');
     await a.waitForFunction(() => JSON.parse(localStorage.getItem('stecchiti.carriera')).partite === 1); await a.click('text=Prossima partita'); await until(() => __stecchiti.match.phase === 'fight'); ok('vittoria, replay saltato, pagella e rivincita dal telefono');
+    await a.waitForFunction(() => document.getElementById('t-segnale').dataset.n); assert.ok(await S(() => [...__stecchiti.pads.values()].every((p) => Number.isFinite(p.rtt)))); ok('il telefono misura il collegamento');
+
+    await S(() => __stecchiti.match.toLobby()); await host.click('#giochi [data-g=prof]'); await a.click('text=Sono pronto'); await b.click('text=Sono pronto'); await until(() => __stecchiti.match.phase === 'fight' && __stecchiti.match.sim.fighters.some((f) => f.boss));
+    await a.waitForSelector('text=/Vite: 2/'); await S(() => { const s = __stecchiti.match.sim; s.kill(s.fighters.find((f) => f.boss), 'colpo'); }); await until(() => __stecchiti.match.phase === 'replay'); await a.click('text=Salta >> nth=0'); await a.waitForSelector('text=/Promossi/'); ok('tutti contro il Professore');
+    await a.click('text=Foto ricordo'); await a.waitForSelector('#foto img'); assert.ok(await a.evaluate(() => document.querySelector('#foto img').naturalWidth === 1080)); await a.click('#foto >> text=Chiudi'); ok('foto ricordo sul telefono');
 
     await host.reload(); await until(() => window.__stecchiti?.match.players.length === 2 && __stecchiti.match.crowd.size === 1);
     assert.equal(await S(() => __stecchiti.net.url), real); assert.equal(await S(() => __stecchiti.match.mode), 'difficile'); ok('schermo ricaricato: stesso codice, i telefoni rientrano da soli');

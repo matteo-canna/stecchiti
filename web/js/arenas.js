@@ -1,6 +1,7 @@
 // Le arene. Mondo di 1600x900 unità; y cresce verso il basso.
 // solids: blocchi pieni. plats: piattaforme sottili, si attraversano dal basso
 // (con `move` oscillano, con `crumble` si spezzano). spikes: matite appuntite.
+// Arene vive: plats con `flip` sono banchi che si ribaltano, `fans` ventilatori, `wiper` il cancellino che passa.
 // inkY: livello dell'inchiostro rosso (con `tide` va su e giù). spinners: compassi che girano.
 // rain: matite che cadono dall'alto, precedute da un avviso.
 export const W = 1600;
@@ -15,9 +16,9 @@ export const LOBBY = {
     { x: -60, y: -400, w: 60, h: 1200 }, { x: 1600, y: -400, w: 60, h: 1200 },
     { ...QR_BLOCK, qr: true },
   ],
-  plats: [{ x: 420, y: 600, w: 170 }, { x: 1010, y: 600, w: 170 }],
+  plats: [{ x: 420, y: 635, w: 170 }, { x: 1010, y: 635, w: 170 }],
   spikes: [], inkY: null,
-  spawns: [[250, 700], [1350, 700], [520, 700], [1080, 700]],
+  spawns: [[250, 700], [1350, 700], [520, 700], [1080, 700], [120, 700], [1480, 700], [390, 700], [1210, 700]],
 };
 
 // Modalità normale.
@@ -73,6 +74,18 @@ export const ARENAS = [
     spikes: [], inkY: null,
     spawns: [[190, 740], [1410, 740], [700, 580], [900, 580]],
   },
+  {
+    name: 'Banchi ballerini', theme: 'righe', hint: 'I banchi tremano, poi si ribaltano',
+    solids: [{ x: 120, y: 740, w: 260, h: 240 }, { x: 1220, y: 740, w: 260, h: 240 }, { x: 690, y: 780, w: 220, h: 200 }],
+    plats: [{ x: 430, y: 680, w: 200, flip: { every: 7, at: 3 } }, { x: 970, y: 680, w: 200, flip: { every: 7, at: 6 } }, { x: 690, y: 580, w: 220, flip: { every: 9, at: 8 } }, { x: 240, y: 560, w: 200 }, { x: 1160, y: 560, w: 200 }, { x: 680, y: 420, w: 240 }],
+    spikes: [], inkY: null, spawns: [[200, 730], [1400, 730], [310, 730], [1290, 730]],
+  },
+  {
+    name: 'Lavagna da pulire', theme: 'lavagna', hint: 'Quando passa il cancellino, salta o levati',
+    solids: [{ x: 150, y: 740, w: 1300, h: 240 }],
+    plats: [{ x: 260, y: 560, w: 230 }, { x: 1110, y: 560, w: 230 }, { x: 640, y: 470, w: 320 }],
+    spikes: [], inkY: null, wiper: { y: 740, h: 120, w: 90, every: 10, speed: 640 }, spawns: [[250, 730], [1350, 730], [600, 730], [1000, 730]],
+  },
 ];
 
 // Modalità facile: pavimento intero e muri altissimi, da qui non si cade fuori.
@@ -104,7 +117,41 @@ export const EASY = [
     plats: [{ x: 210, y: 610, w: 230 }, { x: 1160, y: 610, w: 230 }, { x: 690, y: 430, w: 220 }],
     spikes: [], inkY: null, closed: CLOSED, spawns: [[160, 770], [1440, 770], [620, 680], [980, 680]],
   },
+  {
+    name: 'Ventilatore acceso', theme: 'quadretti', hint: 'Il ventilatore ti spinge in alto', solids: [...box(780)],
+    plats: [{ x: 180, y: 590, w: 260 }, { x: 1160, y: 590, w: 260 }, { x: 380, y: 400, w: 220 }, { x: 1000, y: 400, w: 220 }],
+    fans: [{ x: 690, y: 330, w: 220, h: 450, up: 1, on: 5, off: 2.5 }],
+    spikes: [], inkY: null, closed: CLOSED, spawns: [[160, 770], [1440, 770], [500, 770], [1100, 770]],
+  },
+  {
+    name: 'Banchi ballerini', theme: 'righe', hint: 'I banchi tremano, poi si ribaltano', solids: [...box(780)],
+    plats: [{ x: 200, y: 630, w: 230, flip: { every: 8, at: 4 } }, { x: 1170, y: 630, w: 230, flip: { every: 8, at: 8 } }, { x: 660, y: 620, w: 280, flip: { every: 10, at: 6 } }, { x: 430, y: 470, w: 230 }, { x: 940, y: 470, w: 230 }],
+    spikes: [], inkY: null, closed: CLOSED, spawns: [[160, 770], [1440, 770], [560, 770], [1040, 770]],
+  },
 ];
+
+// Il Professore: un'aula chiusa, con i banchi per salirgli più in alto della testa.
+export const AULA = {
+  name: 'Aula 13', theme: 'lavagna', hint: 'Tutti contro il Professore: chi viene steso torna finché ci sono vite', solids: box(790),
+  plats: [{ x: 150, y: 640, w: 240 }, { x: 1210, y: 640, w: 240 }, { x: 460, y: 500, w: 230 }, { x: 910, y: 500, w: 230 }],
+  spikes: [], inkY: null, closed: CLOSED, prof: [1250, 780], spawns: [[160, 780], [300, 780], [440, 780], [580, 780]],
+};
+
+// Re della cattedra: conta il tempo passato, da soli, sopra la cattedra (`desk`).
+export const KING = {
+  facile: [
+    { name: 'La cattedra', theme: 'quadretti', solids: [...box(780), { x: 640, y: 660, w: 320, h: 120, desk: true }], plats: [{ x: 230, y: 620, w: 260 }, { x: 1110, y: 620, w: 260 }, { x: 440, y: 470, w: 200 }, { x: 960, y: 470, w: 200 }], spikes: [], inkY: null, closed: CLOSED, spawns: [[160, 770], [1440, 770], [340, 770], [1260, 770]] },
+    { name: 'Cattedra ventilata', theme: 'millimetrata', hint: 'Il ventilatore soffia verso la cattedra', solids: [...box(780), { x: 640, y: 560, w: 320, h: 220, desk: true }], plats: [{ x: 440, y: 640, w: 150 }, { x: 1010, y: 640, w: 150 }], fans: [{ x: 60, y: 480, w: 300, h: 300, up: 1, on: 4, off: 2 }, { x: 1240, y: 480, w: 300, h: 300, up: 1, on: 4, off: 2 }], spikes: [], inkY: null, closed: CLOSED, spawns: [[420, 770], [1180, 770], [500, 770], [1100, 770]] },
+  ],
+  normale: [
+    { name: 'Cattedra sul vuoto', theme: 'protocollo', solids: [{ x: 640, y: 640, w: 320, h: 330, desk: true }, { x: 110, y: 740, w: 320, h: 240 }, { x: 1170, y: 740, w: 320, h: 240 }], plats: [{ x: 460, y: 700, w: 150 }, { x: 990, y: 700, w: 150 }, { x: 230, y: 570, w: 220 }, { x: 1150, y: 570, w: 220 }, { x: 460, y: 440, w: 170 }, { x: 970, y: 440, w: 170 }], spikes: [], inkY: null, spawns: [[180, 730], [1420, 730], [350, 730], [1250, 730]] },
+    { name: 'Lavagna da pulire', theme: 'lavagna', hint: 'Il cancellino passa anche sulla cattedra', solids: [{ x: 160, y: 760, w: 1280, h: 220 }, { x: 650, y: 650, w: 300, h: 110, desk: true }], plats: [{ x: 230, y: 600, w: 240 }, { x: 1130, y: 600, w: 240 }], wiper: { y: 650, h: 110, w: 90, every: 11, speed: 620 }, spikes: [], inkY: null, spawns: [[240, 750], [1360, 750], [420, 750], [1180, 750]] },
+  ],
+  difficile: [
+    { name: 'Cattedra col compasso', theme: 'righe', hint: 'Il compasso passa sopra la cattedra', solids: [{ x: 630, y: 660, w: 340, h: 310, desk: true }, { x: 120, y: 740, w: 260, h: 240 }, { x: 1220, y: 740, w: 260, h: 240 }], plats: [{ x: 430, y: 700, w: 150, crumble: true }, { x: 1020, y: 700, w: 150, crumble: true }, { x: 200, y: 560, w: 200 }, { x: 1200, y: 560, w: 200 }], spinners: [{ x: 800, y: 480, len: 140, speed: 2 }], spikes: [], inkY: null, spawns: [[170, 730], [1430, 730], [310, 730], [1290, 730]] },
+    { name: 'Isola tra gli inchiostri', theme: 'millimetrata', hint: 'I banchi si ribaltano sull’inchiostro', solids: [{ x: 650, y: 640, w: 300, h: 60, desk: true }, { x: 130, y: 680, w: 230, h: 44 }, { x: 1240, y: 680, w: 230, h: 44 }], plats: [{ x: 400, y: 660, w: 200, flip: { every: 7, at: 4 } }, { x: 1000, y: 660, w: 200, flip: { every: 7, at: 7 } }, { x: 240, y: 520, w: 180 }, { x: 1180, y: 520, w: 180 }], rain: { every: 3 }, spikes: [], inkY: 840, spawns: [[180, 670], [1420, 670], [310, 670], [1290, 670]] },
+  ],
+};
 
 // Modalità difficile: meno appoggi e ostacoli nuovi.
 export const HARD = [
@@ -146,6 +193,13 @@ export const HARD = [
     spikes: [], spinners: [{ x: 800, y: 400, len: 145, speed: 2.1 }], rain: { every: 3 },
     inkY: null, spawns: [[200, 740], [1400, 740], [710, 630], [890, 630]],
   },
+  {
+    name: 'Tutto si muove', theme: 'quadretti', hint: 'Ventilatori, banchi che si ribaltano e cancellino',
+    solids: [{ x: 250, y: 740, w: 420, h: 240 }, { x: 930, y: 740, w: 420, h: 240 }],
+    plats: [{ x: 700, y: 700, w: 200, flip: { every: 6, at: 3 } }, { x: 330, y: 580, w: 200, flip: { every: 8, at: 7 } }, { x: 1070, y: 580, w: 200, flip: { every: 8, at: 4 } }, { x: 690, y: 440, w: 220 }],
+    fans: [{ x: 250, y: 560, w: 420, h: 180, up: 0, dir: 1, on: 2.5, off: 5 }, { x: 930, y: 560, w: 420, h: 180, up: 0, dir: -1, on: 2.5, off: 5 }],
+    wiper: { y: 740, h: 110, w: 90, every: 13, speed: 700 }, spikes: [], inkY: null, spawns: [[330, 730], [1270, 730], [560, 730], [1040, 730]],
+  },
 ];
 
 export const MODES = {
@@ -153,3 +207,33 @@ export const MODES = {
   normale: { name: 'Normale', note: 'Occhio al vuoto', arenas: ARENAS, suddenAt: 50, skill: 0.6 },
   difficile: { name: 'Difficile', note: 'Compassi, matite dal cielo, righelli che si spezzano', arenas: HARD, suddenAt: 38, skill: 0.85 },
 };
+
+export const fanOn = (f, time) => time % (f.on + f.off) < f.on;
+
+/** Stessa arena, più grande: serve quando si gioca in più di quattro. */
+export function enlarge(a, z) {
+  const m = (v) => Math.round(v * z), big = (o) => { const q = { ...o }; for (const k of ['x', 'y', 'w', 'h', 'len']) if (q[k] !== undefined) q[k] = m(q[k]); if (q.move) q.move = { ...q.move, dx: m(q.move.dx), dy: m(q.move.dy) }; return q; };
+  const pt = ([x, y]) => [m(x), m(y)];
+  return {
+    ...a, size: z, solids: a.solids.map(big), plats: a.plats.map(big), spikes: a.spikes.map(big), spawns: a.spawns.map(pt), inkY: a.inkY === null ? null : m(a.inkY),
+    ...(a.spinners && { spinners: a.spinners.map(big) }), ...(a.fans && { fans: a.fans.map(big) }), ...(a.wiper && { wiper: big(a.wiper) }), ...(a.prof && { prof: pt(a.prof) }),
+    ...(a.tide && { tide: { ...a.tide, amp: m(a.tide.amp) } }), ...(a.closed && { closed: { x0: m(a.closed.x0), x1: m(a.closed.x1), top: m(a.closed.top) } }),
+  };
+}
+
+/** Le partenze dell'arena più altre, le più lontane possibile, fino a otto. */
+export function spawnsFor(a) {
+  const out = a.spawns.map((p) => [...p]), z = a.size || 1, w = W * z, spots = [];
+  const inside = (x, y) => a.solids.some((s) => x + 20 > s.x && x - 20 < s.x + s.w && y > s.y + 1 && y - 92 < s.y + s.h);
+  for (const s of [...a.solids, ...a.plats.filter((p) => !p.move && !p.crumble && !p.flip)]) {
+    if (s.desk) continue; // sulla cattedra ci si arriva, non ci si nasce
+    if (a.inkY !== null && s.y > a.inkY - 40 - (a.tide?.amp || 0)) continue;
+    for (let x = Math.max(50, s.x + 30); x <= Math.min(w - 50, s.x + s.w - 30); x += 30) if (s.y > 120 && !inside(x, s.y) && !a.spikes.some((q) => x > q.x - 30 && x < q.x + q.w + 30 && Math.abs(q.y - s.y) < 80) && !(a.spinners || []).some((q) => Math.hypot(q.x - x, q.y - s.y + 45) < q.len + 70) && !(a.fans || []).some((f) => f.up && x > f.x - 20 && x < f.x + f.w + 20 && s.y > f.y && s.y <= f.y + f.h + 5)) spots.push([x, s.y - 6]);
+  }
+  while (out.length < 8 && spots.length) {
+    let best = null, bd = -1;
+    for (const p of spots) { const d = Math.min(...out.map((o) => Math.hypot(o[0] - p[0], o[1] - p[1]))); if (d > bd) { bd = d; best = p; } }
+    out.push(best);
+  }
+  return out;
+}

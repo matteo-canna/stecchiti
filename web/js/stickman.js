@@ -2,6 +2,7 @@
 import { ART } from './looks.js';
 
 const TAU = Math.PI * 2;
+const MELEE = ['spada', 'mazza', 'tridente', 'martello', 'righello'];
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -59,11 +60,11 @@ export function pose(f, time) {
   else if (!f.onGround) { h1 = [sx + F * 24, sy + (f.vy > 0 ? -14 : 8)]; h2 = [sx - F * 22, sy + (f.vy > 0 ? -12 : 10)]; }
   else { h1 = [sx + F * 15, sy + 18 + breathe]; h2 = [sx - F * 4, sy + 24 + breathe]; }
 
-  const w = f.weapon, gun = w && !['spada', 'mazza'].includes(w);
+  const w = f.weapon, gun = w && !MELEE.includes(w);
   const ax = f.aimX, ay = f.aimY, ang = Math.atan2(ay, ax);
   if (gun) {
     h1 = [sx + ax * 23, sy + ay * 23 + 1]; wAng = ang;
-    if (w !== 'pistola' && w !== 'bombe') h2 = [sx + ax * 10, sy + ay * 10 + 6];
+    if (!['pistola', 'bombe', 'boomerang', 'mine'].includes(w)) h2 = [sx + ax * 10, sy + ay * 10 + 6];
   } else if (w) { h1 = [sx + F * 19, sy + 12]; wAng = F > 0 ? -1.0 : Math.PI + 1.0; }
 
   if (a) {
@@ -71,6 +72,7 @@ export function pose(f, time) {
     if (a.m.pose === 'pugno2') h2 = [sx + ax * 35 * e, sy + ay * 35 * e + (e < 0 ? 6 : 0)];
     if (a.m.pose === 'calcio') f1 = [hx + ax * 40 * Math.max(0.1, e), hy + ay * 38 * e - 6 * e + (1 - Math.max(0, e)) * 26];
     if (a.m.pose === 'volante') { f1 = [hx + ax * 38 * Math.max(0.2, e), hy + ay * 34 * e + 8]; f2 = [hx + ax * 24, hy + ay * 24 + 16]; }
+    if (a.m.pose === 'affondo') { wAng = ang; const k = Math.max(-0.4, e); h1 = [sx + ax * (16 + 20 * k), sy + ay * (16 + 20 * k)]; h2 = [sx + ax * (4 + 20 * k), sy + ay * (4 + 20 * k) + 3]; }
     if (a.m.pose === 'fendente') {
       const m = a.m, k = a.t < m.start ? -0.25 * (a.t / m.start) : a.t < m.start + m.active ? (a.t - m.start) / m.active : 1;
       wAng = ang + F * lerp(-2.0, 0.9, k);
@@ -78,6 +80,7 @@ export function pose(f, time) {
       h2 = [sx + Math.cos(wAng) * 17, sy + Math.sin(wAng) * 17 + 3];
     }
   }
+  if (f.tele && f.tele !== 'righello') { h2 = [sx - F * 6, sy - 30 + Math.sin(time * 30) * 2]; if (f.tele === 'salto') { h1 = [sx + F * 20, sy - 20]; hy += f.onGround ? 8 : 0; } }
   if (f.blocking) { h1 = [sx + F * 19, sy - 9]; h2 = [sx + F * 15, sy + 5]; if (w) wAng = F > 0 ? -1.45 : Math.PI + 1.45; }
   if (emo === 'balla') { const b = Math.sin(et * 11); h1 = [sx + F * 22, sy - 4 - b * 22]; h2 = [sx - F * 22, sy - 4 + b * 22]; }
   else if (emo === 'ridi') { h1 = [sx + F * 9, sy + 19]; h2 = [sx + F * 3, sy + 22]; }
@@ -174,8 +177,20 @@ export function drawHat(ctx, hat, color, paper, facing, seed = 0) {
   if (hat === 14) { for (const q of [-1, 1]) poly([[q * 11, -11], [q * 21, -14], [q * 24, -28], [q * 15, -20], [q * 9, -17]], '#fff3d6'); ctx.beginPath(); ctx.arc(0, -5, 14, Math.PI, 0); ctx.closePath(); ctx.fillStyle = '#c3ccda'; ctx.fill(); ctx.stroke(); poly([[0, -19], [0, -5]], null, false); }
   if (hat === 15) { poly([[-10, -9], [-10, -17], [10, -17], [10, -9]], '#2b2b36'); poly([[-21, -19], [0, -27], [21, -19], [0, -12]], '#2b2b36'); ctx.strokeStyle = '#ffd42e'; ctx.lineWidth = 2.6; poly([[0, -20], [16, -17], [17, -5 + wav * 0.5]], null, false); }
   if (hat === 16) { ctx.lineWidth = 1.6; ctx.strokeStyle = '#0c5c33'; for (const q of [-1, 1]) for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + q * (0.3 + i * 0.34); ctx.save(); ctx.translate(Math.cos(a) * 16, Math.sin(a) * 16); ctx.rotate(a + q * 0.6 + Math.PI / 2); ctx.beginPath(); ctx.ellipse(0, 0, 6.2, 3.2, 0, 0, TAU); ctx.fillStyle = '#2fa35e'; ctx.fill(); ctx.stroke(); ctx.restore(); } }
+  if (hat === 17 || hat === 99) { ctx.lineWidth = 2.6; ctx.fillStyle = hat === 99 ? '#ffffff' : 'rgba(120,200,255,.45)'; for (const q of [-2.5, 8.5]) { ctx.beginPath(); ctx.arc(q, -1.5, 5, 0, TAU); ctx.fill(); ctx.stroke(); } poly([[-7.5, -2], [-14, -4]], null, false); }
+  if (hat === 99) { // il Professore: pelato, capelli ai lati, baffi e cravatta
+    disc(-1.5, -1.5, 1.7, color); disc(9.5, -1.5, 1.7, color);
+    ctx.lineWidth = 1.6; for (const [x, y, r] of [[-14, -3, 5], [-15, 4, 4.5], [14, -5, 3.5]]) { disc(x, y, r, '#d9dde6'); ctx.stroke(); }
+    ctx.lineWidth = 3.4; ctx.strokeStyle = '#d9dde6'; poly([[-2, 7], [3, 5], [8, 7]], null, false);
+    ctx.strokeStyle = color; ctx.lineWidth = 2; poly([[-4, -9], [1, -7]], null, false); poly([[6, -7], [11, -9]], null, false);
+    ctx.lineWidth = 1.6; poly([[-2, 15], [2, 15], [4, 30], [0, 35], [-4, 30]], '#e0263a');
+  }
   ctx.restore();
 }
+
+// Icona centrata, per regali, voti e oggetti che cadono.
+const OFF = { spada: -30, mazza: -26, tridente: -34, martello: -30, pistola: -10, pompa: -12, mitra: -10, bazooka: -8, bombe: -8, gomma: -13, colla: -12, motosega: -20, balestra: -12, laser: -12, lanciafiamme: -14, boomerang: -8 };
+export function drawIcon(ctx, kind, x, y, color, paper, k = 1) { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); drawWeapon(ctx, kind, OFF[kind] ?? 0, 0, 0, color, paper); ctx.restore(); }
 
 // Lucchetto sui cappelli ancora da sbloccare.
 export function drawLock(ctx, x, y) {
@@ -191,6 +206,15 @@ export function drawWeapon(ctx, kind, x, y, ang, color, paper) {
   const poly = (pts, fill) => { ctx.beginPath(); pts.forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo'](a, b)); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.stroke(); };
   if (kind === 'spada') { poly([[8, -4], [58, -4], [69, 0], [58, 4], [8, 4]], paper); poly([[5, -11], [9, -11], [9, 11], [5, 11]], color); poly([[-8, -2.5], [5, -2.5], [5, 2.5], [-8, 2.5]], color); }
   if (kind === 'mazza') { poly([[-9, -3], [18, -3.5], [52, -9], [60, -5], [60, 5], [52, 9], [18, 3.5], [-9, 3]], '#ffcf87'); ctx.beginPath(); ctx.moveTo(34, -1); ctx.lineTo(50, -2); ctx.stroke(); }
+  if (kind === 'righello') { poly([[-10, -6], [70, -6], [70, 6], [-10, 6]], '#ffdf4f'); ctx.lineWidth = 1.6; ctx.beginPath(); for (let i = 0; i < 12; i++) { ctx.moveTo(i * 5.6, -5); ctx.lineTo(i * 5.6, i % 3 ? -1 : 2); } ctx.stroke(); }
+  if (kind === 'tridente') { poly([[-22, -2.4], [62, -2.4], [62, 2.4], [-22, 2.4]], '#c98a4b'); ctx.lineWidth = 3.6; ctx.beginPath(); ctx.moveTo(62, -12); ctx.lineTo(62, 12); for (const q of [-12, 0, 12]) { ctx.moveTo(62, q); ctx.lineTo(q ? 82 : 90, q); } ctx.stroke(); }
+  if (kind === 'martello') { poly([[-12, -3], [44, -3], [44, 3], [-12, 3]], '#c98a4b'); poly([[40, -20], [66, -20], [66, 20], [40, 20]], '#9aa6b8'); poly([[40, -20], [66, -20], [66, -13], [40, -13]], '#d3202f'); }
+  if (kind === 'motosega') { poly([[14, -7], [58, -7], [64, 0], [58, 7], [14, 7]], '#d5dbe5'); ctx.lineWidth = 2; ctx.beginPath(); const t = (performance.now() / 40) % 6; for (let i = 0; i < 7; i++) { const q = 18 + i * 6 + t * 0.9; if (q > 57) continue; ctx.moveTo(q, -7); ctx.lineTo(q + 3, -11); ctx.moveTo(q, 7); ctx.lineTo(q - 3, 11); } ctx.stroke(); ctx.lineWidth = 3; poly([[-14, -11], [16, -11], [16, 10], [-14, 10]], '#ff8a1f'); }
+  if (kind === 'balestra') { poly([[-20, -4], [34, -4], [34, 4], [-4, 4], [-18, 11]], '#c98a4b'); ctx.beginPath(); ctx.moveTo(24, -22); ctx.quadraticCurveTo(42, 0, 24, 22); ctx.stroke(); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(24, -22); ctx.lineTo(6, 0); ctx.lineTo(24, 22); ctx.stroke(); }
+  if (kind === 'laser') { poly([[-20, -8], [24, -8], [24, 3], [2, 3], [-1, 12], [-9, 12], [-8, 3], [-20, 6]], '#8fd8ff'); poly([[24, -6], [44, -4], [44, 0], [24, 2]], '#e0263a'); ctx.beginPath(); ctx.moveTo(-10, -13); ctx.lineTo(12, -13); ctx.stroke(); }
+  if (kind === 'lanciafiamme') { poly([[-20, -7], [30, -7], [30, 1], [4, 1], [2, 11], [-6, 11], [-6, 1], [-20, 1]], '#9aa6b8'); poly([[-12, 1], [-26, 1], [-26, 16], [-12, 16]], '#e0263a'); poly([[30, -9], [42, -6], [42, 0], [30, 3]], color); ctx.beginPath(); ctx.arc(47, -4, 4, 0, TAU); ctx.fillStyle = '#ffb400'; ctx.fill(); }
+  if (kind === 'boomerang') poly([[-14, 10], [6, -14], [14, -13], [16, -6], [34, 12], [27, 16], [8, 0], [-7, 15]], '#ffb347');
+  if (kind === 'mine') { poly([[-15, 5], [15, 5], [11, -5], [-11, -5]], '#8a93a6'); ctx.beginPath(); ctx.arc(0, -7, 4.5, 0, TAU); ctx.fillStyle = '#e0263a'; ctx.fill(); ctx.stroke(); }
   if (kind === 'pistola') { poly([[-4, -10], [26, -10], [26, -2], [6, -2], [3, 9], [-6, 8]], paper); }
   if (kind === 'pompa') { poly([[-20, -3], [-4, -8], [44, -8], [44, -2], [0, -1], [-19, 8]], paper); poly([[16, -2], [32, -2], [32, 4], [16, 4]], color); }
   if (kind === 'mitra') { poly([[-20, -8], [30, -8], [30, -1], [14, -1], [17, 13], [9, 13], [6, -1], [0, 8], [-6, 7], [-4, -1], [-20, 2]], paper); ctx.beginPath(); ctx.moveTo(30, -5); ctx.lineTo(42, -5); ctx.stroke(); }

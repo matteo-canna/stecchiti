@@ -1,12 +1,20 @@
 // Regia della partita: posti, fasi (lobby, conto alla rovescia, lotta, fine round, finale), punteggio.
-import { MODES, LOBBY } from './arenas.js';
+import { MODES, LOBBY, KING, AULA, enlarge } from './arenas.js';
+import { Boss, PROF, BOSS_SLOT, BOSS_K, bossHp } from './boss.js';
 import { Sim, DT, WEAPON_KINDS, MUTATORS } from './sim.js';
 import { Bot } from './bot.js';
-import { INKS, HATS, BOT_NAMES, LESSONS } from './looks.js';
+import { INKS, HATS, BOTS, LESSONS } from './looks.js';
 import { Recorder, Replay } from './replay.js';
 import { newStats, record, pagella } from './pagella.js';
 
-export const MAX_PLAYERS = 4;
+export const MAX_PLAYERS = 8;
+// Che cosa si gioca.
+export const GIOCHI = {
+  botte: { name: 'Botte', note: 'Vince il round chi resta in piedi' },
+  cattedra: { name: 'Re della cattedra', note: 'Conta il tempo passato da soli sopra la cattedra' },
+  prof: { name: 'Il Professore', note: 'Tutti insieme contro un omino gigante' },
+};
+export const KING_GOAL = { 3: 15, 5: 25, 10: 45 }; // secondi sulla cattedra
 export const BALLOT = { first: 3, open: 6, gap: 5 }; // secondi: primo voto, durata, attesa tra un voto e l'altro
 
 export class Match {
@@ -18,6 +26,7 @@ export class Match {
     this.mode = 'normale';
     this.custom = []; // arene disegnate da chi gioca
     this.teams = false; this.crazy = true; this.replays = true;
+    this.gioco = 'botte'; this.max = MAX_PLAYERS; this.prof = null; this.bossWon = null;
     this.tour = 0; // partite del torneo (0: nessun torneo)
     this.mut = 0; this.picked = []; this.mutBag = []; // mutatori: 0 no, 1 a sorpresa, 2 scelti
     this.crowd = new Set(); this.ballot = null; this.ballotT = 0; this.ballotN = 0; // pubblico e votazioni
@@ -27,7 +36,15 @@ export class Match {
     this.toLobby();
   }
 
-  get rules() { return this.mode === 'mie' && this.custom.length ? { ...MODES.normale, arenas: this.custom } : MODES[this.mode] || MODES.normale; }
+  get coop() { return this.gioco === 'prof'; }
+  get goal() { return this.gioco === 'cattedra' ? KING_GOAL[this.target] : this.target; }
+  get rules() {
+    const M = MODES[this.mode] || MODES.normale, k = MODES[this.mode] ? this.mode : 'normale';
+    if (this.gioco === 'cattedra') return { ...M, arenas: KING[k], suddenAt: 1e9 };
+    if (this.gioco === 'prof') return { ...M, arenas: [AULA], suddenAt: 1e9 };
+    return this.arenaRules;
+  }
+  get arenaRules() { return this.mode === 'mie' && this.custom.length ? { ...MODES.normale, arenas: this.custom } : MODES[this.mode] || MODES.normale; }
 
   // --- squadre
   setTeams(on) {
@@ -39,16 +56,16 @@ export class Match {
   swapTeam(slot) { const p = this.get(slot); if (p && this.teams && this.phase === 'lobby') { p.team = 1 - p.team; this.syncTeams(); } }
   syncTeams() { for (const p of this.players) { const f = this.sim.fighters.find((g) => g.slot === p.slot); if (f) f.team = p.team; } this.onPlayers(); }
   smallTeam() { const n = [0, 1].map((t) => this.players.filter((p) => p.team === t).length); return n[1] < n[0] ? 1 : 0; }
-  canStart() { const on = this.active(); return on.length >= 2 && (!this.teams || (on.some((p) => p.team === 0) && on.some((p) => p.team === 1))); }
-  isWinner(slot) { const p = this.get(slot); return this.winner !== null && this.winner !== undefined && !!p && (p.slot === this.winner || (this.teams && p.team === this.winTeam)); }
-  isChamp(p) { return this.champion !== null && this.champion !== undefined && (p.slot === this.champion || (this.teams && p.team === this.winTeam)); }
+  canStart() { const on = this.active(); if (this.coop) return on.length >= 1; return on.length >= 2 && (!this.teams || (on.some((p) => p.team === 0) && on.some((p) => p.team === 1))); }
+  isWinner(slot) { if (this.coop) return slot === BOSS_SLOT ? this.bossWon === false : this.bossWon === true; const p = this.get(slot); return this.winner !== null && this.winner !== undefined && !!p && (p.slot === this.winner || (this.teams && p.team === this.winTeam)); }
+  isChamp(p) { if (this.coop) return this.bossWon === true; return this.champion !== null && this.champion !== undefined && (p.slot === this.champion || (this.teams && p.team === this.winTeam)); }
 
   // --- pausa
   pause(name) { if (this.paused || !['count', 'fight', 'end', 'replay'].includes(this.phase)) return; this.paused = { name }; this.onPlayers(); }
   resume() { if (!this.paused) return; this.paused = null; this.wait = 1; this.applyInputs(); this.onPlayers(); }
 
-  get(slot) { return this.players.find((p) => p.slot === slot); }
-  freeSlot() { for (let i = 0; i < MAX_PLAYERS; i++) if (!this.get(i)) return i; return -1; }
+  get(slot) { return slot === BOSS_SLOT ? this.prof : this.players.find((p) => p.slot === slot); }
+  freeSlot() { for (let i = 0; i < this.max; i++) if (!this.get(i)) return i; return -1; }
 
   freeInk(want, exceptSlot = -1) {
     const used = new Set(this.players.filter((p) => p.slot !== exceptSlot).map((p) => p.ink));
@@ -57,7 +74,7 @@ export class Match {
   }
 
   // Un telefono ha sempre la precedenza su un bot.
-  add({ type, name, ink, hat, art = null, pid = null }) {
+  add({ type, name, ink, hat, art = null, pid = null, char }) {
     let slot = this.freeSlot();
     if (slot < 0 && type !== 'bot') {
       const bot = this.players.find((p) => p.type === 'bot');
@@ -67,7 +84,7 @@ export class Match {
     const p = {
       slot, type, pid, name, ink: this.freeInk(ink), hat: hat || 0, art, wins: 0, kos: 0, fury: 0, st: newStats(), learned: new Set(),
       team: this.teams ? this.smallTeam() : null,
-      ready: type !== 'phone', connected: true, bot: type === 'bot' ? new Bot(slot, this.rng) : null,
+      ready: type !== 'phone', connected: true, bot: type === 'bot' ? new Bot(slot, this.rng, char) : null,
     };
     if (this.teams) p.wins = this.players.find((q) => q.team === p.team)?.wins ?? 0;
     this.players.push(p);
@@ -79,7 +96,8 @@ export class Match {
 
   addBot() {
     const used = new Set(this.players.map((p) => p.name));
-    return this.add({ type: 'bot', name: BOT_NAMES.find((n) => !used.has(n)) || 'Bot', ink: Math.floor(this.rng() * INKS.length), hat: 1 + Math.floor(this.rng() * (HATS.length - 1)) });
+    const b = BOTS.find((q) => !used.has(q.name)) || { name: 'Bot', char: 'para' };
+    return this.add({ type: 'bot', name: b.name, char: b.char, ink: Math.floor(this.rng() * INKS.length), hat: 1 + Math.floor(this.rng() * (HATS.length - 1)) });
   }
 
   remove(slot) {
@@ -112,7 +130,7 @@ export class Match {
   start() {
     if (!this.canStart()) return false;
     for (const p of this.players) { p.wins = 0; p.kos = 0; p.fury = 0; p.st = newStats(); }
-    this.grades = null; this.mutBag = [];
+    this.grades = null; this.mutBag = []; this.bossWon = null; this.prof = null;
     this.id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
     this.round = 0; this.bag = []; this.last = null; this.champion = null;
     if (this.first !== undefined && this.rules.arenas[this.first]) { this.bag = [this.first]; } // arena appena disegnata
@@ -135,10 +153,17 @@ export class Match {
     this.round++;
     this.winner = null;
     this.winTeam = null; this.view = this.replay = null;
-    this.sim = new Sim(R.arenas[this.last] || R.arenas[0], { rng: this.rng, suddenAt: R.suddenAt, crazy: this.crazy, mut: this.roundMuts() });
+    const n = this.players.length, A = R.arenas[this.last] || R.arenas[0], king = this.gioco === 'cattedra', D = PROF[this.mode] || PROF.normale;
+    this.sim = new Sim(n > 4 ? enlarge(A, n > 6 ? 1.35 : 1.22) : A, {
+      ...(king && { king, respawn: 2.2 }), ...(this.coop && { respawn: 3, lives: n + D.lives }), rng: this.rng, suddenAt: R.suddenAt, crazy: this.crazy, mut: this.roundMuts() });
     this.ballot = null; this.ballotT = BALLOT.first;
     this.rec = new Recorder(this.sim);
-    for (const p of this.players) { const f = this.sim.addFighter(p.slot); f.team = p.team; f.fury = p.fury; }
+    for (const p of this.players) { const f = this.sim.addFighter(p.slot); f.team = this.coop ? 0 : p.team; f.fury = p.fury; }
+    if (this.coop) {
+      this.prof = { slot: BOSS_SLOT, name: 'Il Professore', type: 'boss', color: { ink: '#3a3f52', chalk: '#ffe6a8' }, hat: 99, art: null, team: null, connected: true, wins: 0, kos: 0, fury: 0, st: newStats() };
+      const b = this.sim.addFighter(BOSS_SLOT, { K: BOSS_K, hp: bossHp(n, D), boss: true }); b.team = 1; b.weapon = { kind: 'righello', ammo: 1e9 };
+      this.boss = new Boss(this.rng, D);
+    }
     for (let i = 0; i < 12; i++) this.sim.step(); // appoggia tutti a terra
     this.sim.drain();
     this.setPhase('count', 2.6);
@@ -182,8 +207,25 @@ export class Match {
     if (top > 0) this.sim.gift(b.o[win[Math.floor(this.rng() * win.length)]]);
   }
 
+  /** Finito? null se si continua, altrimenti { slot, team } di chi ha vinto (slot null: nessuno). */
+  over() {
+    const F = this.sim.fighters, a = this.sim.alive();
+    if (this.coop) {
+      if (!F.some((f) => f.boss && f.alive)) return { slot: this.players[0]?.slot ?? null, team: 0, boss: true };
+      return F.some((f) => !f.boss && (f.alive || f.back)) ? null : { slot: BOSS_SLOT, team: 1, boss: false };
+    }
+    if (this.gioco === 'cattedra') {
+      if (new Set(F.map((f) => f.team ?? 's' + f.slot)).size <= 1) return { slot: F[0]?.slot ?? null, team: F[0]?.team ?? null };
+      const w = this.players.filter((p) => p.wins >= this.goal).sort((x, y) => this.kingTime(y) - this.kingTime(x))[0];
+      return w ? { slot: w.slot, team: w.team } : null;
+    }
+    return new Set(a.map((f) => f.team ?? 's' + f.slot)).size <= 1 ? { slot: a[0]?.slot ?? null, team: a[0]?.team ?? null } : null;
+  }
+  /** Secondi sulla cattedra: in squadra si sommano. */
+  kingTime(p) { return this.sim.fighters.filter((f) => f.slot === p.slot || (p.team !== null && f.team === p.team)).reduce((n, f) => n + f.king, 0); }
+
   toLobby() {
-    this.ballot = null;
+    this.ballot = null; this.prof = null; this.bossWon = null;
     this.view = this.replay = null; this.rec = null;
     this.sim = new Sim(LOBBY, { rng: this.rng, lobby: true, crazy: this.crazy });
     for (const p of [...this.players]) if (!p.connected) this.players = this.players.filter((q) => q !== p);
@@ -212,11 +254,13 @@ export class Match {
       if (this.t <= 0) { this.setPhase('fight', 0); this.applyInputs(); this.onEvent({ type: 'go' }); }
     } else if (this.phase === 'fight') {
       this.stepBallot();
-      const alive = this.sim.alive();
-      if (new Set(alive.map((f) => f.team ?? 'da solo ' + f.slot)).size <= 1) {
-        this.winner = alive.length ? alive[0].slot : null;
-        this.winTeam = alive.length ? alive[0].team : null;
-        for (const p of this.players) if (this.isWinner(p.slot)) { p.wins++; if (p.wins >= this.target) this.champion ??= p.slot; }
+      if (this.gioco === 'cattedra') for (const p of this.players) p.wins = Math.floor(this.kingTime(p));
+      const o = this.over();
+      if (o) {
+        this.winner = o.slot; this.winTeam = o.team;
+        if (this.coop) { this.bossWon = o.boss; this.champion = o.slot; }
+        else if (this.gioco === 'cattedra') { this.champion = o.slot; for (const p of this.players) if (p.team === null || p.team !== o.team) p.wins = Math.min(p.wins, this.goal - (p.slot === o.slot ? 0 : 1)); }
+        else for (const p of this.players) if (this.isWinner(p.slot)) { p.wins++; if (p.wins >= this.target) this.champion ??= p.slot; }
         this.ballot = null;
         this.setPhase('end', this.replays && this.rec.ko ? 2.5 : 3.4);
         this.slow = 0.28;
@@ -243,8 +287,9 @@ export class Match {
   closeRound() {
     this.view = this.replay = null;
     for (const f of this.sim.fighters) { const p = this.get(f.slot); if (p) p.fury = f.fury; } // la Furia passa al round dopo
+    if (!this.players.length) return this.toLobby();
     if (this.champion !== null && this.get(this.champion)) {
-      this.grades = pagella(this.players.map((p) => ({ slot: p.slot, wins: p.wins, kos: p.kos, st: p.st, champ: this.isChamp(p) })), this.target);
+      this.grades = pagella(this.players.map((p) => ({ slot: p.slot, wins: this.coop ? +!!this.bossWon : p.wins, kos: p.kos, st: p.st, champ: this.isChamp(p) })), this.coop ? 1 : this.goal);
       this.setPhase('final', 0);
     } else this.nextRound();
   }
@@ -254,10 +299,11 @@ export class Match {
       if (p.bot && this.phase === 'fight') { const i = p.bot.think(this.sim, DT, this.rules.skill); this.sim.setInput(p.slot, i.x, i.y, i.held, true); if (i.dash) this.sim.fighters.find((f) => f.slot === p.slot).wantDash = i.dash; }
       if (!p.connected || (p.bot && this.phase !== 'fight')) this.sim.setInput(p.slot, 0, 0, 0);
     }
+    if (this.coop && this.boss && this.phase === 'fight') this.boss.think(this.sim, DT);
     this.sim.step();
     const events = this.sim.drain();
     if (this.phase === 'fight' || this.phase === 'end') {
-      const over = this.phase === 'fight' && new Set(this.sim.alive().map((f) => f.team ?? 'da solo ' + f.slot)).size <= 1;
+      const over = this.phase === 'fight' && !!this.over();
       this.rec.push(events, over ? [...events].reverse().find((e) => e.type === 'ko') : null);
     }
     for (const e of events) {

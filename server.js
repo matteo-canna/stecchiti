@@ -47,7 +47,7 @@ export function createServer() {
     } catch { res.writeHead(404).end('Non trovato'); }
   });
 
-  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 8192 });
+  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 65536 }); // lo schermo manda anche la foto ricordo; ai telefoni bastano 8 KB
   const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(typeof o === 'string' ? o : JSON.stringify(o)); };
 
   wss.on('connection', (ws, req) => {
@@ -84,7 +84,7 @@ export function createServer() {
       let budget = 240, t = Date.now();
       ws.on('message', (raw) => {
         const now = Date.now(); budget = Math.min(240, budget + ((now - t) / 1000) * 120); t = now;
-        if (budget < 1) return; budget--;
+        if (budget < 1 || raw.length > 8192) return; budget--;
         let d; try { d = JSON.parse(raw); } catch { return; }
         send(room.host, { c: id, e: 'msg', d });
       });

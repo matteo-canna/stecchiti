@@ -1,14 +1,14 @@
 // Disposizione dei comandi sul telefono: calcolo puro, così si può verificare su tanti schermi.
 import { BTN } from './sim.js';
 
-export const DEFAULTS = { sens: 50, size: 50, dist: 50, swap: false, vibe: true };
+export const DEFAULTS = { sens: 50, size: 50, dist: 50, swap: false, vibe: true, suoni: true };
 const pct = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(100, v)) / 100 : 0.5);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const MIN_GAP = 18; // aria minima tra due pulsanti, in pixel
 
 export function cleanCfg(c) {
   const o = { ...DEFAULTS, ...(c && typeof c === 'object' ? c : {}) };
-  return { sens: Math.round(pct(o.sens) * 100), size: Math.round(pct(o.size) * 100), dist: Math.round(pct(o.dist) * 100), swap: o.swap === true, vibe: o.vibe !== false };
+  return { sens: Math.round(pct(o.sens) * 100), size: Math.round(pct(o.size) * 100), dist: Math.round(pct(o.dist) * 100), swap: o.swap === true, vibe: o.vibe !== false, suoni: o.suoni !== false };
 }
 
 /** Colpisci e Salta, i più usati, stanno grandi in basso dove riposa il pollice; Para e Lancia sopra. */

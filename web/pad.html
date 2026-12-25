@@ -52,17 +52,18 @@
       <label for="i-size">Grandezza dei pulsanti</label><input type="range" id="i-size" min="0" max="100" step="5">
       <label for="i-dist">Distanza tra i pulsanti</label><input type="range" id="i-dist" min="0" max="100" step="5">
     </div>
-    <div class="prova"><canvas id="mini" role="img" aria-label="Anteprima dei comandi"></canvas><p>L’anello è quanto devi spostare il pollice per correre al massimo.</p>
-      <div class="fine"><label class="spunta" id="l-vibe"><input type="checkbox" id="i-vibe"> Vibrazione</label><button type="button" class="btn" id="i-reset">Ripristina</button></div></div>
+    <div class="prova"><canvas id="mini" role="img" aria-label="Anteprima dei comandi"></canvas><p>L’anello è quanto devi spostare il pollice per correre al massimo. <span id="i-rtt"></span></p>
+      <div class="fine"><label class="spunta" id="l-vibe"><input type="checkbox" id="i-vibe"> Vibrazione</label><label class="spunta"><input type="checkbox" id="i-suoni"> Suoni</label><button type="button" class="btn" id="i-reset">Ripristina</button></div></div>
   </form>
 </div>
 <div id="comandi" hidden>
   <canvas id="tasti"></canvas>
-  <div class="testa"><span class="nome" id="t-nome"></span><div class="barre"><div class="vita" role="img" aria-label="Vita"><i id="t-vita"></i></div><div class="vita furia" id="b-furia" role="img" aria-label="Furia"><i id="t-furia"></i></div></div><span id="t-vit"></span><span class="arma" id="t-arma"></span><button id="b-pausa" aria-label="Pausa" hidden><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg></button><button id="b-imp" aria-label="Impostazioni"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.8"/><circle cx="8" cy="17" r="2.8"/></svg></button></div>
+  <div class="testa"><span class="nome" id="t-nome"></span><div class="barre"><div class="vita" role="img" aria-label="Vita"><i id="t-vita"></i></div><div class="vita furia" id="b-furia" role="img" aria-label="Furia"><i id="t-furia"></i></div></div><span id="t-vit"></span><span class="arma" id="t-arma"></span><span class="segnale" id="t-segnale" role="img" aria-label="Collegamento"><i></i><i></i><i></i></span><button id="b-pausa" aria-label="Pausa" hidden><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg></button><button id="b-imp" aria-label="Impostazioni"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.8"/><circle cx="8" cy="17" r="2.8"/></svg></button></div>
   <div id="bordi" aria-hidden="true"></div>
   <div id="mezzo"><div id="centro"></div><p id="prova" role="status" hidden></p></div>
   <div id="emo" hidden><div id="emo-menu" role="group" aria-label="Provocazioni" hidden></div><button id="b-emo" aria-label="Provoca" aria-expanded="false"><svg viewBox="0 0 32 32" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="12"/><path d="M8.5 13l3-2.6 3 2.6M17.5 13l3-2.6 3 2.6M9.5 17.5h13a6.5 6.5 0 0 1-13 0z"/></svg></button></div>
 </div>
+<div class="foto" id="foto" role="dialog" aria-label="Foto ricordo" hidden></div>
 <div class="velo" id="velo" role="status"><h2 id="v-t">Mi collego…</h2><p id="v-p"></p><button class="btn" id="v-b" hidden>Scrivi un altro codice</button></div>
 <script type="module" src="js/pad.js"></script>
 </body>

@@ -1,9 +1,10 @@
 // Telefono: crea l'omino e fa da controller.
 import { createPad, cleanCode, newId } from './net.js';
 import { INKS, HATS, FREE_HATS, EMOTES, LESSONS, TEAMS, ART, cleanName, cleanArt } from './looks.js';
-import { pose, drawPose, drawHat, drawArt, drawWeapon, drawLock } from './stickman.js';
+import { pose, drawPose, drawHat, drawArt, drawIcon, drawLock } from './stickman.js';
 import { BTN, WEAPONS, ITEMS } from './sim.js';
 import { cleanCareer, addMatch, unlocked, progress } from './carriera.js';
+import { showFoto } from './foto.js';
 import { layout, pick, slide, onStickSide, cleanCfg } from './padlayout.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,7 +29,7 @@ function connect(code) {
       if (s === 'errore') veil('Non riesco a collegarmi', 'Metti telefono e computer sulla stessa rete Wi-Fi. Riprovo da solo.', true);
       if (s === 'dentro') { reset(); veil(''); if (watching) net.send({ t: 'guarda' }); else if (joined) rejoin(); else if (wantBack) net.send({ t: 'join', pid, back: true }); else form(); }
     },
-    onMsg,
+    onMsg, onRtt: paintSignal,
   });
 }
 const rejoin = () => net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat: me.hat, art: me.art });
@@ -39,12 +40,13 @@ function onMsg(m) {
   if (m.t === 'fuori') { wantBack = false; form(); }
   if (m.t === 'pieno') { setFull(true); }
   if (m.t === 'pubblico' && watching) { crowd = m; paintCrowd(); }
-  if (m.t === 'buzz') { buzz(Math.min(400, m.ms | 0)); flash = 1; }
+  if (m.t === 'buzz') { buzz(Math.min(400, m.ms | 0)); feel(m.k); }
+  if (m.t === 'foto' && m.d) showFoto($('foto'), m.d);
   if (m.t === 'stato') {
     if (setOpen && st?.fase === 'lobby' && m.fase !== 'lobby') closeSettings(); // si comincia!
     st = m; used = (m.used || []).filter((i) => i !== m.ink);
     if (!joined) { joined = true; wantBack = true; if (!editing && !setOpen) { show('comandi'); resizePad(); } }
-    watching = false; if (m.fine) endMatch(m.fine);
+    watching = false; if (m.fase !== 'final' && !$('foto').hidden) { $('foto').hidden = true; $('foto').replaceChildren(); } if (m.fine) endMatch(m.fine);
     me.ink = m.ink; me.hat = m.hat; me.name = m.nome;
     if (editing && m.fase !== 'lobby') { editing = false; me.art = mine; show('comandi'); resizePad(); }
     paintState();
@@ -74,7 +76,7 @@ function ballotButtons(urna) {
   return urna.o.map((k, i) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'voto', onclick: () => net.send({ t: 'voto', id: urna.id, i }) }), c = Object.assign(document.createElement('canvas'), { width: 192, height: 120 });
     b.setAttribute('aria-pressed', urna.m === i); const x = c.getContext('2d'); x.setTransform(2, 0, 0, 2, 48 * 2, 34 * 2); x.scale(1, 1);
-    drawWeapon(x, k, ITEMS[k] || k === 'matite' ? 0 : { gomma: -13, colla: -12, pistola: -10, bombe: -8, pompa: -12, mitra: -10, bazooka: -8 }[k] ?? -28, 0, 0, '#222736', '#fbfdff');
+    drawIcon(x, k, 0, 0, '#222736', '#fbfdff');
     b.append(c, Object.assign(document.createElement('span'), { textContent: giftName(k) })); return b;
   });
 }
@@ -109,7 +111,7 @@ $('f-crea').onsubmit = (e) => {
   if (full && !editing) return watch();
   me.name = cleanName($('nome').value);
   if (!me.name) { $('nota').textContent = 'Scrivi un nome.'; $('nome').focus(); return; }
-  $('nome').blur(); store.set('me', JSON.stringify(me)); editing = false; joined = false;
+  unlockSound(); $('nome').blur(); store.set('me', JSON.stringify(me)); editing = false; joined = false;
   net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat: me.hat, art: me.art });
   document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
   navigator.wakeLock?.request('screen').catch(() => {});
@@ -133,6 +135,29 @@ let PW = 1, PH = 1, D = 1, flash = 0, geo = null;
 const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, fingers = new Map();
 let lastSent = '', lastT = 0;
 let cfg = cleanCfg(null); try { cfg = cleanCfg(JSON.parse(store.get('comandi'))); } catch { /* valori di partenza */ }
+// Colpi e Furia si sentono e si vedono anche sul telefono: gli iPhone non vibrano dal browser.
+let ac = null, tint = '255,255,255';
+function unlockSound() { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch { /* niente audio */ } }
+addEventListener('pointerdown', unlockSound);
+function beep(type, a, b, dur, gain, wait = 0) {
+  if (!cfg.suoni || ac?.state !== 'running') return;
+  const t = ac.currentTime + wait, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + dur);
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function feel(k) {
+  if (k === 'carica') return beep('square', 700, 1200, 0.08, 0.06);
+  flash = k === 'ko' ? 1.6 : 1; tint = { furia: '255,212,46', parata: '90,220,255', ko: '20,20,30' }[k] || '255,255,255';
+  if (k === 'colpo') beep('sine', 190, 60, 0.12, 0.5);
+  if (k === 'ko') { beep('sawtooth', 420, 60, 0.5, 0.25); flash = 2; }
+  if (k === 'parata') beep('triangle', 1200, 1900, 0.16, 0.25);
+  if (k === 'furia') [330, 440, 660].forEach((n, i) => beep('sawtooth', n, n * 1.02, 0.14, 0.16, i * 0.08));
+}
+// Tacche del segnale: ritardo tra telefono e schermo, andata e ritorno.
+let rtt = null;
+function paintSignal(ms) {
+  rtt = ms; const n = ms < 70 ? 3 : ms < 170 ? 2 : 1, el = $('t-segnale'), word = ['', 'lento', 'discreto', 'ottimo'][n];
+  el.dataset.n = n; el.setAttribute('aria-label', `Collegamento ${word}, ${ms} millisecondi`); $('i-rtt').textContent = `Collegamento ${word}: ${ms} ms.${n === 1 ? ' Avvicinati al Wi-Fi.' : ''}`;
+}
 const buzz = (ms) => { if (cfg.vibe) try { navigator.vibrate?.(ms); } catch { /* non disponibile */ } };
 
 // Margini del telefono (tacca, barra in basso).
@@ -182,7 +207,7 @@ function sendInput() {
 function drawPad() {
   if (!geo) return;
   cx.setTransform(D, 0, 0, D, 0, 0); cx.clearRect(0, 0, PW, PH);
-  if (flash > 0) { cx.fillStyle = `rgba(255,255,255,${flash * 0.35})`; cx.fillRect(0, 0, PW, PH); flash = Math.max(0, flash - 0.08); }
+  if (flash > 0) { cx.fillStyle = `rgba(${tint},${Math.min(0.6, flash * 0.38)})`; cx.fillRect(0, 0, PW, PH); flash = Math.max(0, flash - 0.08); }
   drawControls(cx, geo, INKS[me.ink].ink, held(), stick, !!st?.arma, st?.furia >= 100 && !st.arma);
 }
 // I due pulsanti principali sono pieni, gli altri due solo contorno; premuti si ingrandiscono.
@@ -225,10 +250,11 @@ const learned = store.get('imparato') === '1';
 function paintState() {
   const col = INKS[me.ink].ink; $('comandi').style.setProperty('--c', col);
   $('t-nome').textContent = me.name; $('t-vita').style.transform = `scaleX(${st.hp / 100})`;
-  $('t-vit').textContent = st.fase === 'lobby' ? '' : `${st.vit} ${st.vit === 1 ? 'punto' : 'punti'}`;
+  $('t-vit').textContent = st.vit;
   $('t-arma').textContent = st.arma ? `${WEAPONS[st.arma]?.name ?? ''} ×${st.colpi}` : 'Mani nude';
   $('t-furia').style.transform = `scaleX(${st.furia / 100})`; $('b-furia').classList.toggle('piena', st.furia >= 100);
   $('b-pausa').hidden = !['count', 'fight', 'end', 'replay'].includes(st.fase) || st.pausa !== null;
+  $('comandi').classList.toggle('finita', st.fase === 'final');
   const canEmo = st.pausa === null && st.vivo && ['lobby', 'fight', 'end', 'final'].includes(st.fase); $('emo').hidden = !canEmo; if (!canEmo) emoMenu(false);
   if (st.fase !== 'final' && st.fase !== 'lobby') fresh = [];
   // Le mosse da provare in classe, finché non le ha fatte tutte una volta.
@@ -236,7 +262,7 @@ function paintState() {
   const teach = st.fase === 'lobby' && !st.pronto && (!learned || done), tip = teach ? (done ? 'Le sai tutte!' : `Prova ${st.prova + 1} di ${LESSONS.length}: ${LESSONS[st.prova].text}`)
     : st.fase === 'fight' && st.vivo && st.furia >= 100 ? (st.arma ? 'Furia pronta! Lancia l’arma: funziona solo a mani nude' : '') : '';
   $('prova').hidden = !tip || st.pausa !== null; $('prova').textContent = tip;
-  const key = [st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, st.vivo, st.n, st.vince, st.io, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth].join();
+  const key = [st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, st.vivo, st.n, st.esito, st.torna, st.servono, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth].join();
   if (key === centerKey) return; centerKey = key;
   const box = $('centro'), els = [];
   const btn = (t, f, cl = '') => { const b = Object.assign(document.createElement('button'), { textContent: t, className: cl, onclick: f }); els.push(b); };
@@ -245,10 +271,11 @@ function paintState() {
   if (st.pausa !== null) { p(st.pausa ? `Pausa chiesta da ${st.pausa}` : 'Pausa'); btn('Riprendi', () => net.send({ t: 'pausa', v: false })); btn('Torna in classe', () => net.send({ t: 'classe' }), 'piano'); }
   else if (st.fase === 'lobby') {
     if (innerHeight > innerWidth) p('Gira il telefono: in orizzontale si gioca più comodi');
-    if (st.pronto) { p(st.n < 2 ? 'Pronto! Serve almeno un altro giocatore' : 'Pronto! Aspetto gli altri'); btn('Aspetta, non ancora', () => net.send({ t: 'pronto', v: false }), 'piano'); }
+    if (st.pronto) { p(st.n < st.servono ? 'Pronto! Serve almeno un altro giocatore' : 'Pronto! Aspetto gli altri'); btn('Aspetta, non ancora', () => net.send({ t: 'pronto', v: false }), 'piano'); }
     else { btn('Sono pronto', () => net.send({ t: 'pronto', v: true })); btn('Cambia omino', () => { editing = true; $('nome').value = me.name; $('b-entra').textContent = 'Salva'; mine = me.art; show('p-crea'); paintForm(); }, 'piano'); team(); }
-  } else if (st.fase === 'final') { p(`${st.io ? (st.squadra !== null ? 'Avete vinto voi!' : 'Hai vinto tu!') : `Vince ${st.vince}.`}${st.voto ? ` Il tuo voto: ${st.voto.v}, «${st.voto.t}»` : ''}`); if (fresh.length) p(`${fresh.length > 1 ? 'Nuovi cappelli' : 'Nuovo cappello'}: ${fresh.map((i) => HATS[i].name).join(', ')}. ${fresh.length > 1 ? 'Li' : 'Lo'} trovi in «Cambia omino»`); else if (st.serie) p(st.serie); btn(st.ancora || 'Rivincita', () => net.send({ t: 'ancora' })); btn('Torna in classe', () => net.send({ t: 'classe' }), 'piano'); }
+  } else if (st.fase === 'final') { p(`${st.esito}${st.voto ? ` Il tuo voto: ${st.voto.v}, «${st.voto.t}»` : ''}`); if (fresh.length) p(`${fresh.length > 1 ? 'Nuovi cappelli' : 'Nuovo cappello'}: ${fresh.map((i) => HATS[i].name).join(', ')}. ${fresh.length > 1 ? 'Li' : 'Lo'} trovi in «Cambia omino»`); else if (st.serie) p(st.serie); btn(st.ancora || 'Rivincita', () => net.send({ t: 'ancora' })); btn('Foto ricordo', () => net.send({ t: 'foto' }), 'piano'); btn('Torna in classe', () => net.send({ t: 'classe' }), 'piano'); }
   else if (st.fase === 'replay') { p('Guarda il replay'); btn('Salta', () => net.send({ t: 'salta' }), 'piano'); }
+  else if (!st.vivo && st.torna) p('Stecchito! Torni tra un attimo');
   else if (!st.vivo && st.urna) { p(st.urna.m === null ? 'Stecchito! Intanto vota: cosa cade?' : 'Votato!'); const d = Object.assign(document.createElement('div'), { className: 'urna' }); d.append(...ballotButtons(st.urna)); els.push(d); }
   else if (!st.vivo) p(st.fase === 'fight' ? 'Stecchito! Tra poco voti cosa far cadere' : 'Stecchito! Aspetta il prossimo round');
   else if (st.fase === 'count') p('Guarda lo schermo grande');
@@ -293,7 +320,7 @@ $('d-fatto').onclick = () => { me.art = cleanArt(art); show('p-crea'); paintForm
 let setOpen = false;
 function openSettings() {
   reset(); sendInput(); setOpen = true;
-  $('i-sens').value = cfg.sens; $('i-size').value = cfg.size; $('i-dist').value = cfg.dist; $('i-vibe').checked = cfg.vibe;
+  $('i-sens').value = cfg.sens; $('i-size').value = cfg.size; $('i-dist').value = cfg.dist; $('i-vibe').checked = cfg.vibe; $('i-suoni').checked = cfg.suoni;
   $('l-vibe').hidden = !navigator.vibrate; show('p-imp'); paintSettings();
 }
 function closeSettings() { setOpen = false; show('comandi'); resizePad(); }
@@ -310,6 +337,7 @@ function paintSettings() {
 for (const k of ['sens', 'size', 'dist']) $('i-' + k).oninput = (e) => setCfg({ [k]: Number(e.target.value) });
 $('i-sx').onclick = () => setCfg({ swap: false }); $('i-dx').onclick = () => setCfg({ swap: true });
 $('i-vibe').onchange = (e) => { setCfg({ vibe: e.target.checked }); buzz(40); };
+$('i-suoni').onchange = (e) => { unlockSound(); setCfg({ suoni: e.target.checked }); beep('triangle', 660, 990, 0.12, 0.25); };
 $('i-reset').onclick = () => { cfg = cleanCfg(null); store.set('comandi', JSON.stringify(cfg)); openSettings(); };
 $('f-imp').onsubmit = (e) => { e.preventDefault(); closeSettings(); };
 $('b-imp').onclick = openSettings; $('b-pausa').onclick = () => net.send({ t: 'pausa', v: true });

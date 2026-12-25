@@ -1,5 +1,5 @@
 // Simulazione pura (niente DOM): passo fisso, input in ingresso, eventi in uscita.
-import { W } from './arenas.js';
+import { W, H, spawnsFor, fanOn } from './arenas.js';
 import { EMOTES } from './looks.js';
 
 export const DT = 1 / 60;
@@ -12,16 +12,25 @@ const RUN = 430, ACC = 4200, AIR_ACC = 2700, GRAV = 2300, JUMP_V = 840, JUMP2_V 
 // melee: portata, durata in secondi, danno, spinta. gun: cadenza, velocità, ecc.
 export const WEAPONS = {
   spada: { name: 'Spada', ammo: 9, melee: { dmg: 26, reach: 74, r: 34, kb: 520, start: 0.07, active: 0.09, rec: 0.2 } },
-  mazza: { name: 'Mazza', ammo: 8, melee: { dmg: 19, reach: 62, r: 36, kb: 1050, start: 0.13, active: 0.09, rec: 0.26 } },
+  mazza: { name: 'Mazza', ammo: 8, melee: { dmg: 22, reach: 62, r: 37, kb: 1050, start: 0.13, active: 0.09, rec: 0.26 } },
   pistola: { name: 'Pistola', ammo: 10, gun: { rate: 0.26, speed: 1500, dmg: 14, n: 1, spread: 0.02, kb: 220, recoil: 60 } },
-  pompa: { name: 'Fucile a pompa', ammo: 4, gun: { rate: 0.75, speed: 1300, dmg: 8, n: 7, spread: 0.2, kb: 190, recoil: 420, life: 0.36 } },
+  pompa: { name: 'Fucile a pompa', ammo: 4, gun: { rate: 0.75, speed: 1300, dmg: 6.5, n: 7, spread: 0.2, kb: 190, recoil: 420, life: 0.36 } },
   mitra: { name: 'Mitra', ammo: 28, gun: { rate: 0.085, speed: 1500, dmg: 6, n: 1, spread: 0.07, kb: 110, recoil: 45, auto: true } },
   bazooka: { name: 'Bazooka', ammo: 2, gun: { rate: 0.9, speed: 820, dmg: 0, n: 1, spread: 0, kb: 0, recoil: 480, kind: 'razzo' } },
   bombe: { name: 'Bombe', ammo: 3, gun: { rate: 0.55, speed: 760, dmg: 0, n: 1, spread: 0, kb: 0, recoil: 0, kind: 'bomba' } },
+  tridente: { name: 'Tridente', ammo: 9, melee: { dmg: 24, reach: 104, r: 34, kb: 430, start: 0.08, active: 0.11, rec: 0.18, pose: 'affondo' } },
+  martello: { name: 'Martellone', ammo: 5, melee: { dmg: 40, reach: 66, r: 44, kb: 1250, start: 0.25, active: 0.11, rec: 0.3, slam: 18 } },
+  motosega: { name: 'Motosega', ammo: 36, gun: { rate: 0.09, speed: 0, dmg: 6, n: 0, spread: 0, kb: 130, recoil: -30, auto: true, kind: 'sega' } },
+  balestra: { name: 'Balestra', ammo: 4, gun: { rate: 0.8, speed: 1900, dmg: 26, n: 1, spread: 0, kb: 420, recoil: 120, kind: 'dardo' } },
+  laser: { name: 'Laser', ammo: 7, gun: { rate: 0.42, speed: 2300, dmg: 15, n: 1, spread: 0, kb: 150, recoil: 30, kind: 'laser', life: 1.1 } },
+  lanciafiamme: { name: 'Lanciafiamme', ammo: 60, gun: { rate: 0.05, speed: 640, dmg: 3, n: 1, spread: 0.2, kb: 60, recoil: 12, auto: true, kind: 'fiamma', life: 0.36 } },
+  boomerang: { name: 'Boomerang', ammo: 3, gun: { rate: 0.5, speed: 1050, dmg: 17, n: 1, spread: 0, kb: 420, recoil: 0, kind: 'boomerang' } },
+  mine: { name: 'Mine', ammo: 3, gun: { rate: 0.5, speed: 0, dmg: 0, n: 0, spread: 0, kb: 0, recoil: 0, kind: 'mina' } },
+  righello: { name: 'Righello', ammo: 1e9, boss: true, melee: { dmg: 26, reach: 62, r: 38, kb: 900, start: 0.6, active: 0.14, rec: 0.5 } },
   gomma: { name: 'Gomma', ammo: 3, crazy: true, gun: { rate: 0.45, speed: 950, dmg: 8, n: 1, spread: 0, kb: 260, recoil: 0, kind: 'gomma' } },
   colla: { name: 'Colla', ammo: 3, crazy: true, gun: { rate: 0.5, speed: 800, dmg: 6, n: 1, spread: 0, kb: 60, recoil: 0, kind: 'colla' } },
 };
-export const WEAPON_KINDS = Object.keys(WEAPONS).filter((k) => !WEAPONS[k].crazy);
+export const WEAPON_KINDS = Object.keys(WEAPONS).filter((k) => !WEAPONS[k].crazy && !WEAPONS[k].boss);
 // Oggetti che fanno effetto appena li prendi, anche con un'arma in mano.
 export const ITEMS = { caffe: { name: 'Caffè', time: 7 }, calamita: { name: 'Calamita', time: 5 }, merenda: { name: 'Merenda', heal: 30 } };
 const CRAZY_KINDS = ['gomma', 'colla', 'caffe', 'calamita']; // la merenda arriva solo dal pubblico
@@ -56,10 +65,13 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const num = (v) => (Number.isFinite(v) ? clamp(v, -1, 1) : 0);
 
 export class Sim {
-  constructor(arena, { rng = Math.random, lobby = false, suddenAt = 50, crazy = true, mut = [] } = {}) {
+  constructor(arena, { rng = Math.random, lobby = false, suddenAt = 50, crazy = true, mut = [], respawn = 0, lives = null, king = false } = {}) {
+    const z = arena.size || 1; this.z = z; this.W = W * z; this.H = H * z; this.spawns = spawnsFor(arena);
+    this.backIn = respawn; this.lives = lives; // chi viene steso ritorna: sempre, o finché ci sono vite
+    this.desk = king ? arena.solids.find((s) => s.desk) : null; this.king = null; // chi comanda la cattedra
+    this.mines = []; this.wiper = arena.wiper ? { t: arena.wiper.every * 0.6, on: false, x: 0, dir: 1 } : null;
     this.mut = new Set(mut);
     this.K = this.mut.has('giganti') ? 1.5 : this.mut.has('minuscoli') ? 0.62 : 1; // grandezza degli omini
-    this.HW = (BODY_W / 2) * this.K; this.BH = BODY_H * this.K;
     this.G = this.mut.has('luna') ? 0.45 : 1;
     this.arena = arena;
     this.rng = rng;
@@ -77,7 +89,7 @@ export class Sim {
     this.events = [];
     this.nextDrop = lobby ? 4 : 1.2;
     this.uid = 1;
-    this.allPlats = arena.plats.map((p) => ({ ...p, bx: p.x, by: p.y, dx: 0, dy: 0, wear: 0, gone: 0 }));
+    this.allPlats = arena.plats.map((p) => ({ ...p, bx: p.x, by: p.y, dx: 0, dy: 0, wear: 0, gone: 0, ...(p.flip && { ft: p.flip.at }) }));
     this.plats = this.allPlats; // solo quelle che ora reggono
     this.spinners = (arena.spinners || []).map((s, i) => ({ ...s, a: i * 2 }));
     this.rain = [];
@@ -87,8 +99,9 @@ export class Sim {
   emit(type, data) { this.events.push({ type, ...data }); }
   drain() { const e = this.events; this.events = []; return e; }
 
-  addFighter(slot) {
+  addFighter(slot, { K = this.K, hp = 100, boss = false } = {}) {
     const f = {
+      K, HW: (BODY_W / 2) * K, BH: BODY_H * K, hpMax: hp, boss, king: 0,
       slot, team: null, fury: 0, flk: 0, flkDir: 0, flkT: -9, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, facing: slot % 2 ? -1 : 1, aimX: 1, aimY: 0,
       input: { x: 0, y: 0, held: 0, pressed: 0 }, runPhase: 0,
     };
@@ -100,14 +113,17 @@ export class Sim {
   removeFighter(slot) { this.fighters = this.fighters.filter((f) => f.slot !== slot); }
 
   resetFighter(f) {
-    const [x, y] = this.arena.spawns[f.slot % this.arena.spawns.length];
+    let [x, y] = f.boss ? this.arena.prof : this.spawns[f.slot % this.spawns.length];
+    if (this.backIn && this.time > 0 && !f.boss) { // si rientra lontano dai guai
+      let bd = -1; for (const s of this.spawns) { const d = Math.min(2000, ...this.fighters.filter((o) => o.alive && o !== f && this.foes(f, o)).map((o) => Math.hypot(o.x - s[0], o.y - s[1]))) + this.rng() * 80; if (d > bd) { bd = d; [x, y] = s; } }
+    }
     Object.assign(f, {
-      x, y, px: x, py: y, vx: 0, vy: 0, hp: 100, alive: true, facing: x < W / 2 ? 1 : -1,
+      x, y, px: x, py: y, vx: 0, vy: 0, hp: f.hpMax, alive: true, facing: x < this.W / 2 ? 1 : -1,
       onGround: false, plat: null, wall: 0, coyote: 0, jumpBuf: 0, jumps: 1, dropT: 0,
       atk: null, step: 0, comboT: 0, atkBuf: 0, cool: 0,
       blocking: false, blockT: 0, guard: 100, broken: 0, stun: 0, invuln: this.lobby ? 1 : 0.6,
       inkCool: 0, weapon: null, lastHit: null, lastHitT: 0, respawn: 0, flash: 0,
-      dash: 0, dashDir: 0, dashCd: 0, wantDash: 0, charge: 0, coffee: 0, magnet: 0, glued: 0, emo: null, emoT: 0, emoNext: 0,
+      dash: 0, dashDir: 0, dashCd: 0, wantDash: 0, charge: 0, coffee: 0, magnet: 0, glued: 0, emo: null, emoT: 0, emoNext: 0, tele: null, back: false,
     });
     f.aimX = f.facing; f.aimY = 0;
     f.input.pressed = 0;
@@ -139,7 +155,7 @@ export class Sim {
     const f = this.fighters.find((g) => g.slot === slot);
     if (!f || !f.alive || !EMOTES.some((e) => e.id === id) || f.stun > 0 || f.broken > 0 || f.atk || this.time < f.emoNext) return false;
     f.emo = id; f.emoT = 0; f.emoNext = this.time + 1.2;
-    this.emit('emote', { slot, id, x: f.x, y: f.y - this.BH });
+    this.emit('emote', { slot, id, x: f.x, y: f.y - f.BH });
     return true;
   }
 
@@ -153,15 +169,18 @@ export class Sim {
     this.movePlats();
     if (!this.lobby && !this.sudden && this.time > this.suddenAt) {
       this.sudden = true;
-      this.inkY = Math.min(this.arena.inkY ?? 960, 960);
+      this.inkY = Math.min(this.arena.inkY ?? this.H + 60, this.H + 60);
       this.emit('sudden', {});
     }
-    if (this.sudden) this.inkY = Math.max(200, this.inkY - 24 * DT);
+    if (this.sudden) this.inkY = Math.max(200 * this.z, this.inkY - 24 * this.z * DT);
     else if (this.arena.tide) this.inkY = this.arena.inkY - this.arena.tide.amp * Math.sin((this.time * Math.PI * 2) / this.arena.tide.period);
     for (const f of this.fighters) this.stepFighter(f);
     this.separate();
     this.crumble();
     this.stepSpinners();
+    this.stepWiper();
+    this.stepMines();
+    this.stepKing();
     this.stepRain();
     this.stepShots();
     this.stepGlue();
@@ -182,6 +201,12 @@ export class Sim {
     let changed = false;
     for (const p of this.allPlats) {
       if (p.gone > 0) { if ((p.gone -= DT) <= 0) { p.gone = 0; p.wear = 0; changed = true; } continue; }
+      if (p.flip && !this.lobby) { // banco che si ribalta: trema, poi molla tutti
+        const was = p.ft; p.ft -= DT; p.wear = Math.max(0, 0.9 - p.ft);
+        if (was > 0.9 && p.ft <= 0.9) this.emit('crack', { x: p.x + p.w / 2, y: p.y });
+        if (p.ft <= 0) { p.ft = p.flip.every; this.vanish(p, 1.5); this.emit('flip', { x: p.x + p.w / 2, y: p.y }); }
+        continue;
+      }
       if (!p.crumble) continue;
       if (p.wear === 0 && !this.fighters.some((f) => f.alive && f.plat === p)) continue;
       if (p.wear === 0) this.emit('crack', { x: p.x + p.w / 2, y: p.y });
@@ -200,6 +225,49 @@ export class Sim {
     this.plats = this.allPlats.filter((q) => !q.gone);
     for (const q of this.pickups) if (q.rest === p) q.rest = null;
     this.glue = this.glue.filter((g) => g.rest !== p);
+    this.mines = this.mines.filter((g) => g.rest !== p);
+  }
+
+  // Il cancellino: si annuncia, poi attraversa tutta l'arena spingendo via chiunque e pulendo per terra.
+  stepWiper() {
+    const w = this.wiper, A = this.arena.wiper; if (!w || this.lobby) return;
+    if (!w.on) { const was = w.t; w.t -= DT; if (was > 1.4 && w.t <= 1.4) { w.dir = this.rng() < 0.5 ? 1 : -1; this.emit('warn', { x: w.dir > 0 ? 0 : this.W }); } if (w.t <= 0) { w.on = true; w.x = w.dir > 0 ? -A.w : this.W + A.w; } return; }
+    w.x += w.dir * A.speed * this.z * DT;
+    const x0 = w.x - A.w / 2, x1 = w.x + A.w / 2, hit = (x, y) => x > x0 && x < x1 && y > A.y - A.h && y < A.y + 14;
+    for (const f of this.fighters) {
+      if (!f.alive || f.inkCool > 0 || f.invuln > 0 || f.x + f.HW < x0 || f.x - f.HW > x1 || f.y < A.y - A.h + 12 || f.y - f.BH > A.y) continue;
+      f.inkCool = 0.6; this.hurt(f, null, 12, w.dir * 820, -460, { unblockable: true, x: f.x, y: f.y - 50 });
+    }
+    this.pickups = this.pickups.filter((p) => !hit(p.x, p.y - 10)); this.glue = this.glue.filter((g) => !hit(g.x, g.y)); this.mines = this.mines.filter((g) => !hit(g.x, g.y - 4)); this.shots = this.shots.filter((s) => !hit(s.x, s.y));
+    if (w.x < -A.w * 1.5 || w.x > this.W + A.w * 1.5) { w.on = false; w.t = A.every; }
+  }
+
+  stepMines() {
+    for (const m of [...this.mines]) {
+      m.arm -= DT; m.x += m.rest.dx || 0; m.y = m.rest.y;
+      if ((m.life -= DT) <= 0) { this.mines = this.mines.filter((q) => q !== m); continue; }
+      if (m.arm > 0) continue;
+      if (this.fighters.some((f) => f.alive && f.invuln <= 0 && f.slot !== m.owner && (f.team === null || f.team !== m.team) && Math.abs(f.x - m.x) < f.HW + 20 && f.y > m.y - 26 && f.y - f.BH < m.y)) { this.mines = this.mines.filter((q) => q !== m); this.explode(m.x, m.y - 8, m.owner); }
+    }
+  }
+
+  // Re della cattedra: il tempo corre solo se lassù c'è una squadra sola (o una persona sola).
+  stepKing() {
+    const d = this.desk; if (!d) return;
+    const on = this.fighters.filter((f) => f.alive && f.x > d.x - 8 && f.x < d.x + d.w + 8 && f.y <= d.y + 6 && f.y > d.y - 170), own = new Set(on.map((f) => f.team ?? 's' + f.slot));
+    this.contested = own.size > 1;
+    const was = this.king; this.king = own.size === 1 ? on[0].slot : null;
+    if (this.king !== null && this.king !== was && was !== undefined && this.lastKing !== this.king) { this.lastKing = this.king; this.emit('king', { slot: this.king, x: on[0].x, y: on[0].y - on[0].BH }); }
+    if (own.size === 1) for (const f of on) f.king += (DT / on.length) * (this.time > 110 ? 3 : this.time > 60 ? 2 : 1);
+  }
+
+  // Botta per terra: colpisce chi ha i piedi sullo stesso pavimento. Si evita saltando.
+  slam(f, R, dmg) {
+    this.emit('slam', { x: f.x, y: f.y, r: R }); this.freeze = Math.max(this.freeze, 4);
+    for (const o of this.fighters) {
+      if (!this.foes(f, o) || !o.alive || !o.onGround || Math.abs(o.y - f.y) > 24 || Math.abs(o.x - f.x) > R) continue;
+      const k = 1 - (Math.abs(o.x - f.x) / R) * 0.5; this.hurt(o, f.slot, Math.round(dmg * k), Math.sign(o.x - f.x || 1) * 420 * k, -720 * k, { unblockable: true, x: o.x, y: o.y });
+    }
   }
 
   stepGlue() {
@@ -223,7 +291,7 @@ export class Sim {
         if (!f.alive || f.inkCool > 0 || f.invuln > 0) continue;
         for (let k = 1; k <= 6; k++) {
           const x = s.x + (cx * s.len * k) / 6, y = s.y + (cy * s.len * k) / 6;
-          if (x < f.x - this.HW - 5 || x > f.x + this.HW + 5 || y < f.y - this.BH - 5 || y > f.y + 5) continue;
+          if (x < f.x - f.HW - 5 || x > f.x + f.HW + 5 || y < f.y - f.BH - 5 || y > f.y + 5) continue;
           const d = Math.sign(s.speed);
           f.inkCool = 0.6;
           this.hurt(f, null, 15, -cy * d * 620, cx * d * 380 - 260, { unblockable: true, x, y });
@@ -238,29 +306,29 @@ export class Sim {
     if (R && (this.nextRain -= DT) <= 0) {
       this.nextRain = R.every * (0.7 + this.rng() * 0.6);
       const a = this.alive(), t = a[Math.floor(this.rng() * a.length)];
-      const x = clamp(t && this.rng() < 0.7 ? t.x + (this.rng() - 0.5) * 160 : 80 + this.rng() * (W - 160), 60, W - 60);
+      const x = clamp(t && this.rng() < 0.7 ? t.x + (this.rng() - 0.5) * 160 : 80 + this.rng() * (this.W - 160), 60, this.W - 60);
       this.rain.push({ id: this.uid++, x, y: -60, warn: 0.95, stuck: 0 });
       this.emit('warn', { x });
     }
     this.rain = this.rain.filter((q) => {
-      if (q.warn > 0) { q.warn -= DT; return true; }
+      if (q.warn > 0) { q.warn -= DT; if (q.follow !== undefined && q.warn > 0.45) { const t = this.fighters.find((f) => f.slot === q.follow && f.alive); if (t) q.x += clamp(t.x - q.x, -360 * DT, 360 * DT); } return true; }
       if (q.stuck > 0) return (q.stuck -= DT) > 0;
       const oy = q.y; q.y += 980 * DT;
       for (const f of this.fighters) {
-        if (!f.alive || f.invuln > 0 || Math.abs(f.x - q.x) > this.HW + 9 || q.y < f.y - this.BH || oy - 50 > f.y) continue;
-        this.hurt(f, null, 20, (f.x < q.x ? -1 : 1) * 320, -240, { unblockable: true, x: q.x, y: f.y - this.BH + 10 });
-        return false;
+        if (!f.alive || f.invuln > 0 || f.boss || Math.abs(f.x - q.x) > f.HW + (q.w || 9) || q.y < f.y - f.BH || oy - 50 > f.y) continue;
+        this.hurt(f, null, q.dmg || 20, (f.x < q.x ? -1 : 1) * 320, -240, { unblockable: true, x: q.x, y: f.y - f.BH + 10 });
+        if (!q.w) return false;
       }
-      const s = [...this.arena.solids, ...this.plats].find((r) => q.x > r.x && q.x < r.x + r.w && oy <= r.y && q.y >= r.y);
+      const s = [...this.arena.solids, ...(q.w ? [] : this.plats)].find((r) => q.x > r.x && q.x < r.x + r.w && oy <= r.y && q.y >= r.y);
       if (s) { q.y = s.y + 6; q.stuck = 0.8; this.emit('spark', { x: q.x, y: s.y }); return true; }
-      return q.y < 1050;
+      return q.y < this.H + 150;
     });
   }
 
   stepFighter(f) {
     f.px = f.x; f.py = f.y;
     if (!f.alive) {
-      if (this.lobby && (f.respawn -= DT) <= 0) { this.resetFighter(f); this.emit('spawn', { slot: f.slot, x: f.x, y: f.y }); }
+      if ((this.lobby || f.back) && (f.respawn -= DT) <= 0) { this.resetFighter(f); this.emit('spawn', { slot: f.slot, x: f.x, y: f.y }); }
       f.input.pressed = 0;
       return;
     }
@@ -289,6 +357,10 @@ export class Sim {
 
     // --- movimento
     if (f.plat) { f.x += f.plat.dx; f.y += f.plat.dy; }
+    for (const v of this.arena.fans || []) {
+      if (f.boss || !fanOn(v, this.time) || f.x < v.x || f.x > v.x + v.w || f.y < v.y || f.y - f.BH > v.y + v.h) continue;
+      if (v.up) { f.vy = Math.max(-620, f.vy - 4200 * DT); if (f.vy < 0) { f.onGround = false; f.plat = null; } } else if (!this.bodyHits(f, f.x + v.dir * 190 * DT, f.y)) f.x += v.dir * 190 * DT;
+    }
     const maxRun = RUN * (f.blocking ? 0.32 : 1) * (f.charge > 0.1 ? 0.6 : 1) * (f.coffee > 0 ? 1.4 : 1) * (f.glued > 0 ? 0.25 : 1);
     const want = free ? (Math.abs(inp.x) > 0.18 ? inp.x : 0) * maxRun : 0;
     const acc = (f.onGround ? ACC * (this.mut.has('bagnato') ? 0.13 : 1) : AIR_ACC) * (free ? 1 : f.onGround ? 0.35 : 0.06);
@@ -353,7 +425,7 @@ export class Sim {
     let best = 0.93, bx = ax, by = ay;
     for (const o of this.fighters) {
       if (!this.foes(f, o) || !o.alive) continue;
-      const dx = o.x - f.x, dy = (o.y - 50 * this.K) - (f.y - 58 * this.K), d = Math.hypot(dx, dy) || 1;
+      const dx = o.x - f.x, dy = (o.y - 50 * o.K) - (f.y - 58 * f.K), d = Math.hypot(dx, dy) || 1;
       if (d > 1100) continue;
       const need = d < 130 ? 0.6 : best, dot = (dx * ax + dy * ay) / d;
       if (dot > need) { best = Math.max(best, dot); bx = dx / d; by = dy / d; }
@@ -371,7 +443,7 @@ export class Sim {
     const w = f.weapon && WEAPONS[f.weapon.kind];
     if (w?.gun) return this.shoot(f, w.gun);
     let m;
-    if (w) m = { ...w.melee, pose: 'fendente', ...(heavy && { dmg: Math.round(w.melee.dmg * 1.5), kb: w.melee.kb * 1.4, heavy }) };
+    if (w) m = { pose: 'fendente', ...w.melee, ...(heavy && { dmg: Math.round(w.melee.dmg * 1.5), kb: w.melee.kb * 1.4, heavy }) };
     else if (heavy) m = HEAVY;
     else if (!f.onGround) m = AIR_KICK;
     else { if (f.comboT <= 0) f.step = 0; m = COMBO[f.step]; f.step = (f.step + 1) % COMBO.length; }
@@ -381,20 +453,21 @@ export class Sim {
   }
 
   stepAttack(f) {
-    const a = f.atk, m = a.m;
+    const a = f.atk, m = a.m, t0 = a.t;
     a.t += DT * (f.coffee > 0 ? 1.35 : 1);
+    if (m.slam && t0 < m.start && a.t >= m.start && f.onGround) this.slam(f, 180, m.slam);
     if (a.t >= m.start && a.t < m.start + m.active) {
-      const K = this.K, hx = f.x + f.aimX * m.reach * K, hy = f.y - 52 * K + f.aimY * m.reach * K;
+      const K = f.K, hx = f.x + f.aimX * m.reach * K, hy = f.y - 52 * K + f.aimY * m.reach * K;
       for (const o of this.fighters) {
         if (!this.foes(f, o) || !o.alive || a.hit.has(o.slot)) continue;
-        const cx = clamp(hx, o.x - this.HW, o.x + this.HW), cy = clamp(hy, o.y - this.BH, o.y);
+        const cx = clamp(hx, o.x - o.HW, o.x + o.HW), cy = clamp(hy, o.y - o.BH, o.y);
         if (Math.hypot(hx - cx, hy - cy) > m.r * K) continue;
         a.hit.add(o.slot);
         // Barra piena e mani nude: colpo della Furia.
-        const fury = !a.weapon && f.fury >= 100, dmg = fury ? FURY_DMG : m.dmg, kb = fury ? 1500 : m.kb;
+        const fury = !a.weapon && f.fury >= 100, dmg = fury ? (o.boss ? 150 : FURY_DMG) : m.dmg, kb = fury ? 1500 : m.kb;
         const res = this.hurt(o, f.slot, dmg, f.aimX * kb, f.aimY * kb * 0.7 - kb * 0.35, { from: f.x, x: cx, y: cy, melee: true, bare: !a.weapon, heavy: m.heavy, fury });
         if (fury && res) { f.fury = 0; this.emit('fury', { slot: f.slot, on: o.slot, res, x: cx, y: cy }); }
-        if (res === 'parata') { f.stun = 0.5; f.vx = -f.facing * 380; f.vy = -220; f.atk = null; return; }
+        if (res === 'parata') { if (f.boss) f.broken = 1.3; else { f.stun = 0.5; f.vx = -f.facing * 380; f.vy = -220; } f.atk = null; return; }
         if (f.weapon && a.weapon === f.weapon.kind) f.weapon.ammo--;
       }
     }
@@ -404,10 +477,19 @@ export class Sim {
     }
   }
 
-  muzzle(f, d = 46) { return [f.x + f.aimX * d * this.K, f.y - 56 * this.K + f.aimY * d * this.K]; }
+  muzzle(f, d = 46) { return [f.x + f.aimX * d * f.K, f.y - 56 * f.K + f.aimY * d * f.K]; }
 
   shoot(f, g) {
+    if (g.kind === 'mina') { // si posa per terra
+      const rest = f.plat || (f.onGround && this.arena.solids.find((s) => f.x > s.x && f.x < s.x + s.w && Math.abs(f.y - s.y) < 2)); if (!rest) return;
+      this.mines.push({ id: this.uid++, x: f.x, y: rest.y, rest, owner: f.slot, team: f.team, arm: 0.7, life: 16 });
+    }
     f.cool = g.rate;
+    if (g.kind === 'sega') for (const o of this.fighters) {
+      if (!this.foes(f, o) || !o.alive) continue;
+      const hx = f.x + f.aimX * 62 * f.K, hy = f.y - 54 * f.K + f.aimY * 62 * f.K, cx = clamp(hx, o.x - o.HW, o.x + o.HW), cy = clamp(hy, o.y - o.BH, o.y);
+      if (Math.hypot(hx - cx, hy - cy) < 34 * f.K) this.hurt(o, f.slot, g.dmg, f.aimX * g.kb, -40, { from: f.x, x: cx, y: cy });
+    }
     const [mx, my] = this.muzzle(f, ['bomba', 'colla'].includes(g.kind) ? 24 : 46), base = Math.atan2(f.aimY, f.aimX);
     for (let i = 0; i < g.n; i++) {
       const a = base + (this.rng() - 0.5) * 2 * g.spread, sp = g.speed * (g.n > 1 ? 0.85 + this.rng() * 0.3 : 1);
@@ -415,6 +497,10 @@ export class Sim {
       if (g.kind === 'bomba') Object.assign(s, { grav: 1700, vx: s.vx + f.vx * 0.4, vy: s.vy - 330, r: 11, life: 1.5 });
       if (g.kind === 'gomma') Object.assign(s, { grav: 500, r: 13, life: 2.2 });
       if (g.kind === 'colla') Object.assign(s, { grav: 1500, vy: s.vy - 220, r: 12, life: 2.5 });
+      if (g.kind === 'dardo') Object.assign(s, { grav: 260, r: 6 });
+      if (g.kind === 'laser') Object.assign(s, { bounce: 3, r: 5 });
+      if (g.kind === 'fiamma') Object.assign(s, { r: 13, vx: s.vx + f.vx * 0.5, life: g.life * (0.8 + this.rng() * 0.4) });
+      if (g.kind === 'boomerang') Object.assign(s, { r: 15, life: 2.6, age: 0, hit: [], from: f.weapon });
       if (g.kind === 'razzo') Object.assign(s, { r: 9, life: 2.6 });
       this.shots.push(s);
     }
@@ -464,6 +550,7 @@ export class Sim {
     if (!o.alive || o.invuln > 0) return null;
     const by = bySlot !== null && bySlot !== o.slot ? this.fighters.find((f) => f.slot === bySlot) : null;
     if (by && !this.foes(by, o)) return null; // niente fuoco amico
+    if (o.boss) { kx *= 0.1; ky = 0; }
     const front = Math.sign(from - o.x) === o.facing || Math.abs(from - o.x) < 8;
     if (o.blocking && front && !unblockable) {
       if (o.blockT < 0.14) { o.guard = Math.min(100, o.guard + 15); this.freeze = Math.max(this.freeze, 5); this.emit('parry', { slot: o.slot, x, y }); return 'parata'; }
@@ -480,16 +567,16 @@ export class Sim {
       if (by.fury > 99.5) { by.fury = 100; this.emit('furyfull', { slot: by.slot, x: by.x, y: by.y - 60 }); }
     }
     if (melee && this.mut.has('molla')) { kx *= 1.7; ky *= 1.5; }
-    const k = 1 + (1 - o.hp / 100) * 0.8;
+    const k = 1 + (1 - o.hp / o.hpMax) * 0.8;
     o.vx = o.vx * 0.3 + kx * k;
     o.vy = Math.min(o.vy, 0) * 0.3 + ky * k;
     if (ky < -60) { o.onGround = false; o.plat = null; }
     const force = Math.hypot(kx, ky) * k;
-    o.stun = Math.max(o.stun, 0.08 + Math.min(0.4, force / 2800));
+    if (o.boss) { if (fury) { o.broken = 1.2; o.atk = null; } } else o.stun = Math.max(o.stun, 0.08 + Math.min(0.4, force / 2800));
     if (o.stun > 0.14) o.atk = null;
-    o.flash = 0.12; o.charge = 0; o.dash = 0; o.dashDir = 0;
+    o.flash = o.boss ? 0.075 : 0.12; o.charge = 0; o.dash = 0; o.dashDir = 0;
     if (bySlot !== null && bySlot !== o.slot) { o.lastHit = bySlot; o.lastHitT = 0; }
-    if (melee || dmg > 15) this.freeze = Math.max(this.freeze, fury ? 15 : dmg >= 18 ? 5 : dmg > 10 ? 3 : 2);
+    if (melee || dmg > 15) this.freeze = Math.max(this.freeze, fury ? 15 : Math.ceil((dmg >= 18 ? 5 : dmg > 10 ? 3 : 2) * (this.fighters.length > 5 ? 0.5 : 1)));
     this.emit('hit', { slot: o.slot, by: bySlot, x, y, dmg, dealt, kx, ky, bare, fury });
     if (o.hp <= 0) this.kill(o, 'colpo');
     return 'colpito';
@@ -497,7 +584,8 @@ export class Sim {
 
   kill(o, cause) {
     if (!o.alive) return;
-    o.alive = false; o.hp = 0; o.atk = null; o.blocking = false; o.respawn = 1.4; o.charge = 0; o.coffee = o.magnet = 0;
+    o.alive = false; o.hp = 0; o.atk = null; o.blocking = false; o.respawn = this.lobby ? 1.4 : this.backIn; o.tele = null;
+    if (this.backIn && !o.boss) { o.back = this.lives === null || this.lives > 0; if (o.back && this.lives !== null) this.lives--; } o.charge = 0; o.coffee = o.magnet = 0;
     const by = o.lastHit !== null && o.lastHitT < 4 ? o.lastHit : null;
     if (o.weapon && cause !== 'vuoto') this.pickups.push(this.pickup(o.weapon.kind, o.weapon.ammo, o.x, o.y - 40));
     o.weapon = null;
@@ -510,7 +598,7 @@ export class Sim {
     this.freeze = Math.max(this.freeze, 4);
     for (const o of this.fighters) {
       if (!o.alive) continue;
-      const dx = o.x - x, dy = o.y - 45 * this.K - y, d = Math.hypot(dx, dy);
+      const dx = o.x - x, dy = o.y - 45 * o.K - y, d = Math.max(0, Math.hypot(dx, dy) - (o.HW - 17));
       if (d > R + 20) continue;
       const f = 1 - (d / (R + 20)) * 0.6, own = o.slot === owner ? 0.6 : 1;
       this.hurt(o, owner, Math.round(58 * f * own), (dx / (d || 1)) * 950 * f, (dy / (d || 1)) * 700 * f - 420 * f, { from: x, x: o.x, y: o.y - 45 });
@@ -524,6 +612,15 @@ export class Sim {
     for (const s of this.shots) {
       let dead = false;
       s.life -= DT;
+      if (s.kind === 'fiamma') { s.vx *= 0.95; s.vy = s.vy * 0.95 - 260 * DT; }
+      if (s.kind === 'boomerang') { // va, rallenta e torna da chi l'ha tirato
+        s.age += DT; const o = this.fighters.find((f) => f.slot === s.owner);
+        if (s.age > 0.3 && o?.alive) {
+          const dx = o.x - s.x, dy = o.y - 50 - s.y, d = Math.hypot(dx, dy) || 1, v = 1150, k = Math.min(1, DT * 6);
+          s.vx += ((dx / d) * v - s.vx) * k; s.vy += ((dy / d) * v - s.vy) * k;
+          if (d < 40 && s.age > 0.5) { if (!s.hit.length) { if (o.weapon?.kind === 'boomerang') o.weapon.ammo++; else if (!o.weapon) o.weapon = { kind: 'boomerang', ammo: 1 }; } continue; }
+        }
+      }
       s.vy += s.grav * this.G * DT;
       const n = Math.max(1, Math.ceil((Math.hypot(s.vx, s.vy) * DT) / 13));
       for (let i = 0; i < n && !dead; i++) {
@@ -545,6 +642,10 @@ export class Sim {
           if (top) this.glue.push({ id: this.uid++, x: s.x, y: top.y, w: 170, rest: top, life: 8, owner: s.owner, team: this.fighters.find((f) => f.slot === s.owner)?.team ?? null });
           this.emit('blob', { x: s.x, y: oy });
           break;
+        } else if (wall && s.kind === 'boomerang') { // passa attraverso i muri al ritorno
+          if (s.age < 0.3) { s.age = 0.3; s.vx *= -0.6; s.vy *= -0.6; }
+        } else if (wall && s.bounce > 0) {
+          s.bounce--; const flat = !this.solidAt(s.x, oy); if (flat) s.vy *= -1; else s.vx *= -1; s.x = ox; s.y = oy; s.free = true; this.emit('spark', { x: ox, y: oy }); break;
         } else if (wall || (onPlat && s.kind === 'lancio')) {
           dead = true;
           if (s.kind === 'razzo') this.explode(ox, oy, s.owner);
@@ -556,13 +657,16 @@ export class Sim {
           if (!o.alive || o.invuln > 0 || (o.slot === s.owner && s.kind !== 'bomba')) continue;
           if (s.kind === 'bomba' && o.slot === s.owner) continue;
           if (o.team !== null && o.slot !== s.owner && this.fighters.find((f) => f.slot === s.owner)?.team === o.team) continue;
-          if (s.x < o.x - this.HW - s.r || s.x > o.x + this.HW + s.r || s.y < o.y - this.BH - s.r || s.y > o.y + s.r) continue;
+          if (s.x < o.x - o.HW - s.r || s.x > o.x + o.HW + s.r || s.y < o.y - o.BH - s.r || s.y > o.y + s.r) continue;
           if (s.kind === 'razzo') { dead = true; this.explode(s.x, s.y, s.owner); break; }
           if (s.kind === 'bomba') { if (s.life > 0.05) s.life = 0.05; break; }
+          if (s.hit?.includes(o.slot)) continue;
           const l = Math.hypot(s.vx, s.vy) || 1;
           const res = this.hurt(o, s.owner, s.dmg, (s.vx / l) * s.kb, (s.vy / l) * s.kb * 0.5 - s.kb * 0.25, { from: s.x - s.vx * 0.05, x: s.x, y: s.y });
           if (res === 'parata') { s.vx *= -1; s.vy *= -1; s.owner = o.slot; s.life = Math.max(s.life, 0.6); break; }
+          if (s.kind === 'boomerang') { s.hit.push(o.slot); continue; }
           dead = true;
+          if (s.kind === 'dardo' && res === 'colpito' && !o.boss) o.stun = Math.max(o.stun, 0.45); // inchioda per un attimo
           if (s.kind === 'colla' && res === 'colpito') { o.glued = Math.max(o.glued, 1.4); this.emit('blob', { x: s.x, y: s.y }); }
           if (s.kind === 'lancio') this.dropThrown(s, s.x, s.y);
           break;
@@ -572,7 +676,7 @@ export class Sim {
         dead = true;
         if (s.kind === 'bomba' || s.kind === 'razzo') this.explode(s.x, s.y, s.owner);
       }
-      if (s.x < -300 || s.x > W + 300 || s.y > 1050 || s.y < -700) dead = true;
+      if (s.x < -300 || s.x > this.W + 300 || s.y > this.H + 150 || s.y < -700) dead = true;
       if (!dead) keep.push(s);
     }
     this.shots = keep;
@@ -586,8 +690,9 @@ export class Sim {
   stepPickups() {
     this.nextDrop -= DT;
     if (this.nextDrop <= 0) {
-      this.nextDrop = (this.lobby ? 7 : 2.6) + this.rng() * 2;
-      if (this.pickups.length < (this.lobby ? 2 : 4)) this.dropWeapon();
+      const crowd = Math.max(1, this.fighters.length / 4);
+      this.nextDrop = ((this.lobby ? 7 : 2.6) + this.rng() * 2) / crowd;
+      if (this.pickups.length < (this.lobby ? 2 : 4 * crowd)) this.dropWeapon();
     }
     for (const p of this.pickups) {
       p.life -= DT;
@@ -608,12 +713,12 @@ export class Sim {
           if (p.x > s.x && p.x < s.x + s.w && oy <= s.y + 8 && p.y >= s.y - 4) { p.rest = s; p.y = s.y - 4; p.vy = 0; break; }
         }
       }
-      if (p.y > 1000 || (this.inkY !== null && p.y > this.inkY + 10)) p.life = 0;
+      if (p.y > this.H + 100 || (this.inkY !== null && p.y > this.inkY + 10)) p.life = 0;
     }
     this.pickups = this.pickups.filter((p) => p.life > 0);
     for (const f of this.fighters) {
-      if (!f.alive || f.stun > 0) continue;
-      const p = this.pickups.find((q) => (!f.weapon || ITEMS[q.kind]) && Math.abs(q.x - f.x) < 19 + this.HW && q.y > f.y - this.BH - 10 && q.y < f.y + 14);
+      if (!f.alive || f.stun > 0 || f.boss) continue;
+      const p = this.pickups.find((q) => (!f.weapon || ITEMS[q.kind]) && Math.abs(q.x - f.x) < 19 + f.HW && q.y > f.y - f.BH - 10 && q.y < f.y + 14);
       if (p && !(f.cool > 0)) this.take(f, p);
     }
   }
@@ -623,7 +728,7 @@ export class Sim {
     const spots = [...this.arena.solids.filter((s) => s.w > 120 && s.y > 100), ...this.plats].filter((s) => this.inkY === null || s.y < this.inkY - 30);
     if (!spots.length) return null;
     const s = spots[Math.floor(this.rng() * spots.length)];
-    return clamp(s.x + 30 + this.rng() * (s.w - 60), 80, W - 80);
+    return clamp(s.x + 30 + this.rng() * (s.w - 60), 80, this.W - 80);
   }
 
   dropWeapon() {
@@ -637,12 +742,12 @@ export class Sim {
   // Il regalo votato dal pubblico: un oggetto, o tre matite sulla testa di chi gioca.
   gift(kind) {
     if (kind === 'matite') {
-      const a = this.alive(); let x = W / 2;
-      for (let i = 0; i < 3 && a.length; i++) { x = clamp(a[i % a.length].x + (i < a.length ? 0 : (this.rng() - 0.5) * 260), 60, W - 60); this.rain.push({ id: this.uid++, x, y: -60, warn: 0.95 + i * 0.25, stuck: 0 }); }
-      this.emit('warn', { x }); this.emit('gift', { kind, x: W / 2 });
+      const a = this.alive().filter((f) => !f.boss); let x = this.W / 2;
+      for (let i = 0; i < 3 && a.length; i++) { x = clamp(a[i % a.length].x + (i < a.length ? 0 : (this.rng() - 0.5) * 260), 60, this.W - 60); this.rain.push({ id: this.uid++, x, y: -60, warn: 0.95 + i * 0.25, stuck: 0 }); }
+      this.emit('warn', { x }); this.emit('gift', { kind, x: this.W / 2 });
       return;
     }
-    const x = this.spot() ?? W / 2;
+    const x = this.spot() ?? this.W / 2;
     this.pickups.push(this.pickup(kind, WEAPONS[kind]?.ammo ?? 1, x, -30));
     this.emit('gift', { kind, x });
   }
@@ -653,24 +758,24 @@ export class Sim {
       const p = a[i], q = a[j];
       if (!p.alive || !q.alive || Math.abs(p.y - q.y) > 60) continue;
       const d = q.x - p.x;
-      if (Math.abs(d) >= 30 * this.K) continue;
-      const push = (30 * this.K - Math.abs(d)) * 0.12 * (d < 0 ? -1 : d > 0 ? 1 : i % 2 ? 1 : -1);
-      if (!this.bodyHits(p.x - push, p.y)) p.x -= push;
-      if (!this.bodyHits(q.x + push, q.y)) q.x += push;
+      const room = 15 * (p.K + q.K); if (Math.abs(d) >= room) continue;
+      const push = (room - Math.abs(d)) * 0.12 * (d < 0 ? -1 : d > 0 ? 1 : i % 2 ? 1 : -1);
+      if (!p.boss && !this.bodyHits(p, p.x - push, p.y)) p.x -= push;
+      if (!q.boss && !this.bodyHits(q, q.x + push, q.y)) q.x += push;
     }
   }
 
-  bodyHits(x, y) { return this.arena.solids.some((s) => x + this.HW > s.x && x - this.HW < s.x + s.w && y > s.y + 0.01 && y - this.BH < s.y + s.h); }
+  bodyHits(f, x, y) { return this.arena.solids.some((s) => x + f.HW > s.x && x - f.HW < s.x + s.w && y > s.y + 0.01 && y - f.BH < s.y + s.h); }
 
   collide(f) {
     const wasGround = f.onGround, vyIn = f.vy;
     f.x += f.vx * DT;
     f.wall = 0;
     for (const s of this.arena.solids) {
-      if (f.x + this.HW <= s.x || f.x - this.HW >= s.x + s.w || f.y <= s.y + 0.01 || f.y - this.BH >= s.y + s.h) continue;
+      if (f.x + f.HW <= s.x || f.x - f.HW >= s.x + s.w || f.y <= s.y + 0.01 || f.y - f.BH >= s.y + s.h) continue;
       if (f.y - s.y < 14 && f.vy >= 0) { f.y = s.y; continue; } // sale i gradini minimi
       const left = f.x < s.x + s.w / 2;
-      f.x = left ? s.x - this.HW : s.x + s.w + this.HW;
+      f.x = left ? s.x - f.HW : s.x + s.w + f.HW;
       if (Math.abs(f.vx) > 700 && f.stun > 0) { f.vx *= -0.5; this.emit('thud', { x: f.x, y: f.y - 45 }); } else f.vx = 0;
       if (!f.onGround && s.h > 60 && Math.sign(f.input.x) === (left ? 1 : -1) && Math.abs(f.input.x) > 0.3) f.wall = left ? 1 : -1;
     }
@@ -679,19 +784,19 @@ export class Sim {
     f.onGround = false;
     let ground = null;
     for (const s of this.arena.solids) {
-      if (f.x + this.HW <= s.x || f.x - this.HW >= s.x + s.w || f.y <= s.y || f.y - this.BH >= s.y + s.h) continue;
+      if (f.x + f.HW <= s.x || f.x - f.HW >= s.x + s.w || f.y <= s.y || f.y - f.BH >= s.y + s.h) continue;
       if (f.vy >= 0 && oy <= s.y + 16) { f.y = s.y; ground = s; }
-      else if (f.vy < 0 && oy - this.BH >= s.y + s.h - 16) { f.y = s.y + s.h + this.BH; f.vy = 0; }
+      else if (f.vy < 0 && oy - f.BH >= s.y + s.h - 16) { f.y = s.y + s.h + f.BH; f.vy = 0; }
     }
     const C = this.arena.closed;
     if (C) {
-      if (f.y - this.BH < C.top) { f.y = C.top + this.BH; f.vy = Math.max(0, f.vy); }
-      f.x = clamp(f.x, C.x0 + this.HW, C.x1 - this.HW);
+      if (f.y - f.BH < C.top) { f.y = C.top + f.BH; f.vy = Math.max(0, f.vy); }
+      f.x = clamp(f.x, C.x0 + f.HW, C.x1 - f.HW);
     }
     f.plat = null;
     if (!ground && f.vy >= 0 && f.dropT <= 0) {
       for (const p of this.plats) {
-        if (f.x + this.HW * 0.6 <= p.x || f.x - this.HW * 0.6 >= p.x + p.w) continue;
+        if (f.x + f.HW * 0.6 <= p.x || f.x - f.HW * 0.6 >= p.x + p.w) continue;
         if (oy <= p.y + 5 + Math.abs(p.dy) && f.y >= p.y - (wasGround ? 3 : 0)) { f.y = p.y; ground = p; f.plat = p; break; }
       }
     }
@@ -714,6 +819,6 @@ export class Sim {
       this.hurt(f, null, 34, (this.rng() - 0.5) * 200, -900, { unblockable: true, x: f.x, y: f.y });
       if (f.alive) { f.vy = -980; f.stun = 0.1; }
     }
-    if (f.alive && (f.y > 1080 || f.x < -240 || f.x > W + 240)) this.kill(f, 'vuoto');
+    if (f.alive && (f.y > this.H + 180 || f.x < -240 || f.x > this.W + 240)) this.kill(f, 'vuoto');
   }
 }

@@ -212,10 +212,10 @@ body.lotta.ferma { cursor: auto; }
 .pubblico { min-height: 100%; max-width: 640px; margin: 0 auto; display: grid; gap: 14px; align-content: center; }
 .pubblico .fine { flex-wrap: wrap; justify-content: start; gap: 10px; } .pubblico .fine .btn { margin: 0; min-height: 50px; padding: 8px 18px; font-size: 20px; }
 .urna { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .pubblico .urna { min-height: 116px; }
-.voto { display: grid; justify-items: center; align-content: center; gap: 2px; border: 3px solid var(--scuro); border-radius: 12px; background: var(--carta); color: var(--scuro); padding: 6px 4px; min-height: 100px; }
-.voto canvas { width: 96px; height: 60px; max-width: 100%; object-fit: contain; } .voto span { font-size: 18px; line-height: 1.1; }
-.voto[aria-pressed=true] { background: var(--evid); }
-#centro .urna { flex-basis: 100%; width: min(330px, 100%); } #centro .voto { border-color: #fff; border-width: 2px; padding: 4px; min-height: 86px; font: 16px/1.1 var(--mano); color: var(--scuro); white-space: normal; } #centro .voto canvas { position: static; width: 80px; height: 50px; } #centro .voto span { font-size: 16px; } #centro .voto[aria-pressed=true] { background: var(--evid); }
+.urna .voto { display: grid; justify-items: center; align-content: center; gap: 2px; border: 3px solid var(--scuro); border-radius: 12px; background: var(--carta); color: var(--scuro); padding: 6px 4px; min-height: 100px; }
+.urna .voto canvas { width: 96px; height: 60px; max-width: 100%; object-fit: contain; } .urna .voto span { font-size: 18px; line-height: 1.1; }
+.urna .voto[aria-pressed=true] { background: var(--evid); }
+#centro .urna { flex-basis: 100%; width: min(330px, 100%); } #centro .urna .voto { border-color: #fff; border-width: 2px; padding: 4px; min-height: 86px; font: 16px/1.1 var(--mano); color: var(--scuro); white-space: normal; } #centro .urna .voto canvas { position: static; width: 80px; height: 50px; } #centro .urna .voto span { font-size: 16px; } #centro .urna .voto[aria-pressed=true] { background: var(--evid); }
 #emo { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 3; }
 #b-emo { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgb(255 255 255 / 0.18); color: #fff; padding: 0; }
 #emo-menu { position: absolute; bottom: 36px; left: 0; translate: -50% 0; display: grid; grid-template-columns: 92px 92px; gap: 8px; padding: 8px; border-radius: 14px; background: var(--scuro); }
@@ -229,3 +229,38 @@ body.lotta.ferma { cursor: auto; }
 #cappello { font: 17px/1.1 var(--mano); margin-left: 6px; }
 @media (max-height: 340px) { .invio .entra { font-size: 24px; padding: 10px 16px; } .invio { gap: 8px; } .invio .btn { padding: 8px 10px; } #centro button { font-size: 20px; min-height: 44px; padding: 8px 12px; } #centro button.piano { font-size: 16px; padding: 8px 10px; } }
 @media (orientation: portrait) { .testa { gap: 8px; } .foglio form.crea { gap: 8px 12px; } .crea h1 { font-size: 44px !important; } #hats button { height: 46px; } }
+
+/* --- classe più semplice: cosa si gioca a sinistra, chi c'è a destra --- */
+.titolo { top: calc(var(--u) * 22); } .titolo h1 { font-size: calc(var(--u) * 142); }
+.scelta { position: absolute; left: calc(var(--u) * 84); top: calc(var(--u) * 190); width: calc(var(--u) * 500); }
+.scelta h2, .posti h2 { font: 400 calc(var(--u) * 46) / 1.1 var(--titolo); margin: 0; }
+#giochi { display: grid; gap: calc(var(--u) * 8); margin-top: calc(var(--u) * 8); }
+#giochi .btn { display: grid; text-align: left; white-space: normal; padding: calc(var(--u) * 7) calc(var(--u) * 18); } #giochi b { font: 400 calc(var(--u) * 38) / 1.1 var(--titolo); } #giochi span { font-size: calc(var(--u) * 24); line-height: 1.15; }
+#giochi .btn[aria-pressed=true] { background: var(--scuro); color: #fff; }
+.scelta .modi { position: static; width: auto; margin-top: calc(var(--u) * 14); }
+.scelta .modi .btn { padding: 0.18em 0.55em; } .scelta .modi p { font-size: calc(var(--u) * 24); }
+.invito { position: absolute; left: 0; right: 0; top: calc(var(--u) * 206); text-align: center; font: 400 calc(var(--u) * 38) / 1.1 var(--titolo); }
+.posti { left: calc(var(--u) * 1016); top: calc(var(--u) * 190); width: calc(var(--u) * 510); }
+.capo-posti { display: flex; align-items: baseline; gap: calc(var(--u) * 12); margin-bottom: calc(var(--u) * 6); } .capo-posti #quanti { margin-right: auto; font-size: calc(var(--u) * 26); } .capo-posti .btn { padding: 0.12em 0.5em; font-size: calc(var(--u) * 26); }
+.posti li { height: calc(var(--u) * 52); } .posti ul.fitti li { height: calc(var(--u) * 43); } .posti ul.fitti .nome { font-size: calc(var(--u) * 31); }
+.barra { left: calc(var(--u) * 84); right: calc(var(--u) * 84); } .barra .forte { margin-left: auto; font-size: calc(var(--u) * 48); padding: 0.22em 0.8em; }
+.due-col { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 12); font-size: calc(var(--u) * 32); }
+#regole legend { font-size: calc(var(--u) * 30); }
+.detto { position: absolute; left: 50%; bottom: calc(var(--u) * 26); translate: -50% 0; max-width: 80%; background: var(--carta); border: calc(var(--u) * 3) solid var(--scuro); border-radius: calc(var(--u) * 12); padding: 0.15em 0.7em; font-size: calc(var(--u) * 34); white-space: nowrap; }
+.finale.tanti { inset: calc(var(--u) * 26) 10%; gap: calc(var(--u) * 6); } .finale.tanti h2 { font-size: calc(var(--u) * 62); }
+.finale.tanti td, .finale.tanti th { padding-block: 0; } .finale.tanti td b { display: inline; font-size: calc(var(--u) * 32); margin-right: 0.4em; } .finale.tanti td.voto { font-size: calc(var(--u) * 44); } .finale.tanti td { height: calc(var(--u) * 62); } .finale.tanti td span { font-size: calc(var(--u) * 22); }
+.foglietto.foto { padding: calc(var(--u) * 20); min-width: 0; justify-items: center; } .foglietto.foto img { height: calc(var(--u) * 740); display: block; border: calc(var(--u) * 2) solid var(--riga); } .foglietto.foto .btn.forte { font-size: calc(var(--u) * 34); }
+
+body.pad .foto { position: absolute; inset: 0; z-index: 6; background: var(--scuro); display: flex; align-items: center; justify-content: center; gap: 14px; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+body.pad .foto img { max-width: 100%; max-height: 100%; min-height: 0; min-width: 0; object-fit: contain; -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto; touch-action: auto; }
+body.pad .foto .riga { display: flex; gap: 10px; flex: none; } body.pad .foto .btn { min-height: 48px; padding: 8px 18px; font-size: 20px; } body.pad .foto .btn.forte { background: var(--blu); color: #fff; border-color: #fff; font: 400 24px/1 var(--titolo); }
+@media (orientation: portrait) { body.pad .foto { flex-direction: column; } body.pad .foto img { flex: 0 1 auto; max-height: calc(100% - 70px); } #inks { grid-template-columns: repeat(8, 1fr) !important; gap: 4px !important; } #inks .macchia { width: 28px; height: 28px; } }
+@media (orientation: landscape) { body.pad .foto .riga { flex-direction: column; } }
+.segnale { display: flex; align-items: flex-end; gap: 2px; height: 18px; flex: none; } .segnale i { width: 5px; background: #fff; opacity: 0.3; border-radius: 1px; } .segnale i:nth-child(1) { height: 7px; } .segnale i:nth-child(2) { height: 12px; } .segnale i:nth-child(3) { height: 18px; }
+.segnale[data-n="1"] i:nth-child(1), .segnale[data-n="2"] i:nth-child(-n+2), .segnale[data-n="3"] i { opacity: 1; } .segnale[data-n="1"] i:nth-child(1) { background: #ffd42e; }
+.titolo { top: calc(var(--u) * 16); } .titolo h1 { font-size: calc(var(--u) * 128); }
+.scelta, .posti { top: calc(var(--u) * 164); } .invito { top: calc(var(--u) * 200); }
+#giochi { gap: calc(var(--u) * 7); margin-top: calc(var(--u) * 5); } #giochi .btn { padding-block: calc(var(--u) * 4); } .scelta .modi { margin-top: calc(var(--u) * 8); } .scelta .modi div { margin-top: calc(var(--u) * 2); } .scelta .modi p { margin-top: 0; }
+#ui:has(#finale:not([hidden])) .detto { display: none; }
+#comandi.finita #tasti { opacity: 0.12; }
+@media (orientation: landscape) { .crea #inks { flex-wrap: nowrap; } .crea #inks button { flex: 0 1 44px; min-width: 0; } .crea #inks .macchia { width: min(34px, 90%); } }

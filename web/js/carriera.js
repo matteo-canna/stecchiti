@@ -1,7 +1,7 @@
 // Carriera sul telefono: quello che combini nelle partite sblocca cappelli nuovi.
 import { HATS } from './looks.js';
 
-const KEYS = ['partite', 'vinte', 'ko', 'danni', 'furia', 'parate', 'schivate', 'versi', 'bei', 'tornei'];
+const KEYS = ['partite', 'vinte', 'ko', 'danni', 'furia', 'parate', 'schivate', 'versi', 'bei', 'tornei', 'prof'];
 const num = (v) => (Number.isFinite(v) && v > 0 ? Math.min(1e7, Math.round(v)) : 0);
 
 export function cleanCareer(c) {
@@ -17,6 +17,7 @@ export function addMatch(career, f) {
   c.ultima = String(f.id).slice(0, 40); c.partite++;
   if (f.vinto) c.vinte++;
   if (f.torneo) c.tornei++;
+  if (f.prof) c.prof++;
   if (num(f.voto) >= 9) c.bei++;
   for (const k of ['ko', 'danni', 'furia', 'parate', 'schivate', 'versi']) c[k] = num(c[k] + num(f[k]));
   return { career: c, news: HATS.map((_, i) => i).filter((i) => !before[i] && unlocked(i, c)) };

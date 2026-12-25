@@ -1,6 +1,6 @@
 # Stecchiti!
 
-Picchiaduro per 2-4 giocatori con omini scarabocchiati su un quaderno. Lo schermo grande è l'arena, ogni telefono è un controller: si entra inquadrando il codice QR.
+Picchiaduro per 1-8 giocatori con omini scarabocchiati su un quaderno. Lo schermo grande è l'arena, ogni telefono è un controller: si entra inquadrando il codice QR.
 
 **Gioca subito:** https://matteo-canna.github.io/stecchiti/ (aprilo sullo schermo grande, poi inquadra il QR con i telefoni)
 
@@ -29,7 +29,19 @@ Apri http://localhost:3000 sullo schermo grande. Computer e telefoni devono star
 
 Le armi si raccolgono passandoci sopra. Se il round va per le lunghe suona la campanella e sale l'inchiostro rosso.
 
-Dal pulsante in alto a destra sul telefono si aprono le **impostazioni**: levetta a sinistra o a destra, sensibilità, grandezza e distanza dei pulsanti, vibrazione. Restano salvate su quel telefono.
+Dal pulsante in alto a destra sul telefono si aprono le **impostazioni**: levetta a sinistra o a destra, sensibilità, grandezza e distanza dei pulsanti, vibrazione, suoni. Le tre tacche accanto dicono quanto è veloce il collegamento. Restano salvate su quel telefono.
+
+## Che si gioca
+
+- **Botte**: vince il round chi resta in piedi.
+- **Re della cattedra**: conta il tempo passato da soli sopra la cattedra; chi viene steso ritorna. Dopo un minuto il tempo vale doppio, dopo quasi due il triplo.
+- **Il Professore**: tutti insieme (anche in uno solo) contro un omino gigante. Ogni attacco si annuncia: righellata, salto, gessetti, nota sul registro, verifica a sorpresa. Una parata perfetta sul righello lo stordisce. Chi viene steso torna finché ci sono vite.
+
+Si gioca fino in otto (dalle regole si possono limitare i posti a 4 o 6): sopra i quattro le arene si allargano da sole. I bot hanno un carattere: c'è chi attacca sempre, chi scappa, chi arraffa le armi e chi para.
+
+## Armi
+
+Spada, mazza, tridente, martellone (batte anche per terra), motosega, pistola, fucile a pompa, mitra, balestra (inchioda per un attimo), laser (rimbalza), lanciafiamme, boomerang (se manca torna in mano), bazooka, bombe, mine.
 
 ## Furia
 
@@ -53,7 +65,11 @@ Bassa gravità, omini giganti, omini minuscoli, tutto al buio, pavimento bagnato
 
 ## Cappelli da sbloccare
 
-Nove cappelli si sbloccano giocando (partite, KO, schivate, parate, provocazioni, Furia, danni, voto, torneo vinto). I progressi restano sul telefono; toccando un cappello col lucchetto si legge che cosa manca.
+Dieci cappelli si sbloccano giocando (partite, KO, schivate, parate, provocazioni, Furia, danni, voto, torneo vinto, Professore battuto). I progressi restano sul telefono; toccando un cappello col lucchetto si legge che cosa manca.
+
+## Telecronaca e foto ricordo
+
+La telecronaca usa la voce italiana del browser, se c'è, e una scritta in basso; si spegne dalle opzioni. A fine partita «Foto ricordo», sullo schermo e sui telefoni, trasforma la pagella in un'immagine da salvare o condividere.
 
 ## Prima di iniziare
 
@@ -65,8 +81,8 @@ Nove cappelli si sbloccano giocando (partite, KO, schivate, parate, provocazioni
 
 | | Arene | Campanella |
 |---|---|---|
-| Facile | Chiuse da muri e soffitto: non si cade fuori. Bot tranquilli | 70 secondi |
-| Normale | Con il vuoto, le matite appuntite e l'inchiostro | 50 secondi |
+| Facile | Chiuse da muri e soffitto: non si cade fuori. Ventilatori e banchi che si ribaltano. Bot tranquilli | 70 secondi |
+| Normale | Con il vuoto, le matite appuntite, l'inchiostro, i banchi che si ribaltano e il cancellino che passa | 50 secondi |
 | Difficile | Righelli che si spezzano, compassi che girano, matite dal cielo, marea d'inchiostro. Bot svegli | 38 secondi |
 
 ## Online, senza server
@@ -77,9 +93,9 @@ A ogni push su `main` il workflow `pages.yml` esegue i test e aggiorna il sito.
 
 ## Com'è fatto
 
-- `web/js/sim.js` regole e fisica, senza grafica; `arenas.js` arene; `match.js` round e punteggi; `bot.js` bot; `replay.js` replay; `pagella.js` voti e titoli; `custom.js` arene disegnate e codici per condividerle; `torneo.js` classifica e tornei; `carriera.js` cappelli da sbloccare
+- `web/js/sim.js` regole e fisica, senza grafica; `arenas.js` arene; `match.js` round e punteggi; `bot.js` bot; `boss.js` il Professore; `commento.js` frasi della telecronaca; `foto.js` foto ricordo; `replay.js` replay; `pagella.js` voti e titoli; `custom.js` arene disegnate e codici per condividerle; `torneo.js` classifica e tornei; `carriera.js` cappelli da sbloccare
 - `web/js/render.js`, `stickman.js`, `audio.js`, `music.js` disegno, suoni e musica; `editor.js` editor di arene
 - `web/js/main.js` schermo grande; `pad.js` telefono; `padlayout.js` disposizione dei comandi; `net.js` collegamento (WebSocket o WebRTC)
 - `server.js` server locale, riutilizzabile così com'è dentro l'app Mac
 
-Test: `npm test` (regole), `npm run e2e` (browser veri, richiede Playwright).
+Test: `npm test` (regole), `node test/bilancia.mjs armi|mutatori|arene|prof|cattedra|caratteri [partite] [seme]` (misura l'equilibrio con i bot), `npm run e2e` (browser veri, richiede Playwright).

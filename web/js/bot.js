@@ -1,8 +1,19 @@
 // Bot semplice: cerca armi, insegue, salta i vuoti, spara se in linea, ogni tanto para.
 import { BTN, WEAPONS, ITEMS } from './sim.js';
 
+// Caratteri: quanto attacca, quanto cerca armi, quanto para, quanto scappa.
+export const CHARS = {
+  attacca: { note: 'attacca sempre', aggr: 1.35, loot: 0.55, guard: 0.3, flee: 0 },
+  scappa: { note: 'se la dà a gambe', aggr: 0.9, loot: 1.3, guard: 1, flee: 1 },
+  ruba: { note: 'arraffa le armi', aggr: 1, loot: 2.6, guard: 0.7, flee: 0.15 },
+  para: { note: 'para e risponde', aggr: 1, loot: 1, guard: 2.4, flee: 0 },
+};
+// Da che distanza conviene usare le armi che non arrivano lontano.
+const RANGE = { motosega: 85, lanciafiamme: 185, mine: 210, boomerang: 420 };
+
 export class Bot {
-  constructor(slot, rng = Math.random) {
+  constructor(slot, rng = Math.random, char = 'para') {
+    this.c = CHARS[char] || CHARS.para; this.char = char; this.brave = 0;
     this.slot = slot; this.rng = rng;
     this.t = 0; this.hold = 0; this.jumpT = 0; this.strafe = 1; this.block = 0; this.lastJump = 0; this.ch = 0;
   }
@@ -10,29 +21,48 @@ export class Bot {
   think(sim, dt, skill = 0.6) {
     const f = sim.fighters.find((g) => g.slot === this.slot);
     if (!f || !f.alive) return { x: 0, y: 0, held: 0 };
-    this.t -= dt; this.jumpT -= dt; this.block -= dt; this.lastJump -= dt; this.ch -= dt;
+    this.t -= dt; this.jumpT -= dt; this.block -= dt; this.lastJump -= dt; this.ch -= dt; this.brave -= dt;
+    const C = this.c;
     const foes = sim.fighters.filter((o) => o.alive && sim.foes(f, o));
     const furious = f.fury >= 100; let dash = 0;
     let foe = null, fd = 1e9;
-    for (const o of foes) { const d = Math.hypot(o.x - f.x, (o.y - f.y) * 1.3); if (d < fd) { fd = d; foe = o; } }
+    for (const o of foes) { const d = Math.max(0, Math.hypot(o.x - f.x, (o.y - f.y) * 1.3) - (o.HW - 17)); if (d < fd) { fd = d; foe = o; } }
     if (f.emo && fd > 240) return { x: 0, y: 0, held: 0 }; // si gode il momento
     let goal = foe, gd = fd, forWeapon = false;
     for (const p of sim.pickups) {
       if ((f.weapon || furious) && !ITEMS[p.kind]) continue;
       const d = Math.hypot(p.x - f.x, (p.y - f.y) * 1.3);
-      if (d < gd * 0.9 && p.y > 0) { gd = d; goal = p; forWeapon = true; }
+      if (d < gd * 0.9 * C.loot && p.y > 0) { gd = d; goal = p; forWeapon = true; }
     }
-    if (this.t <= 0) { this.t = 0.25 + this.rng() * 0.4; this.strafe = this.rng() < 0.5 ? -1 : 1; this.fire = this.rng() < skill; }
+    // Re della cattedra: si va lassù, e ci si resta finché non arriva qualcuno.
+    const K = sim.desk, onDesk = K && f.x > K.x + 10 && f.x < K.x + K.w - 10 && f.y <= K.y + 6;
+    if (K && !forWeapon && !(onDesk && fd < 240)) { goal = { x: K.x + K.w / 2 + this.strafe * 40, y: K.y }; gd = 1e4; }
+    const range = f.weapon && RANGE[f.weapon.kind];
+    if (this.t <= 0) { this.t = 0.25 + this.rng() * 0.4; this.strafe = this.rng() < 0.5 ? -1 : 1; this.fire = this.rng() < skill * C.aggr; }
 
     let x = 0, y = 0, held = 0;
     const gun = f.weapon && WEAPONS[f.weapon.kind].gun;
     if (goal) {
       const dx = goal.x - f.x, dy = goal.y - f.y;
-      const near = forWeapon ? 6 : gun ? 330 : 52 * sim.K;
+      const near = goal !== foe ? 6 : gun ? (range ? range * 0.75 : 330) : 34 * f.K + goal.HW;
       if (Math.abs(dx) > near) x = Math.sign(dx);
-      else if (gun && Math.abs(dx) < 170 && !forWeapon) x = -Math.sign(dx || 1) * 0.6;
+      else if (gun && !range && Math.abs(dx) < 170 && goal === foe) x = -Math.sign(dx || 1) * 0.6;
       if (dy < -70 && Math.abs(dx) < 330 && this.jumpT <= 0) this.wantJump(0.4);
       if (dy > 80 && f.plat && Math.abs(dx) < 160) { y = 1; x = 0; }
+    }
+
+    // Chi è pauroso, o messo male, gira al largo: poi prende coraggio per un attimo.
+    if (foe && !K && !gun && !furious && C.flee && fd < 300 && this.brave < 0 && (C.flee >= 1 || f.hp < 35)) {
+      if (this.brave < -2.2) this.brave = 1.6;
+      const away = f.x < foe.x ? -1 : 1; if (!forWeapon && this.ground(sim, f.x + away * 90, f.y) && !sim.bodyHits(f, f.x + away * 40, f.y)) x = away;
+      else this.brave = Math.max(this.brave, 0.8);
+    }
+    // Il Professore annuncia i colpi: chi è sveglio si leva o salta l'onda.
+    const prof = foe?.boss ? foe : sim.fighters.find((o) => o.boss && o.alive);
+    if (prof && prof !== f) {
+      const pd = Math.abs(prof.x - f.x), aw = f.x < prof.x ? -1 : 1;
+      if (prof.tele === 'righello' && pd < 240 && this.rng() < skill * 0.2) { if (f.dashCd <= 0) dash = aw; x = aw; }
+      if (prof.tele === 'salto' && !prof.onGround && prof.vy > 500 && pd < 380 && this.rng() < skill * 0.5) this.wantJump(0.2);
     }
 
     // Non cadere: guarda se davanti c'è un appiglio.
@@ -55,7 +85,7 @@ export class Bot {
     if (this.hold > 0) { held |= BTN.JUMP; this.hold -= dt; }
 
     // Scansati se sta per cadere una matita.
-    const drop = sim.rain.find((q) => !q.stuck && q.warn < 0.55 && Math.abs(q.x - f.x) < 34);
+    const drop = sim.rain.find((q) => !q.stuck && q.warn < 0.55 && Math.abs(q.x - f.x) < (q.w || 9) + 25);
     if (drop && f.onGround && this.rng() < skill) { const d = f.x < drop.x ? -1 : 1; x = this.ground(sim, f.x + d * 60, f.y) ? d : -d; }
 
     // Schivata: via da un attacco o per arrivare addosso.
@@ -69,17 +99,17 @@ export class Bot {
     if (foe) {
       const dx = foe.x - f.x, dy = foe.y - f.y, d = Math.hypot(dx, dy);
       if (gun) {
-        const ok = d < 850 && (Math.abs(dy) < 70 || d < 400);
+        const ok = d - foe.HW < (range || 850) && (Math.abs(dy) < 70 || d < 400);
         if (ok && this.fire) {
           if (Math.abs(dx) < 330 || Math.abs(dy) > 50) { x = dx / d; y = dy / d; } else if (!x) x = Math.sign(dx);
           if (Math.sign(x) === Math.sign(dx) && (gun.auto || Math.floor(sim.time * 5 + this.slot) % 2)) held |= BTN.ATK;
-          if (gun.kind && d < 190) held &= ~BTN.ATK;
+          if (['razzo', 'bomba'].includes(gun.kind) && d < 190) held &= ~BTN.ATK;
         }
       } else if (this.ch > 0) held |= BTN.ATK;
-      else if (d > 90 && d < 260 && f.charge === 0 && this.fire && this.rng() < skill * 0.02) this.ch = 0.75;
-      else if (d < (f.weapon ? 118 : 84) * sim.K) {
+      else if (d - foe.HW > 70 && d - foe.HW < 240 && f.charge === 0 && this.fire && this.rng() < skill * 0.02) this.ch = 0.75;
+      else if (d - foe.HW < (f.weapon ? (f.weapon.kind === 'tridente' ? 130 : 101) : 67) * f.K) {
         x = Math.sign(dx) * 0.4;
-        if (foe.atk && this.block <= -0.6 && this.rng() < skill * 0.085) this.block = 0.25 + this.rng() * 0.25;
+        if (foe.atk && this.block <= -0.6 && this.rng() < skill * 0.085 * C.guard) this.block = 0.25 + this.rng() * 0.25;
         if (this.block <= 0 && Math.floor(sim.time * 6 + this.slot * 0.37) % 2 && this.fire) held |= BTN.ATK;
       } else if (f.weapon && this.rng() < 0.002 && Math.abs(dy) < 60) held |= BTN.THROW;
       if (furious && f.weapon) held = Math.floor(sim.time * 5) % 2 ? BTN.THROW : 0; // libera le mani: la Furia è pronta

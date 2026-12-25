@@ -3,6 +3,7 @@ export const newStats = () => ({ dmg: 0, bare: 0, taken: 0, parry: 0, falls: 0, 
 
 /** Aggiorna le statistiche con un evento della lotta. `of(slot)` ritorna le statistiche del giocatore. */
 export function record(e, of) {
+  if (e.type === 'king' || e.type === 'prof') return;
   const me = e.slot !== undefined ? of(e.slot) : null, by = e.by !== undefined && e.by !== null && e.by !== e.slot ? of(e.by) : null;
   if (e.type === 'hit') { if (me) me.taken += e.dealt; if (by) { by.dmg += e.dealt; by.best = Math.max(by.best, e.dealt); if (e.bare) by.bare += e.dealt; } }
   if (!me) return;

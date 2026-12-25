@@ -103,13 +103,14 @@ export async function createHost(cb) {
 /** Lato telefono: si ricollega da solo. onState: 'collego' | 'dentro' | 'assente' | 'errore' */
 export function createPad(code, cb) {
   let link = null, alive = 0, stop = false, wait = 500, timer, tries = 0, peer = null, mode = null, gen = 0;
-  const up = (send, close) => { link = { send, close }; alive = performance.now(); wait = 500; tries = 0; cb.onState('dentro'); };
+  const up = (send, close) => { link = { send, close }; rtt = null; alive = performance.now(); wait = 500; tries = 0; cb.onState('dentro'); };
   const down = (why) => {
     link = null; if (stop) return;
     tries++; cb.onState(why === 'assente' ? 'assente' : tries > 3 ? 'errore' : 'collego');
     clearTimeout(timer); timer = setTimeout(open, wait); wait = Math.min(4000, wait * 1.6);
   };
-  const got = (raw) => { alive = performance.now(); let m = raw; if (typeof raw === 'string') { try { m = JSON.parse(raw); } catch { return; } } if (m && m.t !== 'pong') cb.onMsg(m); };
+  let rtt = null;
+  const got = (raw) => { alive = performance.now(); let m = raw; if (typeof raw === 'string') { try { m = JSON.parse(raw); } catch { return; } } if (m?.t === 'pong') { if (Number.isFinite(m.n)) { const v = alive - m.n; rtt = rtt === null ? v : rtt * 0.6 + v * 0.4; cb.onRtt?.(Math.round(rtt)); } } else if (m) cb.onMsg(m); };
 
   async function open() {
     const my = ++gen; let ended = false;
@@ -139,7 +140,7 @@ export function createPad(code, cb) {
   }
   const beat = setInterval(() => {
     if (!link) return;
-    link.send({ t: 'ping' });
+    link.send({ t: 'ping', n: Math.round(performance.now() * 10) / 10, r: rtt === null ? null : Math.round(rtt) });
     if (performance.now() - alive > DEAD_AFTER) { const l = link; gen++; link = null; l.close(); down('giù'); }
   }, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !link && !stop) { clearTimeout(timer); wait = 500; open(); } });

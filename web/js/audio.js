@@ -42,6 +42,12 @@ export class Sfx {
       case 'parry': this.tone('triangle', 1250, 1900, 0.22, 0.3); this.tone('sine', 1900, 2500, 0.3, 0.15, 0.03); break;
       case 'guardbreak': this.tone('sawtooth', 500, 90, 0.4, 0.2); break;
       case 'shoot':
+        if (e.weapon === 'motosega') { this.tone('sawtooth', 95 + Math.random() * 40, 80, 0.1, 0.14); break; }
+        if (e.weapon === 'lanciafiamme') { this.noise(0.12, 700, 0.6, 0.22, 'lowpass', 300); break; }
+        if (e.weapon === 'laser') { this.tone('sawtooth', 1900, 260, 0.2, 0.16); break; }
+        if (e.weapon === 'balestra') { this.tone('triangle', 420, 110, 0.12, 0.3); this.noise(0.08, 2400, 1.5, 0.25); break; }
+        if (e.weapon === 'boomerang') { for (let i = 0; i < 4; i++) this.noise(0.08, 900 + i * 200, 2, 0.2, 'bandpass', 1500); break; }
+        if (e.weapon === 'mine') { this.tone('square', 700, 700, 0.05, 0.12); this.tone('square', 1000, 1000, 0.05, 0.12, 0.1); break; }
         if (e.weapon === 'bazooka') { this.noise(0.4, 500, 0.6, 0.5, 'lowpass', 1500); break; }
         if (e.weapon === 'bombe') { this.tone('sine', 300, 520, 0.12, 0.2); break; }
         this.noise(e.weapon === 'pompa' ? 0.24 : 0.1, 3200, 0.5, e.weapon === 'mitra' ? 0.32 : 0.55, 'lowpass', 300);
@@ -63,6 +69,10 @@ export class Sfx {
         if (e.id === 'saluta') { this.tone('triangle', 880, 880, 0.14, 0.2); this.tone('triangle', 660, 660, 0.22, 0.2, 0.17); }
         if (e.id === 'dormi') { this.noise(0.7, 180, 3, 0.7, 'bandpass', 420); this.tone('sine', 700, 1500, 0.35, 0.07, 0.75); }
         break;
+      case 'slam': this.noise(0.45, 260, 0.6, 1, 'lowpass', 40); this.tone('sine', 90, 30, 0.4, 0.8); break;
+      case 'flip': this.tone('square', 260, 110, 0.14, 0.14); this.noise(0.12, 700, 1, 0.3); break;
+      case 'king': [523, 784].forEach((n, i) => this.tone('square', n, n, 0.1, 0.1, i * 0.09)); break;
+      case 'prof': if (e.k === 'rabbia') { this.tone('sawtooth', 140, 60, 0.9, 0.4); this.tone('sawtooth', 146, 64, 0.9, 0.4); } else { this.tone('sawtooth', 190, 130, 0.22, 0.2); this.tone('sawtooth', 160, 110, 0.25, 0.2, 0.2); } break;
       case 'gift': [784, 988, 1175].forEach((n, i) => this.tone('triangle', n, n, 0.12, 0.18, i * 0.07)); break;
       case 'tifo': if (e.v) for (let i = 0; i < 7; i++) this.tone('square', 1500 + Math.random() * 1400, 700, 0.02, 0.05, i * 0.05 + Math.random() * 0.03); else this.tone('sawtooth', 170, 120, 0.6, 0.1); break;
       case 'erase': for (let i = 0; i < 4; i++) this.tone('sine', 700 + i * 120, 500, 0.05, 0.14, i * 0.05); break;

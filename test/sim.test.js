@@ -60,13 +60,13 @@ test('parata perfetta stordisce, parata normale consuma la guardia', () => {
 });
 
 test('ogni arma fa danno e si esaurisce', () => {
-  for (const kind of Object.keys(WEAPONS)) {
+  for (const kind of Object.keys(WEAPONS).filter((k) => !WEAPONS[k].boss)) {
     const { s, a, b } = duel();
     b.x = 600;
     a.weapon = { kind, ammo: WEAPONS[kind].ammo };
     let hurt = false;
     for (let i = 0; i < 1500 && (a.weapon || s.shots.length || a.atk); i++) {
-      b.hp = 100; b.x = WEAPONS[kind].melee ? a.x + 60 : a.x + 260; b.y = 700; b.vx = b.vy = 0; b.alive = true; b.invuln = 0; a.hp = 100;
+      b.hp = 100; b.x = WEAPONS[kind].melee ? a.x + 60 : a.x + ({ motosega: 60, lanciafiamme: 120, mine: 10 }[kind] ?? 260); b.y = 700; b.vx = b.vy = 0; b.alive = true; b.invuln = 0; a.hp = 100;
       s.setInput(0, 0.3, 0, i % 4 < 2 ? BTN.ATK : 0);
       s.step();
       if (s.drain().some((e) => e.type === 'hit' && e.slot === 1)) hurt = true;
@@ -109,7 +109,7 @@ test('partite intere tra 4 bot arrivano a un campione', () => {
   for (let seed = 1; seed <= 6; seed++) {
     const seen = {};
     const m = new Match({ rng: rng(seed * 77), onEvent: (e) => { seen[e.type] = (seen[e.type] || 0) + 1; } });
-    for (let i = 0; i < 4; i++) assert.ok(m.addBot());
+    m.max = 4; for (let i = 0; i < 4; i++) assert.ok(m.addBot());
     assert.equal(m.addBot(), null);
     assert.equal(new Set(m.players.map((p) => p.ink)).size, 4);
     m.target = 3; m.start();
@@ -124,7 +124,7 @@ test('partite intere tra 4 bot arrivano a un campione', () => {
 });
 
 test('un telefono prende il posto di un bot; chi si scollega esce al round dopo', () => {
-  const m = new Match({ rng: rng(5) });
+  const m = new Match({ rng: rng(5) }); m.max = 4;
   for (let i = 0; i < 4; i++) m.addBot();
   const p = m.add({ type: 'phone', name: 'Anna', ink: 1, hat: 2, pid: 'a' });
   assert.ok(p); assert.equal(m.players.length, 4);

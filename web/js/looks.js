@@ -6,6 +6,8 @@ export const INKS = [
   { id: 'nero', name: 'Nero', ink: '#1b1b22', chalk: '#ffffff' },
   { id: 'viola', name: 'Viola', ink: '#7d2bb5', chalk: '#d9a2ff' },
   { id: 'arancio', name: 'Arancio', ink: '#d96200', chalk: '#ffc06b' },
+  { id: 'rosa', name: 'Rosa', ink: '#cf2f8f', chalk: '#ff9fd8' },
+  { id: 'turchese', name: 'Turchese', ink: '#00808c', chalk: '#7feaf2' },
 ];
 export const HATS = [
   { id: 'nessuno', name: 'Niente' }, { id: 'cilindro', name: 'Cilindro' }, { id: 'corona', name: 'Corona' },
@@ -21,6 +23,7 @@ export const HATS = [
   { id: 'vichingo', name: 'Vichingo', k: 'danni', n: 1500, how: 'fai 1500 danni' },
   { id: 'tocco', name: 'Laurea', k: 'bei', n: 1, how: 'prendi almeno 9 in pagella' },
   { id: 'alloro', name: 'Alloro', k: 'tornei', n: 1, how: 'vinci un torneo' },
+  { id: 'occhiali', name: 'Occhiali', k: 'prof', n: 1, how: 'batti il Professore' },
 ];
 export const FREE_HATS = HATS.filter((h) => !h.k).length;
 // Provocazioni: solo scena, ma mentre le fai sei scoperto.
@@ -54,7 +57,11 @@ export function cleanArt(a) {
   return s.length ? { eyes: a.eyes !== false, s } : null;
 }
 
-export const BOT_NAMES = ['Bidello', 'Supplente', 'Ripetente', 'Secchione'];
+// Ogni bot ha il suo carattere (bot.js).
+export const BOTS = [
+  { name: 'Bidello', char: 'attacca' }, { name: 'Supplente', char: 'scappa' }, { name: 'Ripetente', char: 'ruba' }, { name: 'Secchione', char: 'para' },
+  { name: 'Bullo', char: 'attacca' }, { name: 'Fifone', char: 'scappa' }, { name: 'Copione', char: 'ruba' }, { name: 'Preside', char: 'para' },
+];
 
 export function cleanName(v) {
   const s = String(v ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').replace(/\s+/g, ' ').trim();

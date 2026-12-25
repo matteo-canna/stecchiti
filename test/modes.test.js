@@ -78,6 +78,6 @@ test('sensibilità: più alta, meno corsa; dito che scivola non molla il pulsant
   assert.ok(L(0) > L(50) * 1.4 && L(50) > L(100) * 1.4);
   const g = layout(844, 342, { t: 0, b: 0, l: 47, r: 47 }, DEFAULTS), [a, j] = g.btns;
   assert.equal(slide(g, a.x + a.r + 12, a.y, a.b), a.b); assert.equal(slide(g, j.x, j.y, a.b), j.b);
-  assert.deepEqual(cleanCfg({ sens: 'x', size: 900, dist: -4, swap: 'si', vibe: 0 }), { sens: 50, size: 100, dist: 0, swap: false, vibe: true });
+  assert.deepEqual(cleanCfg({ sens: 'x', size: 900, dist: -4, swap: 'si', vibe: 0 }), { sens: 50, size: 100, dist: 0, swap: false, vibe: true, suoni: true });
   assert.deepEqual(cleanCfg(null), DEFAULTS);
 });
