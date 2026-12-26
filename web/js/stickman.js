@@ -1,9 +1,10 @@
 // Disegno dell'omino: posa procedurale, cappelli, armi. Usato sia dall'arena sia dal telefono.
 import { ART, SEGNI } from './looks.js';
 import { MIE, isMia, drawMia } from './armi.js';
+import { maschera, dietro, davanti, stella, drawPadella, drawCarta } from './eroidraw.js';
 
 const TAU = Math.PI * 2;
-const MELEE = ['spada', 'mazza', 'tridente', 'martello', 'righello'];
+const MELEE = ['spada', 'mazza', 'tridente', 'martello', 'righello', 'ombrello', 'padella', 'pungiglioni', 'sciabola'];
 const isMelee = (w) => MELEE.includes(w) || isMia(w);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -66,7 +67,7 @@ export function pose(f, time) {
   const ax = f.aimX, ay = f.aimY, ang = Math.atan2(ay, ax);
   if (gun) {
     h1 = [sx + ax * 23, sy + ay * 23 + 1]; wAng = ang;
-    if (w === 'palla') { h1 = [sx + F * 13, sy - 12]; h2 = [sx + F * 9, sy - 8]; } else if (!['pistola', 'bombe', 'boomerang', 'mine'].includes(w)) h2 = [sx + ax * 10, sy + ay * 10 + 6];
+    if (w === 'palla') { h1 = [sx + F * 13, sy - 12]; h2 = [sx + F * 9, sy - 8]; } else if (!['pistola', 'bombe', 'boomerang', 'mine', 'revolver', 'stelle', 'solare', 'neropolpo', 'carte'].includes(w)) h2 = [sx + ax * 10, sy + ay * 10 + 6];
   } else if (w) { h1 = [sx + F * 19, sy + 12]; wAng = F > 0 ? -1.0 : Math.PI + 1.0; }
 
   if (a) {
@@ -115,7 +116,8 @@ export function drawBag(ctx, x, y, color, k = 1) {
   ctx.beginPath(); ctx.arc(0, -34, 7, Math.PI, 0); ctx.stroke(); ctx.beginPath(); ctx.roundRect(-16, -35, 32, 35, 9); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.roundRect(-11, -16, 22, 12, 3); ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); ctx.beginPath(); ctx.moveTo(-15, -23); ctx.lineTo(15, -23); ctx.stroke(); ctx.restore();
 }
 
-export function drawPose(ctx, P, { color, paper, hat, art = null, veste = 0, facing, seed = 0, weapon = null, line = 6.2, ko = false, hurt = false, fury = 0 }) {
+export function drawPose(ctx, P, { color, paper, hat, art = null, veste = 0, facing, seed = 0, weapon = null, line = 6.2, ko = false, hurt = false, fury = 0, eroe = null }) {
+  if (eroe) { veste = 0; if (eroe === 'montagna') line = 9.5; dietro(ctx, P, eroe, facing, seed); }
   if ([5, 6, 8, 10].includes(veste)) dressBack(ctx, P, veste, color, facing, seed);
   const j = (i) => jitter(seed + i * 3.7, 0.8);
   const seg = (ax, ay, bx, by, cx, cy, i) => { ctx.moveTo(ax, ay); ctx.lineTo(bx + j(i), by + j(i + 1)); ctx.lineTo(cx + j(i + 2), cy); };
@@ -149,10 +151,10 @@ export function drawPose(ctx, P, { color, paper, hat, art = null, veste = 0, fac
     if (hurt) { ctx.moveTo(ex - 6, -3); ctx.lineTo(ex - 1, -1); ctx.moveTo(ex + 6, -3); ctx.lineTo(ex + 1, -1); ctx.stroke(); }
     else { ctx.arc(ex - 3.6, -1.5, 2.1, 0, TAU); ctx.arc(ex + 4, -1.5, 2.1, 0, TAU); ctx.fill(); }
   }
-  drawHat(ctx, hat, color, paper, facing, seed);
-  if (art) drawArt(ctx, art, color, facing);
+  if (eroe) { if (!ko) maschera(ctx, eroe, facing); } else { drawHat(ctx, hat, color, paper, facing, seed); if (art) drawArt(ctx, art, color, facing); }
   ctx.restore();
   if (veste) dressFront(ctx, P, veste, color, facing, seed);
+  if (eroe) davanti(ctx, P, eroe, color);
   // braccio davanti e arma
   if (weapon && P.wAng !== null && P.hand) drawWeapon(ctx, weapon, P.hand[0], P.hand[1], P.wAng, color, paper);
   ctx.strokeStyle = color; ctx.lineWidth = line;
@@ -260,7 +262,7 @@ export function segnoSVG(i, size = '1em') {
 }
 
 // Icona centrata, per regali, voti e oggetti che cadono.
-const OFF = { spada: -30, mazza: -26, tridente: -34, martello: -30, pistola: -10, pompa: -12, mitra: -10, bazooka: -8, bombe: -8, gomma: -13, colla: -12, motosega: -20, balestra: -12, laser: -12, lanciafiamme: -14, boomerang: -8 };
+const OFF = { spada: -30, mazza: -26, tridente: -34, martello: -30, pistola: -10, pompa: -12, mitra: -10, bazooka: -8, bombe: -8, gomma: -13, colla: -12, motosega: -20, balestra: -12, laser: -12, lanciafiamme: -14, boomerang: -8, revolver: -12, cecchino: -16, granate: -12, elettro: -12, stelle: -6, gelo: -12, ricerca: -10 };
 export function drawIcon(ctx, kind, x, y, color, paper, k = 1) { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); drawWeapon(ctx, kind, OFF[kind] ?? (isMia(kind) ? -46 : 0), 0, 0, color, paper); ctx.restore(); }
 
 // Lucchetto sui cappelli ancora da sbloccare.
@@ -269,6 +271,7 @@ export function drawLock(ctx, x, y) {
   ctx.fillStyle = '#ffd42e'; ctx.beginPath(); ctx.roundRect(-7.5, -3, 15, 11, 2); ctx.fill(); ctx.stroke(); ctx.restore();
 }
 
+const ORO2 = '#ffd42e';
 export function drawPalla(c, x, y, a, line = '#222736', r = 20) {
   c.save(); c.translate(x, y); c.rotate(a); c.scale(r / 22, r / 22); c.fillStyle = '#ff8a1f'; c.strokeStyle = line; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 22, 0, TAU); c.fill(); c.stroke();
   c.lineWidth = 2; c.beginPath(); c.moveTo(-22, 0); c.lineTo(22, 0); c.moveTo(0, -22); c.lineTo(0, 22); c.moveTo(-15, -16); c.quadraticCurveTo(-4, 0, -15, 16); c.moveTo(15, -16); c.quadraticCurveTo(4, 0, 15, 16); c.stroke(); c.restore();
@@ -293,6 +296,20 @@ export function drawWeapon(ctx, kind, x, y, ang, color, paper) {
   if (kind === 'lanciafiamme') { poly([[-20, -7], [30, -7], [30, 1], [4, 1], [2, 11], [-6, 11], [-6, 1], [-20, 1]], '#9aa6b8'); poly([[-12, 1], [-26, 1], [-26, 16], [-12, 16]], '#e0263a'); poly([[30, -9], [42, -6], [42, 0], [30, 3]], color); ctx.beginPath(); ctx.arc(47, -4, 4, 0, TAU); ctx.fillStyle = '#ffb400'; ctx.fill(); }
   if (kind === 'boomerang') poly([[-14, 10], [6, -14], [14, -13], [16, -6], [34, 12], [27, 16], [8, 0], [-7, 15]], '#ffb347');
   if (kind === 'mine') { poly([[-15, 5], [15, 5], [11, -5], [-11, -5]], '#8a93a6'); ctx.beginPath(); ctx.arc(0, -7, 4.5, 0, TAU); ctx.fillStyle = '#e0263a'; ctx.fill(); ctx.stroke(); }
+  if (kind === 'revolver') { poly([[-4, -9], [34, -9], [34, -3], [12, -2], [3, 0], [-1, 11], [-9, 9]], '#c3ccda'); ctx.beginPath(); ctx.arc(8, -4, 6, 0, TAU); ctx.fillStyle = '#8a93a6'; ctx.fill(); ctx.stroke(); poly([[-9, 9], [-1, 11], [2, 1], [-5, -2]], '#c98a4b'); }
+  if (kind === 'cecchino') { poly([[-26, -3], [-8, -7], [62, -6], [62, -2], [4, -1], [-24, 7]], '#5a6475'); poly([[-2, -17], [22, -17], [22, -10], [-2, -10]], '#8fd8ff'); poly([[62, -8], [70, -8], [70, 0], [62, 0]], color); ctx.beginPath(); ctx.moveTo(40, -2); ctx.lineTo(36, 10); ctx.moveTo(40, -2); ctx.lineTo(46, 10); ctx.stroke(); }
+  if (kind === 'granate') { poly([[-20, -6], [34, -10], [34, 3], [2, 3], [-1, 12], [-9, 11], [-8, 3], [-20, 6]], '#4bb865'); ctx.beginPath(); ctx.arc(10, 5, 9, 0, TAU); ctx.fillStyle = '#2f7a3f'; ctx.fill(); ctx.stroke(); }
+  if (kind === 'elettro') { poly([[-20, -7], [20, -7], [20, 3], [2, 3], [-1, 12], [-9, 12], [-8, 3], [-20, 5]], ORO2); for (const q of [-7, 1]) poly([[20, q], [40, q], [40, q + 3], [20, q + 3]], '#c3ccda'); ctx.lineWidth = 2; ctx.strokeStyle = '#2f7bff'; ctx.beginPath(); ctx.moveTo(40, -6); ctx.lineTo(45, -2); ctx.lineTo(40, 0); ctx.lineTo(46, 3); ctx.stroke(); }
+  if (kind === 'stelle') { ctx.lineWidth = 2.2; for (const [a, b] of [[-3, 5], [6, -5], [15, 4]]) stella(ctx, a, b, 9, '#c3ccda', 4, 0.36, a); }
+  if (kind === 'gelo') { poly([[-18, -8], [22, -8], [22, 3], [2, 3], [-1, 12], [-9, 12], [-8, 3], [-18, 5]], '#8fd8ff'); poly([[22, -11], [38, -6], [38, 1], [22, 6]], '#ffffff'); ctx.beginPath(); ctx.arc(-2, -13, 6, 0, TAU); ctx.fillStyle = '#2f7bff'; ctx.fill(); ctx.stroke(); }
+  if (kind === 'ricerca') { poly([[-26, -15], [34, -15], [34, 1], [-26, 1]], '#9aa6b8'); for (const q of [-11, -4]) poly([[34, q - 3], [42, q], [34, q + 3]], '#e0263a'); poly([[2, 1], [9, 1], [6, 11], [-1, 11]], color); }
+  if (kind === 'ombrello') { poly([[-10, -2], [58, -2], [58, 2], [-10, 2]], '#8a4a22'); ctx.beginPath(); ctx.arc(-10, 6, 6, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke(); poly([[24, -2], [30, -22], [44, -13], [66, 0], [44, 13], [30, 22], [24, 2]], '#ff4f8b'); poly([[30, -22], [36, -8], [66, 0], [36, 8], [30, 22]], '#ffc1d8'); }
+  if (kind === 'padella') drawPadella(ctx, 34, 0, 18);
+  if (kind === 'pungiglioni') for (const [q, l] of [[-9, 26], [-3, 36], [3, 36], [9, 26]]) poly([[2, q - 2.6], [l, q * 1.3], [2, q + 2.6]], '#eaf6d2');
+  if (kind === 'sciabola') { ctx.beginPath(); ctx.moveTo(8, -4); ctx.quadraticCurveTo(44, 2, 74, -15); ctx.quadraticCurveTo(52, 13, 8, 5); ctx.closePath(); ctx.fillStyle = '#eaf1fb'; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(1, 2, 11, -0.6, 2.2); ctx.stroke(); poly([[-9, -3], [8, -3], [8, 3], [-9, 3]], '#ff9340'); }
+  if (kind === 'carte') for (const q of [-0.4, 0, 0.4]) { ctx.save(); ctx.translate(2, 2); ctx.rotate(q + 1.2); drawCarta(ctx, 0, -11, 0.85); ctx.restore(); }
+  if (kind === 'solare') { ctx.strokeStyle = '#ff9340'; stella(ctx, 8, 0, 11, '#ffe58a', 8, 0.6); }
+  if (kind === 'neropolpo') { ctx.beginPath(); ctx.arc(6, 0, 6, 0, TAU); ctx.fillStyle = '#3a1f4d'; ctx.fill(); ctx.stroke(); }
   if (kind === 'pistola') { poly([[-4, -10], [26, -10], [26, -2], [6, -2], [3, 9], [-6, 8]], paper); }
   if (kind === 'pompa') { poly([[-20, -3], [-4, -8], [44, -8], [44, -2], [0, -1], [-19, 8]], paper); poly([[16, -2], [32, -2], [32, 4], [16, 4]], color); }
   if (kind === 'mitra') { poly([[-20, -8], [30, -8], [30, -1], [14, -1], [17, 13], [9, 13], [6, -1], [0, 8], [-6, 7], [-4, -1], [-20, 2]], paper); ctx.beginPath(); ctx.moveTo(30, -5); ctx.lineTo(42, -5); ctx.stroke(); }

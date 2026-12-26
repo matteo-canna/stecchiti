@@ -58,11 +58,19 @@ Si gioca fino in otto (dalle regole si possono limitare i posti a 4 o 6): sopra 
 
 Spada, mazza, tridente, martellone (batte anche per terra), motosega, pistola, fucile a pompa, mitra, balestra (inchioda per un attimo), laser (rimbalza), lanciafiamme, boomerang (se manca torna in mano), bazooka, bombe, mine.
 
+**Da lontano**: revolver, fucile di precisione (pochi colpi, molto forti), lanciagranate, fucile elettrico (la scossa salta ai vicini), stelle ninja, raggio congelante (se insisti, chi è colpito si blocca) e missili a ricerca.
+
 **Armi disegnate**: quando si crea l'omino, «Disegna un'arma». Quella che disegni cade nell'arena insieme alle altre, e può prenderla chiunque. La forma decide come colpisce: lunga arriva lontano, con tanto inchiostro fa più male ma è lenta. Nella sfida del giorno non ci sono.
 
 ## Furia
 
-Ogni giocatore ha una barra che si riempie con il danno che fa (servono 140 punti) e resta carica da un round all'altro. Quando è piena, il primo colpo **a mani nude** che va a segno toglie il 90% della vita e la svuota. Con un'arma in mano non scatta: prima va lanciata. Chi para si salva, ma resta con la guardia rotta.
+Ogni giocatore ha una barra che si riempie con il danno che fa (servono 140 punti) e resta carica da un round all'altro. Quando è piena, il primo colpo **a mani nude** che va a segno toglie il 90% della vita e la svuota. Dal momento in cui è piena ci sono **cinque secondi** per usarla: poi svanisce e si ricomincia da zero. Con un'arma in mano non scatta: prima va lanciata. Chi para si salva, ma resta con la guardia rotta.
+
+## Gemme e supereroi
+
+In Botte, quando si gioca tutti contro tutti, ogni tanto compare una **gemma**, una per volta. Ha una sua vita e sopra c'è scritto quale eroe contiene: chi dà l'ultimo colpo si trasforma in quell'eroe per **60 secondi**, anche da un round all'altro. Se nessuno la rompe, dopo un po' se ne va.
+
+Gli eroi sono dieci: Cosmo, Temporale, Montagna, Chef Padella, Polpo, Cactus, Drago, Mago Cilindro, Lepre Turbo e Corsara. Ognuno ha vita, colpi e due abilità sue, sui pulsanti Mossa e Lancia; Cosmo e Drago volano tenendo premuto Salta. Si spengono dalle regole, «Gemme e supereroi». Nomi e numeri stanno in `web/js/eroi.js`, le abilità in `web/js/poteri.js`, i costumi in `web/js/eroidraw.js`.
 
 ## Oggetti pazzi
 

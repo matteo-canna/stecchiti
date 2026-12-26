@@ -1,5 +1,6 @@
 // Bot semplice: cerca armi, insegue, salta i vuoti, spara se in linea, ogni tanto para.
 import { BTN, WEAPONS, ITEMS } from './sim.js';
+import { EROI } from './eroi.js';
 
 // Caratteri: quanto attacca, quanto cerca armi, quanto para, quanto scappa.
 export const CHARS = {
@@ -9,7 +10,7 @@ export const CHARS = {
   para: { note: 'para e risponde', aggr: 1, loot: 1, guard: 2.4, flee: 0 },
 };
 // Da che distanza conviene usare le armi che non arrivano lontano.
-const RANGE = { motosega: 85, lanciafiamme: 185, mine: 210, boomerang: 420 };
+const RANGE = { gelo: 480, stelle: 560, granate: 620, motosega: 85, lanciafiamme: 185, mine: 210, boomerang: 420 };
 
 export class Bot {
   constructor(slot, rng = Math.random, char = 'para') {
@@ -33,10 +34,12 @@ export class Bot {
     const furious = f.fury >= 100; let dash = 0;
     let foe = null, fd = 1e9;
     for (const o of foes) { const d = Math.max(0, Math.hypot(o.x - f.x, (o.y - f.y) * 1.3) - (o.HW - 17)); if (d < fd) { fd = d; foe = o; } }
+    // Gemma: vale quanto un avversario, e di più se nessuno è addosso.
+    const G = sim.gemma; if (G && !f.eroe) { const d = Math.max(0, Math.hypot(G.x - f.x, (G.y - f.y + 50) * 1.3) - 17); if (sim.desk ? d < 320 && d < fd : d < fd * 1.6 || fd > 260) { fd = d; foe = { x: G.x, y: G.y + 50, HW: G.r, BH: 88, K: 1, alive: true, atk: null, charge: 0, fury: 0, vy: 0, onGround: true, gemma: true }; } }
     if (f.emo && fd > 240) return { x: 0, y: 0, held: 0 }; // si gode il momento
     let goal = foe, gd = fd, forWeapon = false;
     for (const p of sim.pickups) {
-      if (((f.weapon || furious) && !ITEMS[p.kind]) || f.malato) continue;
+      if (((f.weapon || furious || f.eroe) && !ITEMS[p.kind]) || f.malato) continue;
       const d = Math.hypot(p.x - f.x, (p.y - f.y) * 1.3);
       if (d < gd * 0.9 * C.loot && p.y > 0) { gd = d; goal = p; forWeapon = true; }
     }
@@ -127,7 +130,7 @@ export class Bot {
         if (ok && this.fire) {
           if (Math.abs(dx) < 330 || Math.abs(dy) > 50) { x = dx / d; y = dy / d; } else if (!x) x = Math.sign(dx);
           if (Math.sign(x) === Math.sign(dx) && (gun.auto || Math.floor(sim.time * 5 + this.slot) % 2)) held |= BTN.ATK;
-          if (['razzo', 'bomba'].includes(gun.kind) && d < 190) held &= ~BTN.ATK;
+          if (['razzo', 'bomba', 'granata'].includes(gun.kind) && d < 190) held &= ~BTN.ATK;
         }
       } else if (this.ch > 0) held |= BTN.ATK;
       else if (d - foe.HW > 70 && d - foe.HW < 240 && f.charge === 0 && this.fire && this.rng() < skill * 0.02) this.ch = 0.75;
@@ -135,11 +138,14 @@ export class Bot {
         x = Math.sign(dx) * 0.4;
         if (foe.atk && this.block <= -0.6 && this.rng() < skill * 0.085 * C.guard) this.block = 0.25 + this.rng() * 0.25;
         if (this.block <= 0 && Math.floor(sim.time * 6 + this.slot * 0.37) % 2 && this.fire) held |= BTN.ATK;
-      } else if (f.weapon && this.rng() < 0.002 && Math.abs(dy) < 60) held |= BTN.THROW;
-      if (furious && f.weapon) held = Math.floor(sim.time * 5) % 2 ? BTN.THROW : 0; // libera le mani: la Furia è pronta
+      } else if (f.weapon && !f.eroe && this.rng() < 0.002 && Math.abs(dy) < 60) held |= BTN.THROW;
+      if (furious && f.weapon && !f.eroe) held = Math.floor(sim.time * 5) % 2 ? BTN.THROW : 0; // libera le mani: la Furia è pronta
     }
     if (this.block > 0) held = (held & BTN.JUMP) | BTN.BLOCK;
-    if (f.mossa && f.mcd <= 0 && !f.sp && foe && !quick && this.rng() < skill * 0.09) { // mossa speciale quando conviene
+    if (f.eroe && foe && !quick && !f.sp && !f.blocking && this.rng() < skill * 0.14) { // abilità da supereroe
+      const E = EROI[f.eroe], d = Math.hypot(foe.x - f.x, foe.y - f.y), face = Math.sign(foe.x - f.x) === f.facing; if (f.mcd <= 0 && d >= E.bm[0] && d <= E.bm[1] && (face || E.bm[0] === 0)) held = BTN.MOVE; else if (f.lcd <= 0 && d >= E.bl[0] && d <= E.bl[1] && (face || E.bl[0] === 0)) held = BTN.THROW;
+    }
+    if (f.mossa && !f.eroe && f.mcd <= 0 && !f.sp && foe && !quick && this.rng() < skill * 0.09) { // mossa speciale quando conviene
       const dx = Math.abs(foe.x - f.x), dy = foe.y - f.y, flat = Math.abs(dy) < 40, face = Math.sign(foe.x - f.x) === f.facing;
       const ok = { gancio: dx < 60 && dy < 40 && dy > -130 && face, scivolata: flat && dx < 230 && f.onGround && face, piroetta: dx < 95 && Math.abs(dy) < 70, schianto: flat && dx < 170 && foe.onGround && f.onGround, capriola: flat && dx < 200 && face && ((foe.weapon && !f.weapon) || foe.atk || foe.charge > 0.2) }[f.mossa];
       const land = f.mossa === 'scivolata' || f.mossa === 'capriola' ? this.ground(sim, f.x + f.facing * 280, f.y) : true;

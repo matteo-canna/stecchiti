@@ -15,6 +15,7 @@ import { sfidaDelGiorno, dayKey, punteggio, cleanGiorno } from '../web/js/giorno
 import { addMatch, cleanCareer, unlocked } from '../web/js/carriera.js';
 import { encodeVoce, decodeVoce, pezzi, Pezzi, pulisci, CHUNK, MAX_SECS, RATE } from '../web/js/voce.js';
 import { FIGURINE } from '../web/js/album.js';
+import { EROI } from '../web/js/eroi.js';
 import { TEMI } from '../web/js/music.js';
 
 const { Match } = MA, rng = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
@@ -70,7 +71,7 @@ test('urlo: andata e ritorno in pezzi piccoli; dati strani rifiutati', () => {
 
 test('inglese: tutto quello che il gioco nomina è tradotto', () => {
   const miss = [], need = (...v) => { for (const s of v) if (s && cerca(s) === null) miss.push(s); };
-  for (const x of [...LO.INKS, ...LO.HATS, ...LO.VESTI, ...LO.TEAMS, ...LO.EMOTES, ...LO.BOTS]) need(x.name, x.how); for (const x of LO.TALENTI) need(x.name, x.note); for (const x of LO.SPECIALI) need(x.name, x.note, `Molla + ${x.name}`); for (const x of MA.GRUPPI) need(x.name, x.note); for (const x of FIGURINE) need(x.name, x.how); for (const x of LO.LESSONS) need(x.text, `Prova 1 di 7: ${x.text}`);
+  for (const x of [...LO.INKS, ...LO.HATS, ...LO.VESTI, ...LO.TEAMS, ...LO.EMOTES, ...LO.BOTS]) need(x.name, x.how); for (const x of LO.TALENTI) need(x.name, x.note); for (const x of LO.SPECIALI) need(x.name, x.note, `Molla + ${x.name}`); for (const x of MA.GRUPPI) need(x.name, x.note); for (const x of FIGURINE) need(x.name, x.how); for (const x of Object.values(EROI)) need(x.name, x.name.toUpperCase() + '!', x.m[0], x.l[0], x.m[0].toUpperCase() + '!', x.l[0].toUpperCase() + '!'); for (const x of LO.LESSONS) need(x.text, `Prova 1 di 7: ${x.text}`);
   for (const x of Object.values(MA.GIOCHI)) need(x.name, x.note); for (const x of MA.GUIDA) need(x.note); for (const x of [...Object.values(SI.WEAPONS), ...Object.values(SI.ITEMS), ...Object.values(SI.MUTATORS)]) need(x.name, x.note);
   for (const a of [...Object.values(AR.MODES).flatMap((m) => m.arenas), ...Object.values(AR.KING).flat(), ...Object.values(AR.ZAINO).flat(), ...Object.values(AR.PALLA).flat(), ...Object.values(AR.CORSA).flat(), AR.AULA]) need(a.name, a.hint); for (const m of Object.values(AR.MODES)) need(m.name, m.note);
   for (const p of Object.values(BO.PROFS)) need(p.name, p.materia); need(...Object.values(BO.MOSSE_NOMI)); for (const m of AN.ANNO) need(m.mese, m.titolo, m.nota, `${m.titolo}. ${m.nota}`, `2° anno, ${m.mese}: ${m.titolo}`, `Comincia ${m.mese.toLowerCase()}`, `${m.mese} superato con 8½!`); for (const c of Object.values(CHARS)) need(c.note); need(...Object.values(THEME_NAMES));
@@ -84,7 +85,7 @@ test('inglese: frasi composte e nomi delle persone', () => {
 });
 
 test('telecronaca in inglese: stesse frasi, stessi segnaposto', () => {
-  assert.deepEqual(Object.keys(LINES_EN).sort(), Object.keys(LINES).sort()); const slots = (a) => [...new Set(a.join(' ').match(/\{\w\}/g) || [])].sort().join(); for (const k of Object.keys(LINES)) assert.equal(slots(LINES_EN[k]), slots(LINES[k]), k); for (const k of Object.keys(SI.WEAPONS)) if (!SI.WEAPONS[k].boss && !SI.WEAPONS[k].mia) assert.ok(ARMI_EN[k], k);
+  assert.deepEqual(Object.keys(LINES_EN).sort(), Object.keys(LINES).sort()); const slots = (a) => [...new Set(a.join(' ').match(/\{\w\}/g) || [])].sort().join(); for (const k of Object.keys(LINES)) assert.equal(slots(LINES_EN[k]), slots(LINES[k]), k); for (const k of Object.keys(SI.WEAPONS)) if ((!SI.WEAPONS[k].boss || SI.WEAPONS[k].eroe) && !SI.WEAPONS[k].mia) assert.ok(ARMI_EN[k], k);
   const c = new Commento(rng(3), () => 'en'), said = [], m = new Match({ rng: rng(4), onEvent: (e) => { const r = c.on(e, m); if (r) said.push(r.text); } }); m.replays = false; m.setGioco('prof'); m.profKind = 'preside'; m.addBot(); m.addBot(); m.start(); let t = 0; while (m.phase !== 'final' && t++ < 60 * 300) m.tick(); assert.ok(said.some((x) => /the Headmistress/.test(x)), said[0]); for (const x of said) assert.doesNotMatch(x, /undefined|null|\{| è /);
 });
 

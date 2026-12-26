@@ -57,6 +57,13 @@ export class Sfx {
         if (e.weapon === 'motosega') { this.tone('sawtooth', 95 + Math.random() * 40, 80, 0.1, 0.14); break; }
         if (e.weapon === 'lanciafiamme') { this.noise(0.12, 700, 0.6, 0.22, 'lowpass', 300); break; }
         if (e.weapon === 'laser') { this.tone('sawtooth', 1900, 260, 0.2, 0.16); break; }
+        if (e.weapon === 'cecchino') { this.noise(0.5, 4200, 0.4, 0.8, 'lowpass', 160); this.tone('sawtooth', 420, 50, 0.3, 0.3); break; }
+        if (e.weapon === 'elettro') { this.noise(0.2, 5200, 0.9, 0.5, 'highpass', 1400); this.tone('sawtooth', 1200, 180, 0.16, 0.16); break; }
+        if (['stelle', 'carte'].includes(e.weapon)) { for (let i = 0; i < 3; i++) this.noise(0.06, 3000 + i * 500, 3, 0.25, 'bandpass', 5000); break; }
+        if (e.weapon === 'gelo') { this.noise(0.1, 6000, 1, 0.16, 'highpass', 3000); break; }
+        if (['ricerca', 'granate'].includes(e.weapon)) { this.noise(0.28, 600, 0.6, 0.5, 'lowpass', 1300); this.tone('sine', 180, 320, 0.2, 0.2); break; }
+        if (e.weapon === 'solare') { this.tone('sine', 900, 1500, 0.12, 0.2); this.noise(0.08, 3000, 1, 0.2); break; }
+        if (e.weapon === 'neropolpo') { this.noise(0.12, 2600, 1.8, 0.35, 'bandpass', 900); break; }
         if (e.weapon === 'balestra') { this.tone('triangle', 420, 110, 0.12, 0.3); this.noise(0.08, 2400, 1.5, 0.25); break; }
         if (e.weapon === 'boomerang') { for (let i = 0; i < 4; i++) this.noise(0.08, 900 + i * 200, 2, 0.2, 'bandpass', 1500); break; }
         if (e.weapon === 'mine') { this.tone('square', 700, 700, 0.05, 0.12); this.tone('square', 1000, 1000, 0.05, 0.12, 0.1); break; }
@@ -84,6 +91,22 @@ export class Sfx {
       case 'contagio': this.tone('sawtooth', 180, 90, 0.25, 0.2); this.noise(0.22, 1500, 0.8, 0.4, 'bandpass', 500); this.tone('sawtooth', 240, 70, 0.3, 0.16, 0.2); break;
       case 'piano': this.tone('triangle', 520 + (e.k || 1) * 110, 700 + (e.k || 1) * 130, 0.12, 0.16); break;
       case 'arrivo': for (let i = 0; i < (e.pos === 1 ? 7 : 2); i++) this.tone('square', i % 2 ? 1500 : 1750, i % 2 ? 1500 : 1750, 0.07, 0.12, i * 0.08); break;
+      case 'furyout': this.tone('sawtooth', 500, 90, 0.35, 0.16); break;
+      case 'gemma': [880, 1175, 1480, 1760].forEach((n, i) => this.tone('sine', n, n * 1.01, 0.4, 0.14, i * 0.09)); break;
+      case 'gemmacolpo': this.tone('triangle', 1500 + Math.random() * 500, 900, 0.12, 0.16); break;
+      case 'gemmavia': [1480, 1175, 880].forEach((n, i) => this.tone('sine', n, n * 0.98, 0.25, 0.1, i * 0.1)); break;
+      case 'gemmarotta': this.noise(0.5, 5200, 0.8, 0.8, 'highpass', 1500); [2093, 1760, 2637].forEach((n, i) => this.tone('triangle', n, n * 0.5, 0.3, 0.18, i * 0.05)); break;
+      case 'eroe': if (e.secs < 59) break; [262, 330, 392, 523, 659, 784].forEach((n, i) => { this.tone('sawtooth', n, n, 0.2, 0.12, i * 0.08); this.tone('square', n * 1.5, n * 1.5, 0.16, 0.06, i * 0.08); }); break;
+      case 'eroefine': [523, 392, 262].forEach((n, i) => this.tone('sawtooth', n, n * 0.96, 0.18, 0.11, i * 0.12)); break;
+      case 'potere': this.tone('sawtooth', 220, 660, 0.2, 0.16); this.noise(0.18, 900, 1, 0.25, 'bandpass', 2600); break;
+      case 'raggio': if (e.k === 'cometa') { this.noise(0.5, 1800, 0.6, 0.8, 'bandpass', 500); this.tone('sawtooth', 700, 120, 0.45, 0.3); } else this.tone('sawtooth', 1900, 1300, 0.12, 0.14); break;
+      case 'fulminello': this.noise(0.12, 5000, 0.8, 0.4, 'highpass', 1500); break;
+      case 'fune': this.noise(0.16, 2200, 1.6, 0.3, 'bandpass', 700); break;
+      case 'onda': this.noise(0.4, e.paura ? 260 : 420, 0.7, 0.8, 'bandpass', e.paura ? 120 : 90); this.tone('sine', 150, 40, 0.3, 0.5); break;
+      case 'fumo': this.noise(0.6, 700, 0.5, 0.6, 'lowpass', 120); break;
+      case 'vortice': this.noise(0.5, 400, 1.4, 0.7, 'bandpass', 2400); break;
+      case 'ghiaccio': [2637, 2093, 1568].forEach((n, i) => this.tone('sine', n, n, 0.16, 0.14, i * 0.05)); break;
+      case 'scoppietto': this.noise(0.22, 1400, 0.5, 0.6, 'lowpass', 120); break;
       case 'mossa': this.noise(0.2, 700, 1.4, 0.3, 'bandpass', 3000); this.tone('square', 330, 880, 0.12, 0.1); break;
       case 'scippo': this.tone('square', 880, 440, 0.12, 0.14); this.tone('square', 660, 1320, 0.1, 0.12, 0.1); break;
       case 'presa': [523, 784, 1047].forEach((n, i) => this.tone('triangle', n, n, 0.12, 0.26, i * 0.06)); break;

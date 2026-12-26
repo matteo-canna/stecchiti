@@ -49,7 +49,7 @@ test('album: le imprese si riconoscono, ognuna una volta', () => {
   I = run('botte', 2, (m, J) => { const [a, b] = m.sim.fighters; a.hp = 3; b.invuln = 0; m.emote(b.slot, 'dormi'); m.tick(); b.lastHit = a.slot; b.lastHitT = 0; m.sim.kill(b, 'colpo'); m.tick(); assert.equal(m.phase, 'end'); J.endRound(m); m.emote(a.slot, 'balla'); for (let i = 0; i < 20; i++) m.tick(); }); assert.ok(I.list(1).includes('sonno')); for (const k of ['pelo', 'intatto', 'ballo']) assert.ok(I.list(0).includes(k), k);
   I = run('corsa', 2, (m) => { const g = m.sim.fighters[1]; g.x = g.px = m.sim.meta.x; g.y = g.py = m.sim.meta.y; m.tick(); m.tick(); }); assert.deepEqual(I.list(1), ['campanella']);
   I = run('contagio', 5, (m, J) => { const z = m.sim.fighters.find((f) => f.malato); for (const o of m.sim.fighters.filter((f) => !f.malato).slice(0, 3)) { o.lastHit = z.slot; o.lastHitT = 0; m.sim.kill(o, 'colpo'); m.tick(); } J.z = z.slot; m.tick(); J.endRound(m); }); assert.ok(I.list(I.z).includes('untore')); assert.equal([0, 1, 2, 3, 4].filter((s) => I.list(s).includes('sano')).length, 1);
-  assert.deepEqual(cleanAlbum(['pelo', 'pelo', 'boh', 5]), ['pelo']); assert.deepEqual(cleanAlbum('x'), []); assert.equal(new Set(FIGURINE.map((f) => f.id)).size, FIGURINE.length); for (const f of FIGURINE) assert.ok(f.ic || (f.om && HATS[f.om[1]]), f.id);
+  assert.deepEqual(cleanAlbum(['pelo', 'pelo', 'boh', 5]), ['pelo']); assert.deepEqual(cleanAlbum('x'), []); assert.equal(new Set(FIGURINE.map((f) => f.id)).size, FIGURINE.length); for (const f of FIGURINE) assert.ok(f.ic || f.gem !== undefined || (f.om && HATS[f.om[1]]), f.id);
 });
 
 test('campionato: squadre, punti, parti del campo e memoria', () => {
@@ -59,7 +59,7 @@ test('campionato: squadre, punti, parti del campo e memoria', () => {
 });
 
 test('gioca subito: al terzo round c’è la mossa speciale, al quarto le armi disegnate', () => {
-  const m = new Match({ rng: rng(2) }); m.addBot(); m.addBot(); m.guida = true; m.start(); assert.ok(m.sim.fighters.every((f) => !f.mossa)); m.nextRound(); m.nextRound(); assert.match(m.sim.arena.hint, /Mossa/); assert.ok(m.sim.fighters.every((f) => f.mossa)); assert.deepEqual(m.sim.mie, []); m.nextRound(); assert.match(m.sim.arena.hint, /armi disegnate/); assert.equal(m.sim.mie.length, 2); assert.equal(GUIDA.length, 7); for (const a of ARMI_BOT) assert.ok(cleanArma(a)); assert.ok(WEAPONS.mia0.melee.dmg > 10);
+  const m = new Match({ rng: rng(2) }); m.addBot(); m.addBot(); m.guida = true; m.start(); assert.ok(m.sim.fighters.every((f) => !f.mossa)); m.nextRound(); m.nextRound(); assert.match(m.sim.arena.hint, /Mossa/); assert.ok(m.sim.fighters.every((f) => f.mossa)); assert.deepEqual(m.sim.mie, []); m.nextRound(); assert.match(m.sim.arena.hint, /armi disegnate/); assert.equal(m.sim.mie.length, 2); assert.equal(GUIDA.length, 8); for (const a of ARMI_BOT) assert.ok(cleanArma(a)); assert.ok(WEAPONS.mia0.melee.dmg > 10);
 });
 
 test('sw.js è aggiornato (altrimenti: node strumenti/sw.mjs)', () => { assert.equal(readFileSync(new URL('../web/sw.js', import.meta.url), 'utf8'), prepara()); });

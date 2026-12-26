@@ -39,6 +39,7 @@ export const GUIDA = [
   { note: 'Cadono armi disegnate: la tua la fai dal telefono, con «Cambia omino»', crazy: false, speciali: true, mie: true },
   { note: 'Due colpetti di levetta per schivare, tieni Colpisci per caricare', kinds: ['spada', 'mazza', 'pistola', 'pompa', 'bombe'], crazy: false, speciali: true },
   { note: 'Barra gialla piena? Il prossimo pugno toglie il 90%', crazy: false, speciali: true, mie: true },
+  { note: 'Rompi la gemma che appare: diventi un supereroe per un minuto', crazy: false, speciali: true, mie: true, gemme: true },
   { note: 'Macchia rosa: oggetti pazzi. Adesso sai tutto!', crazy: true, speciali: true, mie: true },
 ];
 const FOE = 100; // i nemici guidati dal computer hanno posti da 100 in su
@@ -57,7 +58,7 @@ export class Match {
     this.custom = []; // arene disegnate da chi gioca
     this.teams = false; this.crazy = true; this.replays = true;
     this.gioco = 'botte'; this.max = MAX_PLAYERS; this.extra = new Map(); this.bossWon = null;
-    this.profKind = 'mate'; this.mese = 0; this.wave = 0; this.talenti = true; this.speciali = true; this.disegnate = true; this.best = null; this.untori = new Map(); this.vincitori = null; this.ghosts = true; this.eventi = true; this.guida = false; this.wantTeams = false;
+    this.profKind = 'mate'; this.mese = 0; this.wave = 0; this.talenti = true; this.speciali = true; this.disegnate = true; this.gemme = true; this.scorta = null; this.best = null; this.untori = new Map(); this.vincitori = null; this.ghosts = true; this.eventi = true; this.guida = false; this.wantTeams = false;
     this.boss = null; this.boss2 = null; this.profUmano = false; this.umano = null; this.turni = new Set(); // chi ha già fatto il professore
     this.aiuto = false; this.giorno = null; this.punti = 0;
     this.tour = 0; // partite del torneo (0: nessun torneo)
@@ -184,7 +185,8 @@ export class Match {
 
   start() {
     if (!this.canStart()) return false; if (this.gioco !== 'botte') this.guida = false;
-    for (const p of this.players) { p.wins = 0; p.kos = 0; p.fury = 0; p.st = newStats(); }
+    for (const p of this.players) { p.wins = 0; p.kos = 0; p.fury = 0; p.furyT = 0; p.eroe = null; p.st = newStats(); }
+    this.scorta = { t: 6, bag: [] }; // gemme: quando arriva la prossima e quali eroi restano, da un round all'altro
     this.best = null; this.grades = null; this.mutBag = []; this.bossWon = null; this.extra.clear();
     this.id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
     this.round = 0; this.bag = []; this.last = null; this.champion = null; this.umano = null; if (this.gioco === 'giorno') this.giorno = sfidaDelGiorno();
@@ -213,12 +215,13 @@ export class Match {
     this.D = D; this.rngNow = rng;
     let A = R.arenas[this.last] || R.arenas[0]; if (G) A = { ...A, hint: G.note }; if (M?.titolo) A = { ...A, name: M.titolo, hint: M.nota };
     const palla = this.gioco === 'palla', contagio = this.gioco === 'contagio', corsa = this.gioco === 'corsa', plain = !this.coop && !king && !bags && !palla && !contagio && !corsa; if (corsa) { const k = this.round % 8; A = { ...A, spawns: [...A.spawns.slice(k), ...A.spawns.slice(0, k)] }; } // a turno davanti e dietro this.extra.clear();
+    const gemme = this.gemme && this.gioco === 'botte' && !this.teams && (!G || G.gemme) ? this.scorta : null; if (G?.gemme) this.scorta.t = Math.min(this.scorta.t, 3);
     const mie = this.players.map((p) => setMia(p.slot, p.arma, p.name)).filter((k) => k && this.disegnate && (!G || G.mie) && !palla && !corsa && this.gioco !== 'giorno');
     this.sim = new Sim(n > 4 && !corsa ? enlarge(A, n > 6 ? 1.35 : 1.22) : A, {
-      ...(king && { king }), ...((king || bags || contagio) && { respawn: 2.2 }), ...(corsa && { respawn: 1.1 }), contagio, ...(G?.mie && { mieK: 0.6 }), ...(this.coop && { respawn: 3, lives: n + D.lives + (help ? viteAiuto(n) : 0) }), bags, mie, palla: palla ? Math.min(7, Math.max(3, Math.ceil(n * 0.8) + 1)) : 0, ghosts: this.ghosts && plain, eventi: this.eventi && !this.coop && !palla && !corsa && !(G && this.round < 4), kinds: G?.kinds, rng, suddenAt: R.suddenAt, crazy: G ? G.crazy : this.crazy, mut: G ? G.mut || [] : M ? M.mut || [] : this.roundMuts().filter((k) => !(corsa && k === 'giganti')) }); // da giganti nei corridoi non si salta
+      ...(king && { king }), ...((king || bags || contagio) && { respawn: 2.2 }), ...(corsa && { respawn: 1.1 }), contagio, ...(G?.mie && { mieK: 0.6 }), ...(this.coop && { respawn: 3, lives: n + D.lives + (help ? viteAiuto(n) : 0) }), bags, mie, gemme, palla: palla ? Math.min(7, Math.max(3, Math.ceil(n * 0.8) + 1)) : 0, ghosts: this.ghosts && plain, eventi: this.eventi && !this.coop && !palla && !corsa && !(G && this.round < 4), kinds: G?.kinds, rng, suddenAt: R.suddenAt, crazy: G ? G.crazy : this.crazy, mut: G ? G.mut || [] : M ? M.mut || [] : this.roundMuts().filter((k) => !(corsa && k === 'giganti')) }); // da giganti nei corridoi non si salta
     this.lives0 = this.sim.lives; this.ballot = null; this.ballotT = BALLOT.first;
     this.rec = new Recorder(this.sim);
-    for (const p of this.players) if (p.slot !== this.umano) { const f = this.sim.addFighter(p.slot, { team: this.coop || contagio ? 0 : p.team, tal: this.talenti && !G ? p.tal : null, mossa: this.speciali && (!G || G.speciali) ? p.mossa : null }); f.fury = p.fury; }
+    for (const p of this.players) if (p.slot !== this.umano) { const f = this.sim.addFighter(p.slot, { team: this.coop || contagio ? 0 : p.team, tal: this.talenti && !G ? p.tal : null, mossa: this.speciali && (!G || G.speciali) ? p.mossa : null }); f.fury = p.fury; f.furyT = p.furyT || 0; if (gemme && p.eroe) this.sim.trasforma(f, p.eroe.id, p.eroe.t); }
     if (contagio) this.primiMalati(n);
     this.boss = this.boss2 = null; this.wave = 0; this.waveT = 0; this.mopT = 2;
     if (M?.tipo === 'boss') {
@@ -419,7 +422,8 @@ export class Match {
 
   closeRound() {
     this.view = this.replay = null;
-    for (const f of this.sim.fighters) { const p = this.get(f.slot); if (p) p.fury = f.fury; } // la Furia passa al round dopo
+    for (const f of this.sim.fighters) { const p = this.get(f.slot); if (p) { p.fury = f.fury; p.furyT = f.furyT; p.eroe = f.eroe ? { id: f.eroe, t: f.eroeT } : null; } } // Furia e supereroi passano al round dopo
+    if (this.sim.gemma && this.scorta) this.scorta.t = 3;
     if (!this.players.length) return this.toLobby();
     if (this.umano !== null && this.prof) { const p = this.get(this.umano); if (p) { p.st = this.prof.st; p.kos = this.prof.kos; } }
     if (this.coop || (this.champion !== null && this.get(this.champion))) {

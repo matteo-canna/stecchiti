@@ -8,7 +8,7 @@ function snap(sim, events) {
     fighters: sim.fighters.map((f) => ({ ...f, input: null, plat: null, ride: null, sp: f.sp && { ...f.sp }, weapon: f.weapon && { ...f.weapon }, atk: f.atk && { ...f.atk } })),
     allPlats: sim.allPlats.map((p) => ({ ...p })),
     shots: sim.shots.map((s) => ({ ...s })), pickups: sim.pickups.map((p) => ({ ...p })),
-    spinners: sim.spinners.map((s) => ({ ...s })), rain: sim.rain.map((r) => ({ ...r })), glue: sim.glue.map((g) => ({ ...g })), mines: sim.mines.map((g) => ({ ...g })), wiper: sim.wiper && { ...sim.wiper }, mop: sim.mop && { ...sim.mop }, darkT: sim.darkT, wetT: sim.wetT, bags: sim.bags && sim.bags.map((b) => ({ ...b })), score: [...sim.score], palla: sim.palla && { ...sim.palla },
+    spinners: sim.spinners.map((s) => ({ ...s })), rain: sim.rain.map((r) => ({ ...r })), glue: sim.glue.map((g) => ({ ...g })), mines: sim.mines.map((g) => ({ ...g })), wiper: sim.wiper && { ...sim.wiper }, mop: sim.mop && { ...sim.mop }, darkT: sim.darkT, wetT: sim.wetT, bags: sim.bags && sim.bags.map((b) => ({ ...b })), score: [...sim.score], palla: sim.palla && { ...sim.palla }, gemma: sim.gemma && { ...sim.gemma },
   };
 }
 

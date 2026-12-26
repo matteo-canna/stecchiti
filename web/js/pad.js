@@ -13,6 +13,7 @@ import { Rimonta, nomeVideo } from './spedizione.js';
 import { FIGURINE, cleanAlbum } from './album.js';
 import { MOSSE_PROF, cleanProf } from './professori.js';
 import { MOSSE_NOMI } from './boss.js';
+import { drawGemma } from './eroidraw.js';
 import { avvia } from './aggiorna.js';
 import { FOGLIO, cleanArma, colpo, drawMia } from './armi.js';
 import { layout, pick, slide, onStickSide, cleanCfg } from './padlayout.js';
@@ -174,7 +175,7 @@ requestAnimationFrame(preview);
 
 // ---------- controller
 const cv = $('tasti'), cx = cv.getContext('2d');
-let PW = 1, PH = 1, D = 1, flash = 0, geo = null, pieno = null, usata = -1e9; // pieno: con tutti i pulsanti; usata: quando è partita la mossa speciale
+let PW = 1, PH = 1, D = 1, flash = 0, geo = null, pieno = null, usata = -1e9, usataL = -1e9; // pieno: con tutti i pulsanti; usata: quando è partita la mossa speciale
 const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, fingers = new Map();
 let lastSent = '', lastT = 0;
 let cfg = cleanCfg(null); try { cfg = cleanCfg(JSON.parse(store.get('comandi'))); } catch { /* valori di partenza */ }
@@ -253,23 +254,25 @@ let ultimoPad = '';
 function drawPad() {
   if (!geo) return;
   // Si ridisegna solo se è cambiato qualcosa: la batteria ringrazia.
-  const caldo = st?.furia >= 100 && !st.arma && !st.mosse, car = ricarica(), k = `${PW},${PH},${geo.btns.length},${me.ink},${held()},${stick.id === null ? '' : [stick.ox, stick.oy, stick.x, stick.y].map((v) => v.toFixed(2)).join()},${!!st?.arma},${st?.mosse?.join() ?? ''},${st?.pronte},${st?.mossa},${car < 1 ? Math.floor(car * 40) : 1},${caldo ? Math.floor(performance.now() / 60) : ''}`;
+  const caldo = st?.furia >= 100 && !st.arma && !st.mosse, car = ricarica(), k = `${PW},${PH},${geo.btns.length},${me.ink},${held()},${stick.id === null ? '' : [stick.ox, stick.oy, stick.x, stick.y].map((v) => v.toFixed(2)).join()},${!!st?.arma},${st?.eroe?.n},${st?.lp ? 1 : Math.floor(ricaricaL() * 40)},${st?.mosse?.join() ?? ''},${st?.pronte},${st?.mossa},${car < 1 ? Math.floor(car * 40) : 1},${caldo ? Math.floor(performance.now() / 60) : ''}`;
   if (k === ultimoPad && flash <= 0) return; ultimoPad = flash > 0 ? '' : k;
   cx.setTransform(D, 0, 0, D, 0, 0); cx.clearRect(0, 0, PW, PH);
   if (flash > 0) { cx.fillStyle = `rgba(${tint},${Math.min(0.6, flash * 0.38)})`; cx.fillRect(0, 0, PW, PH); flash = Math.max(0, flash - 0.08); }
-  drawControls(cx, geo, INKS[me.ink].ink, held(), stick, !!st?.arma, st?.furia >= 100 && !st.arma && !st.mosse, st?.mosse, st?.pronte, ricarica());
+  drawControls(cx, geo, INKS[me.ink].ink, held(), stick, !!st?.arma, st?.furia >= 100 && !st.arma && !st.mosse, st?.mosse, st?.pronte, ricarica(), st?.eroe, ricaricaL());
 }
 // I due pulsanti principali sono pieni, gli altri due solo contorno; premuti si ingrandiscono.
 // Quanto manca alla mossa speciale: 1 se è pronta.
-const ricarica = () => (!st || st.mp ? 1 : Math.min(0.97, (performance.now() - usata) / 1000 / (SPECIALI.find((q) => q.id === st.mossa)?.cd || 5)));
-function drawControls(c, g, col, b, s, armed, fury = false, mosse = null, pronte = 15, carica = 1) {
+const ricarica = () => (!st || st.mp ? 1 : Math.min(0.97, (performance.now() - usata) / 1000 / (st.eroe?.m[1] || SPECIALI.find((q) => q.id === st.mossa)?.cd || 5)));
+const ricaricaL = () => (!st?.eroe || st.lp ? 1 : Math.min(0.97, (performance.now() - usataL) / 1000 / st.eroe.l[1]));
+function drawControls(c, g, col, b, s, armed, fury = false, mosse = null, pronte = 15, carica = 1, eroe = null, caricaL = 1) {
   c.strokeStyle = c.fillStyle = '#fff'; c.lineWidth = 3; c.lineCap = c.lineJoin = 'round';
   const on = s.id !== null, sx = on ? s.ox : g.stick.x, sy = on ? s.oy : g.stick.y, S = g.throwR;
   c.globalAlpha = on ? 0.9 : 0.55; c.beginPath(); c.arc(sx, sy, S, 0, 7); c.stroke(); c.globalAlpha = 1;
   c.beginPath(); c.arc(sx + s.x * S, sy + s.y * S, Math.max(24, Math.min(36, S * 0.55)), 0, 7); c.fill();
   c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const k of g.btns) {
-    if (k.b === BTN.MOVE) { drawMossa(c, k, col, b & k.b, carica); continue; }
+    if (k.b === BTN.MOVE) { drawMossa(c, k, col, b & k.b, carica, eroe?.m[0]); continue; }
+    if (eroe && k.b === BTN.THROW) { drawMossa(c, k, col, b & k.b, caricaL, eroe.l[0]); continue; }
     const dn = b & k.b, R = k.r * (dn ? 1.12 : 1), solid = !!k.main !== !!dn, mi = [BTN.ATK, BTN.JUMP, BTN.BLOCK, BTN.THROW].indexOf(k.b), off = mosse ? !(pronte & (1 << mi)) : k.b === BTN.THROW && !armed && !dn;
     c.globalAlpha = off ? 0.5 : 1; c.fillStyle = c.strokeStyle = '#fff';
     const hot = fury && k.b === BTN.ATK && !dn;
@@ -282,10 +285,10 @@ function drawControls(c, g, col, b, s, armed, fury = false, mosse = null, pronte
   }
   c.globalAlpha = 1;
 }
-function drawMossa(c, k, col, dn, carica) {
+function drawMossa(c, k, col, dn, carica, nome) {
   const R = k.r * (dn ? 1.12 : 1), on = carica >= 1; c.globalAlpha = on ? 1 : 0.55; c.fillStyle = c.strokeStyle = '#fff'; c.beginPath(); c.arc(k.x, k.y, R, 0, 7); if (dn) c.fill(); c.stroke();
   if (!on) { c.fillStyle = '#fff'; c.globalAlpha = 0.45; c.beginPath(); c.moveTo(k.x, k.y); c.arc(k.x, k.y, R - 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * carica); c.closePath(); c.fill(); c.globalAlpha = 0.55; }
-  c.fillStyle = dn ? col : '#fff'; const t = tr(SPECIALI.find((q) => q.id === (st?.mossa || me.mossa))?.name || 'Mossa'); c.font = `400 ${Math.min(18, (R * 3.3) / t.length)}px "Londrina Solid", sans-serif`; c.fillText(t, k.x, k.y, R * 1.8); c.globalAlpha = 1;
+  c.fillStyle = dn ? col : '#fff'; const t = tr(nome || SPECIALI.find((q) => q.id === (st?.mossa || me.mossa))?.name || 'Mossa'); c.font = `400 ${Math.min(k.small ? 18 : 22, (R * 3.3) / t.length)}px "Londrina Solid", sans-serif`; c.fillText(t, k.x, k.y, R * 1.8); c.globalAlpha = 1;
 }
 function icon(c, b, x, y, r) {
   c.beginPath();
@@ -302,15 +305,15 @@ function emoMenu(on) { $('emo-menu').hidden = !on; $('b-emo').setAttribute('aria
 $('emo-menu').append(...EMOTES.map((e) => Object.assign(document.createElement('button'), { type: 'button', textContent: e.name, onclick: () => { net.send({ t: 'emo', v: e.id }); buzz(12); emoMenu(false); } })));
 $('b-emo').onclick = () => emoMenu($('emo-menu').hidden);
 
-let centerKey = '', nomeKey = '', mpPrima = true, mossaPrima = null;
+let centerKey = '', nomeKey = '', mpPrima = true, lpPrima = true, mossaPrima = null;
 const learned = store.get('imparato') === '1';
 function paintState() {
   const col = INKS[me.ink].ink; $('comandi').style.setProperty('--c', col);
   if (nomeKey !== me.name + me.ink) { nomeKey = me.name + me.ink; $('t-nome').replaceChildren(segnoSVG(me.ink), me.name); }
-  if (!st.mp && mpPrima) usata = performance.now(); mpPrima = st.mp; if (!!st.mossa !== !!mossaPrima) { mossaPrima = st.mossa; tasti(); }
+  if (!st.mp && mpPrima) usata = performance.now(); mpPrima = st.mp; if (!st.lp && lpPrima) usataL = performance.now(); lpPrima = st.lp; if (!!st.mossa !== !!mossaPrima) { mossaPrima = st.mossa; tasti(); }
   $('t-vita').style.transform = `scaleX(${st.hp / 100})`;
   $('t-vit').textContent = st.vit;
-  $('t-arma').textContent = st.arma ? `${st.armaN} ×${st.colpi}` : 'Mani nude';
+  $('t-arma').textContent = st.eroe ? `${st.eroe.n} ${st.eroe.t}″` : st.arma ? `${st.armaN} ×${st.colpi}` : 'Mani nude';
   $('t-furia').style.transform = `scaleX(${st.furia / 100})`; $('b-furia').classList.toggle('piena', st.furia >= 100);
   $('b-pausa').hidden = !['count', 'fight', 'end', 'replay'].includes(st.fase) || st.pausa !== null;
   $('comandi').classList.toggle('finita', st.fase === 'final');
@@ -319,7 +322,7 @@ function paintState() {
   // Le mosse da provare in classe, finché non le ha fatte tutte una volta.
   const done = st.prova >= LESSONS.length; if (done) store.set('imparato', '1');
   const teach = st.fase === 'lobby' && !st.pronto && (!learned || done), tip = teach ? (done ? 'Le sai tutte!' : `Prova ${st.prova + 1} di ${LESSONS.length}: ${LESSONS[st.prova].text}`)
-    : st.fase === 'fight' && st.mosse ? 'Il professore sei tu! Levetta per muoverti, quattro pulsanti per le mosse' : st.vivo && st.furia >= 100 ? (st.arma ? 'Furia pronta! Lancia l’arma: funziona solo a mani nude' : '') : st.zaino ? 'Hai lo zaino: corri dalla tua parte!' : st.malato ? 'Sei contagiato! Stendi i sani a mani nude' : '';
+    : st.fase === 'fight' && st.mosse ? 'Il professore sei tu! Levetta per muoverti, quattro pulsanti per le mosse' : st.vivo && st.eroe && st.eroe.t > 50 ? `Sei ${st.eroe.n}! ${st.eroe.v ? 'Tieni premuto Salta per volare' : 'Prova i pulsanti nuovi'}` : st.vivo && st.furia >= 100 ? (st.arma ? `Furia: hai ${st.furiaT} secondi! Lancia l’arma e colpisci` : `Furia: hai ${st.furiaT} secondi, colpisci!`) : st.zaino ? 'Hai lo zaino: corri dalla tua parte!' : st.malato ? 'Sei contagiato! Stendi i sani a mani nude' : '';
   const say = st.guida || tip;
   $('prova').hidden = !say || st.pausa !== null; $('prova').textContent = say;
   const key = JSON.stringify([st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, st.vivo, st.n, st.esito, st.torna, st.spettro, st.aiuto, st.risultato, st.video, filmando, JSON.stringify(st.camp), st.campF, st.gioco, nuove.length, freshV.length, st.servono, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth]); // vuoto e assente sono cose diverse
@@ -458,6 +461,7 @@ $('b-prof').onclick = apriProf;
 // ---------- album di figurine
 function figurina(q, open) {
   const cv = Object.assign(document.createElement('canvas'), { width: 180, height: 180 }), c = cv.getContext('2d'); c.fillStyle = open ? q.bg : '#e8ecf3'; c.fillRect(0, 0, 180, 180); if (!open) { c.fillStyle = '#9fb0cc'; c.font = '900 110px "Londrina Solid", sans-serif'; c.textAlign = 'center'; c.fillText('?', 90, 128); return cv; }
+  if (q.gem !== undefined) { c.setTransform(1, 0, 0, 1, 0, 14); drawGemma(c, { x: 90, y: 88, r: 46, hp: 1, hpMax: 2, k: q.gem, flash: 0 }, 1, true, '#222736', q.bg, ''); return cv; }
   if (q.ic) { c.setTransform(3, 0, 0, 3, 90, 92); drawIcon(c, q.ic, 0, 0, '#222736', '#fbfdff'); return cv; }
   const [k, hat, veste] = q.om, col = k === 'malato' ? '#4a8f1c' : INKS[(FIGURINE.indexOf(q) * 3) % INKS.length].ink, f = { ...FERMO, ...({ festa: { cheer: true }, balla: { emo: 'balla', emoT: 0.45 }, dormi: { emo: 'dormi' }, corsa: { vx: 430, runPhase: 0.7 }, volo: { onGround: false, vy: 300 }, malato: { malato: true }, capriola: { sp: { id: 'capriola' } }, stanco: { broken: 1 }, pugno: { atk: { m: { pose: 'pugno1', start: 0, active: 1, rec: 1 }, t: 0.5 } }, furia: { atk: { m: { pose: 'pugno1', start: 0, active: 1, rec: 1 }, t: 0.5 } } }[k] || {}) };
   c.setTransform(1.36, 0, 0, 1.36, k === 'capriola' ? 90 : 84, k === 'capriola' ? 84 : 160); if (k === 'capriola') { c.rotate(2.4); c.translate(0, 40); } drawPose(c, pose(f, 0.35), { color: col, paper: '#fbfdff', hat, veste, facing: 1, seed: 1, fury: k === 'furia' ? 1 : 0, hurt: k === 'stanco' }); return cv;

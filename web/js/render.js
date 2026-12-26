@@ -4,6 +4,8 @@ import { W, H, fanOn } from './arenas.js';
 import { WEAPONS, ITEMS, CHARGE, MUTATORS } from './sim.js';
 import { tr, trCanvas } from './lingua.js';
 import { INKS, TEAMS } from './looks.js';
+import { EROI, GEMME } from './eroi.js';
+import { drawGemma, drawPadella, drawCarta, coloreEroe, stella } from './eroidraw.js';
 import { pose, drawPose, drawWeapon, drawHat, drawArt, drawIcon, drawGhost, drawBag, drawPalla, drawSegno, jitter } from './stickman.js';
 
 const TAU = Math.PI * 2;
@@ -34,7 +36,7 @@ export class Renderer {
   constructor(canvas) {
     this.cv = canvas; this.ctx = trCanvas(canvas.getContext('2d', { alpha: false }));
     this.base = document.createElement('canvas'); this.pulito = document.createElement('canvas'); this.dark = document.createElement('canvas'); this.flat = document.createElement('canvas'); this.lite = false; this.qual = 1; this.big = false; // qual: risoluzione, si abbassa sui computer lenti;  big: scritte più grandi, per la TV lontana
-    this.parts = []; this.dolls = []; this.words = []; this.rings = []; this.shake = 0;
+    this.parts = []; this.dolls = []; this.words = []; this.rings = []; this.raggi = []; this.shake = 0;
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.cam = { on: true, z: 1, x: W / 2, y: H / 2 }; this.spots = new Map();
     this.qr = null; this.sim = null; this.time = 0; this.hpShown = {};
@@ -60,7 +62,7 @@ export class Renderer {
     this.paintBase();
   }
 
-  clearFx() { this.parts = []; this.dolls = []; this.words = []; this.rings = []; this.shake = 0; }
+  clearFx() { this.raggi = []; this.parts = []; this.dolls = []; this.words = []; this.rings = []; this.shake = 0; }
 
   ink(player) { const i = player.color || INKS[player.ink]; return this.th.chalk ? i.chalk : i.ink; }
 
@@ -285,6 +287,7 @@ export class Renderer {
     const burst = (n, x, y, color, sp, up = 0, size = 5, stain = 0) => {
       for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = sp * (0.3 + Math.random()); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - up, r: size * (0.4 + Math.random()), color, life: 0.35 + Math.random() * 0.5, g: 1300, stain: Math.random() < stain }); }
     };
+    if (e.type === 'shoot' && e.weapon === 'gelo') return;
     if (e.type === 'shoot' && ['lanciafiamme', 'motosega'].includes(e.weapon)) { if (e.weapon === 'motosega') burst(2, e.x + e.ax * 20, e.y + e.ay * 20, '#ffd42e', 260, 40, 3); return; }
     const word = (txt, x, y, color, size = 46) => this.words.push({ txt, x, y: Math.max(130, y), color, size, t: 0, rot: (Math.random() - 0.5) * 0.35 });
     switch (e.type) {
@@ -303,7 +306,7 @@ export class Renderer {
           for (let i = 0; i < 34; i++) this.parts.push({ x: x + (Math.random() - 0.5) * 50, y, vx: (this.W / 2 - x) * 0.2 * Math.random() + (Math.random() - 0.5) * 340, vy: -300 - Math.random() * 1000, r: 3 + Math.random() * 7, color: col, life: 0.9, g: 1500, stain: Math.random() < 0.5 });
           word('CIAO!', x, y - 120, col, 70);
         } else if (f && pl) {
-          this.dolls.push(new Doll(pose({ ...f, atk: null }, this.time), e.vx, e.vy, pl, f.facing, f.K));
+          this.dolls.push(new Doll(pose({ ...f, atk: null }, this.time), e.vx, e.vy, pl, f.facing, f.K, f.eroe));
           burst(26, e.x, e.y - 45, col, 520, 200, 8, 0.8);
           word('STECCHITO!', e.x, e.y - 120, col, 64);
         }
@@ -314,6 +317,22 @@ export class Renderer {
         burst(26, e.x, e.y, '#ff8a1f', 620, 200, 9); burst(18, e.x, e.y, this.th.line, 420, 200, 6, 0.7);
         this.splat(e.x, e.y, this.th.chalk ? '#ffffff' : '#2c2f38', 60, 0.16);
         word('BOOM!', e.x, e.y - 70, '#ff6a00', 86); this.bump(20); break;
+      case 'furyout': word('SFUMATA…', e.x, e.y - 30, th.text, 44); break;
+      case 'gemma': word('UNA GEMMA!', e.x, e.y - 90, GEMME[e.k].color, 70); this.rings.push({ x: e.x, y: e.y, r: 90, t: 0, life: 0.4, star: true }); break;
+      case 'gemmacolpo': burst(5, e.x, e.y, '#ffffff', 280, 60, 4); this.rings.push({ x: e.x, y: e.y, r: 14 + e.dmg * 0.5, t: 0, life: 0.12, star: true }); this.bump(2); break;
+      case 'gemmavia': burst(16, e.x, e.y, th.hatch, 260, 60, 5); break;
+      case 'gemmarotta': burst(46, e.x, e.y, GEMME[e.k].color, 760, 240, 9); burst(16, e.x, e.y, '#ffffff', 520, 200, 6); this.rings.push({ x: e.x, y: e.y, r: 150, t: 0, life: 0.45, boom: true }); this.bump(20); break;
+      case 'eroe': if (e.secs > 59) word(EROI[e.id].name.toUpperCase() + '!', e.x, e.y - 60, th.chalk ? EROI[e.id].chalk : EROI[e.id].ink, 100); for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU; this.parts.push({ x: e.x + Math.cos(a) * 60, y: e.y + 45 + Math.sin(a) * 60, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, r: 6, color: '#ffd42e', life: 0.6, g: 0 }); } break;
+      case 'eroefine': word('FINITO!', e.x, e.y - 40, th.text, 44); burst(12, e.x, e.y + 45, th.hatch, 240, 60, 6); break;
+      case 'potere': word(EROI[e.eroe][e.k][0].toUpperCase() + '!', e.x, e.y - 44, th.chalk ? EROI[e.eroe].chalk : EROI[e.eroe].ink, 44); break;
+      case 'raggio': this.raggi.push({ ...e, t: 0, life: e.k === 'cometa' ? 0.34 : 0.12 }); if (e.k === 'cometa') this.bump(12); burst(7, e.x1, e.y1, e.k === 'cometa' ? '#ffe58a' : '#ff5a3c', 300, 60, 5); break;
+      case 'fune': this.raggi.push({ ...e, k: 'fune', t: 0, life: 0.28, col }); break;
+      case 'fulminello': this.raggi.push({ ...e, k: 'scossa', t: 0, life: 0.18 }); break;
+      case 'onda': for (let i = 0; i < 16; i++) this.parts.push({ x: e.x + e.dir * 30, y: e.y + (Math.random() - 0.5) * 80, vx: e.dir * (400 + Math.random() * 700), vy: (Math.random() - 0.5) * 160, r: 5 + Math.random() * 6, color: e.paura ? '#ffd42e' : th.hatch, life: 0.4, g: 0 }); for (const q of [0.35, 0.65, 1]) this.rings.push({ x: e.x + e.dir * e.r * q * 0.7, y: e.y + 40, r: 40 * q + 20, t: 0, life: 0.3, flat: true }); this.bump(10); break;
+      case 'fumo': for (let i = 0; i < 40; i++) this.parts.push({ x: e.x + (Math.random() - 0.5) * e.r * 1.4, y: e.y + (Math.random() - 0.5) * 120, vx: (Math.random() - 0.5) * 120, vy: -40 - Math.random() * 60, r: 14 + Math.random() * 18, color: Math.random() < 0.5 ? '#5a6475' : '#8a93a6', life: 0.8 + Math.random() * 0.5, g: -20 }); break;
+      case 'vortice': for (let i = 0; i < 34; i++) { const a = Math.random() * TAU, r = e.r * (0.3 + Math.random() * 0.7); this.parts.push({ x: e.x + Math.cos(a) * r, y: e.y - Math.random() * 130, vx: -Math.sin(a) * 520, vy: -140 - Math.random() * 300, r: 4 + Math.random() * 5, color: e.oro ? '#ffd42e' : th.hatch, life: 0.5, g: 0 }); } this.rings.push({ x: e.x, y: e.y - 50, r: e.r * 0.8, t: 0, life: 0.3, star: true }); this.bump(8); break;
+      case 'ghiaccio': word('CONGELATO!', e.x, e.y - 30, '#2f7bff', 52); burst(14, e.x, e.y + 45, '#bfeaff', 260, 100, 6); break;
+      case 'scoppietto': this.rings.push({ x: e.x, y: e.y, r: 46, t: 0, life: 0.2, boom: true }); this.bump(4); break;
       case 'furyfull': word('FURIA!', e.x, e.y - 70, th.red, 60); this.rings.push({ x: e.x, y: e.y, r: 60, t: 0, life: 0.35, star: true }); break;
       case 'fury':
         if (e.res !== 'colpito') { word('PARATA!', e.x, e.y - 90, '#0aa3d9', 60); break; }
@@ -409,7 +428,8 @@ export class Renderer {
       if (!p.rest) { c.strokeStyle = th.line; c.lineWidth = 2; c.beginPath(); c.moveTo(p.x - 20, y - 14); c.lineTo(p.x, y - 58); c.lineTo(p.x + 20, y - 14); c.stroke(); c.fillStyle = th.red; c.beginPath(); c.arc(p.x, y - 56, 32, Math.PI, 0); c.closePath(); c.fill(); c.stroke(); }
     }
 
-    for (const d of this.dolls) { d.step(dt, sim); d.draw(c, this.ink(d.pl), th.paper); }
+    if (sim.gemma) drawGemma(c, { ...sim.gemma, flash: sim.gemma.flash > sim.time ? this.time + 1 : 0 }, this.time, this.calm, th.line, th.paper, EROI[sim.gemma.eroe].name);
+    for (const d of this.dolls) { d.step(dt, sim); d.draw(c, d.eroe ? coloreEroe(d.eroe, th.chalk) : this.ink(d.pl), th.paper); }
     if (sim.lobby) this.dolls = this.dolls.filter((d) => d.t < 1.4);
 
     const names = [], crowded = sim.fighters.filter((f) => f.foe && f.alive).length > 3;
@@ -420,7 +440,7 @@ export class Renderer {
       if (!f.alive || !pl) continue;
       const K = f.K, g = { ...f, weapon: f.weapon?.kind, x: f.px + (f.x - f.px) * alpha, y: f.py + (f.y - f.py) * alpha, cheer: match.phase === 'final' || (match.phase === 'end' && match.isWinner(f.slot) && f.onGround) };
       if (f.malato && dt && !this.calm && Math.random() < 0.12) this.parts.push({ x: g.x + (Math.random() - 0.5) * 30, y: g.y - 60 - Math.random() * 40, vx: 0, vy: -50, r: 4 + Math.random() * 3, color: '#7ddc3f', life: 0.6, g: -60 });
-      const col = f.malato ? (th.chalk ? '#a8ea74' : '#4a8f1c') : this.ink(pl), P = pose(g, this.time), rage = f.fury >= 100;
+      const col = f.eroe ? coloreEroe(f.eroe, th.chalk) : f.malato ? (th.chalk ? '#a8ea74' : '#4a8f1c') : this.ink(pl), P = pose(g, this.time), rage = f.fury >= 100;
       if (f.charge > 0.12) { const k = Math.min(1, f.charge / CHARGE), j = k >= 1 && !this.calm ? (Math.random() - 0.5) * 4 : 0; for (const q of [P.head, P.neck, P.hip, P.sh]) q[0] += j - f.facing * 5 * k; }
       if (pl.team !== null) { c.fillStyle = TEAMS[pl.team].color; c.globalAlpha = 0.85; c.beginPath(); c.ellipse(g.x, g.y + 3, 32, 7, 0, 0, TAU); c.fill(); c.globalAlpha = 1; }
       c.save(); if (K !== 1) { c.translate(g.x, g.y); c.scale(K, K); c.translate(-g.x, -g.y); }
@@ -433,20 +453,21 @@ export class Renderer {
       if (rage) this.aura(c, g.x, g.y);
       if (f.magnet > 0) { c.strokeStyle = th.red; c.lineWidth = 3; for (let i = 0; i < 3; i++) { const k = 1 - ((this.time * 1.4 + i / 3) % 1); c.globalAlpha = (1 - k) * 0.7; c.beginPath(); c.arc(g.x, g.y - 45, 40 + k * 130, 0, TAU); c.stroke(); } c.globalAlpha = 1; }
       if (f.coffee > 0 && Math.random() < 0.3 && dt) this.parts.push({ x: g.x + (Math.random() - 0.5) * 20, y: g.y - 95, vx: 0, vy: -60, r: 4, color: '#a9743f', life: 0.4, g: -100 });
-      if (f.dash > 0) for (let i = 3; i > 0; i--) { c.globalAlpha = 0.14 * (4 - i); drawPose(c, pose({ ...g, x: g.x - f.dashDir * i * 24 }, this.time), { color: col, paper: th.paper, hat: pl.hat, facing: f.facing, seed: i }); c.globalAlpha = 1; }
+      if (f.dash > 0) for (let i = 3; i > 0; i--) { c.globalAlpha = 0.14 * (4 - i); drawPose(c, pose({ ...g, x: g.x - f.dashDir * i * 24 }, this.time), { color: col, paper: th.paper, hat: pl.hat, facing: f.facing, seed: i, eroe: f.eroe }); c.globalAlpha = 1; }
       if (f.atk && !f.atk.m.sp && f.atk.t > f.atk.m.start && f.atk.t < f.atk.m.start + f.atk.m.active + 0.05) this.swoosh(c, f, g, col);
       c.globalAlpha = f.invuln > 0 && f.dash <= 0 && Math.floor(this.time * 14) % 2 ? 0.45 : pl.connected ? 1 : 0.35;
-      drawPose(c, P, { color: f.flash > 0.05 ? th.red : col, paper: th.paper, hat: pl.hat, art: pl.art, veste: pl.veste, facing: f.facing, seed: boil + f.slot * 31, weapon: g.weapon, hurt: f.stun > 0 || f.broken > 0, fury: rage && !g.weapon ? this.time + 1 : 0 });
+      drawPose(c, P, { color: f.flash > 0.05 ? th.red : col, paper: th.paper, hat: pl.hat, art: pl.art, veste: pl.veste, facing: f.facing, seed: boil + f.slot * 31, weapon: g.weapon, eroe: f.eroe, hurt: f.stun > 0 || f.broken > 0, fury: rage && !g.weapon ? this.time + 1 : 0 });
       if (f.charge > 0.12) { const k = Math.min(1, f.charge / CHARGE); c.strokeStyle = k >= 1 ? th.red : col; c.lineWidth = 5; c.beginPath(); c.arc(g.x, g.y - 46, 58, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.stroke(); }
       c.globalAlpha = 1;
       if (f.blocking) {
         c.strokeStyle = col; c.lineWidth = 2 + (f.guard / 100) * 5; c.beginPath(); c.arc(g.x + f.facing * 4, g.y - 48, 46, f.facing > 0 ? -1 : Math.PI - 1, f.facing > 0 ? 1 : Math.PI + 1); c.stroke();
       }
+      if (f.freddo > 0.25 || (f.glued > 0.5 && f.stun > 0.5)) { c.fillStyle = '#8fd8ff'; c.globalAlpha = Math.min(0.55, f.stun > 0.4 ? 0.55 : f.freddo * 0.5); c.beginPath(); c.roundRect(g.x - 27, g.y - 98, 54, 100, 12); c.fill(); c.globalAlpha = 1; }
       if (f.broken > 0) for (let i = 0; i < 3; i++) { const a = this.time * 6 + (i * TAU) / 3; this.star(c, P.head[0] + Math.cos(a) * 24, P.head[1] - 22 + Math.sin(a) * 7, 7, '#ffc400', th.line); }
       const bag = sim.bags?.find((b) => b.by === f.slot); if (bag) drawBag(c, g.x - f.facing * 17, g.y - 34, TEAMS[bag.team].color, 0.95);
       c.restore();
       if (f.foe && f.hp < f.hpMax) { const y = g.y - 128 * K; c.fillStyle = th.paper; c.fillRect(g.x - 27, y - 32, 54, 8); c.fillStyle = th.red; c.fillRect(g.x - 27, y - 32, (54 * f.hp) / f.hpMax, 8); c.strokeStyle = th.line; c.lineWidth = 2; c.strokeRect(g.x - 27, y - 32, 54, 8); }
-      const top = g.y - (pl.hat > 7 ? 134 : pl.hat || pl.art ? 126 : 108) * K; if (!(f.foe && crowded)) names.push({ t: pl.chi ? pl.chi : f.boss || f.foe ? tr(pl.name) : pl.name, x: g.x, y: top, c: f.malato ? this.ink(pl) : col, s: pl.ink });
+      const top = g.y - (pl.hat > 7 ? 134 : pl.hat || pl.art ? 126 : 108) * K; if (!(f.foe && crowded)) names.push({ t: pl.chi ? pl.chi : f.boss || f.foe ? tr(pl.name) : pl.name, x: g.x, y: top, c: this.ink(pl), s: pl.ink });
       if (match.phase === 'count' && !f.boss && !f.foe && pl.type !== 'bot') this.spots.set(f.slot, 0.35);
       const seen = this.spots.get(f.slot); if (seen > 0) { this.spots.set(f.slot, seen - dt); this.arrow(c, g.x, g.y, top - 34, col); }
       if (g.y < 8) { c.fillStyle = col; c.beginPath(); c.moveTo(g.x, 118); c.lineTo(g.x - 14, 140); c.lineTo(g.x + 14, 140); c.fill(); }
@@ -461,6 +482,7 @@ export class Renderer {
     for (const q of sim.rain) this.paintRain(c, q);
     this.drawShots(c, sim, th, alpha, match);
     this.drawInk(c, sim, th);
+    this.raggi = this.raggi.filter((r) => { r.t += dt; const k = 1 - r.t / r.life; if (k <= 0) return false; this.raggio(c, r, k); return true; });
     this.zaps = (this.zaps || []).filter((z) => { // fulmini degli esperimenti
       z.t -= dt; if (z.t <= 0) return false; for (const [w, k] of [[26, '#8fd8ff'], [9, '#ffffff']]) { c.strokeStyle = k; c.lineWidth = w; c.beginPath(); c.moveTo(z.x, 0); for (let y = 60; y < this.H; y += 60) c.lineTo(z.x + (Math.random() - 0.5) * 46, y); c.stroke(); } return true;
     });
@@ -564,6 +586,16 @@ export class Renderer {
     c.globalAlpha = 1;
   }
 
+  /** Raggi, scariche e funi: linee che durano un attimo. */
+  raggio(c, r, k) {
+    c.save(); c.lineCap = 'round'; const riga = (w, col, a = 1) => { c.globalAlpha = a; c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(r.x, r.y); c.lineTo(r.x1, r.y1); c.stroke(); };
+    if (r.k === 'cometa') { riga(r.w * 2.6 * k, '#ffb52e', 0.45); riga(r.w * 1.6 * k, '#ffe58a', 0.9); riga(r.w * 0.8 * k, '#ffffff'); }
+    if (r.k === 'fiamme') { for (let i = 1; i < 26; i++) { const q = i / 26, z = 6 + q * 15; c.globalAlpha = 0.75 * k; c.fillStyle = i % 3 ? '#ff8a1f' : '#ffd42e'; c.beginPath(); c.arc(r.x + (r.x1 - r.x) * q + (Math.random() - 0.5) * z, r.y - 16 * (1 - q) + (r.y1 - r.y) * q + (Math.random() - 0.5) * z, z, 0, TAU); c.fill(); } }
+    if (r.k === 'fune') { riga(3.6, this.th.chalk ? '#ffffff' : '#8a93a6'); this.star(c, r.x1, r.y1, 11, '#ffffff', this.th.line, 6, 0.5); }
+    if (r.k === 'scossa') { c.strokeStyle = '#2f7bff'; for (const [w, col] of [[8, '#8fd8ff'], [3, '#ffffff']]) { c.lineWidth = w; c.strokeStyle = col; c.beginPath(); c.moveTo(r.x, r.y); for (let i = 1; i < 6; i++) c.lineTo(r.x + ((r.x1 - r.x) * i) / 6 + (Math.random() - 0.5) * 34, r.y + ((r.y1 - r.y) * i) / 6 + (Math.random() - 0.5) * 34); c.lineTo(r.x1, r.y1); c.stroke(); } }
+    c.restore();
+  }
+
   star(c, x, y, r, fill, stroke, n = 5, inner = 0.45, rot = 0) {
     c.beginPath();
     for (let i = 0; i < n * 2; i++) { const a = rot - Math.PI / 2 + (i * Math.PI) / n, q = i % 2 ? r * inner : r; c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); }
@@ -576,6 +608,17 @@ export class Renderer {
       if (s.kind === 'colpo') { c.strokeStyle = col; c.lineWidth = 5; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - Math.cos(a) * 26, s.y - Math.sin(a) * 26); c.stroke(); }
       if (s.kind === 'lancio') drawWeapon(c, s.weapon.kind, s.x, s.y, this.time * 22 * Math.sign(s.vx || 1), col, th.paper);
       if (s.kind === 'palla') { drawPalla(c, s.x, s.y, this.time * 11 * Math.sign(s.vx || 1), th.chalk ? '#2b2b36' : th.line); c.strokeStyle = col; c.globalAlpha = 0.5; c.lineWidth = 5; c.beginPath(); for (const q of [-12, 0, 12]) { c.moveTo(s.x - Math.cos(a) * 28, s.y - Math.sin(a) * 28 + q); c.lineTo(s.x - Math.cos(a) * 66, s.y - Math.sin(a) * 66 + q); } c.stroke(); c.globalAlpha = 1; }
+      if (s.kind === 'preciso') { for (const [w, l, k] of [[7, 150, '#ffd42e'], [3, 110, '#ffffff']]) { c.strokeStyle = k; c.lineWidth = w; c.globalAlpha = 0.85; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - Math.cos(a) * l, s.y - Math.sin(a) * l); c.stroke(); } c.globalAlpha = 1; }
+      if (s.kind === 'granata') { c.save(); c.translate(s.x, s.y); c.rotate(this.time * 14); c.fillStyle = '#2f7a3f'; c.strokeStyle = th.line; c.lineWidth = 2.6; c.beginPath(); c.roundRect(-9, -8, 18, 17, 6); c.fill(); c.stroke(); c.fillStyle = '#ffd42e'; c.fillRect(-4, -13, 8, 5); c.strokeRect(-4, -13, 8, 5); c.restore(); }
+      if (s.kind === 'scossa') this.raggio(c, { k: 'scossa', x: s.x - Math.cos(a) * 40, y: s.y - Math.sin(a) * 40, x1: s.x, y1: s.y }, 1);
+      if (s.kind === 'stella') { c.strokeStyle = th.line; c.lineWidth = 2; stella(c, s.x, s.y, 12, '#c3ccda', 4, 0.36, this.time * 26); }
+      if (s.kind === 'gelo') { const k = Math.min(1, s.life / 0.5); c.globalAlpha = 0.35 + 0.4 * k; c.fillStyle = s.id % 3 ? '#bfeaff' : '#ffffff'; c.beginPath(); c.arc(s.x, s.y, 7 + (1 - k) * 15, 0, TAU); c.fill(); c.globalAlpha = 1; }
+      if (s.kind === 'nero') { c.fillStyle = '#3a1f4d'; for (const [q, z] of [[0, 11], [16, 7], [28, 4]]) { c.beginPath(); c.arc(s.x - Math.cos(a) * q, s.y - Math.sin(a) * q, z, 0, TAU); c.fill(); } c.strokeStyle = '#d877dd'; c.lineWidth = 2; c.beginPath(); c.arc(s.x, s.y, 11, 0, TAU); c.stroke(); }
+      if (s.kind === 'carta') { c.save(); c.translate(s.x, s.y); c.rotate(this.time * 26); drawCarta(c, 0, 0, 1.1); c.restore(); }
+      if (s.kind === 'solare') { for (const [w, k] of [[13, '#ffb52e'], [5, '#fff6c9']]) { c.strokeStyle = k; c.lineWidth = w; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - Math.cos(a) * 34, s.y - Math.sin(a) * 34); c.stroke(); } }
+      if (s.kind === 'padella') { c.save(); c.translate(s.x, s.y); c.rotate(this.time * 16); drawPadella(c, 0, 0, 18); c.restore(); }
+      if (s.kind === 'ombrello') { drawWeapon(c, 'ombrello', s.x, s.y, this.time * 24, th.line, th.paper); this.parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, r: 4, color: '#8fd8ff', life: 0.25, g: 0 }); }
+      if (s.kind === 'missile') { c.save(); c.translate(s.x, s.y); c.rotate(a); c.fillStyle = '#ffffff'; c.strokeStyle = th.line; c.lineWidth = 2.2; c.beginPath(); c.moveTo(13, 0); c.lineTo(4, -5); c.lineTo(-10, -5); c.lineTo(-15, -9); c.lineTo(-13, 0); c.lineTo(-15, 9); c.lineTo(-10, 5); c.lineTo(4, 5); c.closePath(); c.fill(); c.stroke(); c.fillStyle = th.red; c.beginPath(); c.moveTo(13, 0); c.lineTo(5, -4.6); c.lineTo(5, 4.6); c.closePath(); c.fill(); c.restore(); this.parts.push({ x: s.x - Math.cos(a) * 16, y: s.y - Math.sin(a) * 16, vx: 0, vy: -20, r: 5, color: th.hatch, life: 0.3, g: -60 }); }
       if (s.kind === 'gesso') { c.save(); c.translate(s.x, s.y); c.rotate(this.time * 16 + s.id); c.fillStyle = '#ffffff'; c.strokeStyle = th.line; c.lineWidth = 2; c.beginPath(); c.roundRect(-13, -5, 26, 10, 4); c.fill(); c.stroke(); c.restore(); }
       if (s.kind === 'pallone') { c.save(); c.translate(s.x, s.y); c.rotate(s.x * 0.03); c.fillStyle = '#ff8a1f'; c.strokeStyle = th.line; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 22, 0, TAU); c.fill(); c.stroke(); c.lineWidth = 2; c.beginPath(); c.moveTo(-22, 0); c.lineTo(22, 0); c.moveTo(0, -22); c.lineTo(0, 22); c.moveTo(-15, -16); c.quadraticCurveTo(-4, 0, -15, 16); c.moveTo(15, -16); c.quadraticCurveTo(4, 0, 15, 16); c.stroke(); c.restore(); }
       if (s.kind === 'provetta') { c.save(); c.translate(s.x, s.y); c.rotate(this.time * 9); c.strokeStyle = th.line; c.lineWidth = 2.6; c.fillStyle = '#eafcff'; c.beginPath(); c.moveTo(-5, -18); c.lineTo(5, -18); c.lineTo(5, -6); c.lineTo(15, 13); c.lineTo(-15, 13); c.lineTo(-5, -6); c.closePath(); c.fill(); c.fillStyle = '#7ddc3f'; c.beginPath(); c.moveTo(-9, 2); c.lineTo(9, 2); c.lineTo(15, 13); c.lineTo(-15, 13); c.closePath(); c.fill(); c.beginPath(); c.moveTo(-5, -18); c.lineTo(5, -18); c.lineTo(5, -6); c.lineTo(15, 13); c.lineTo(-15, 13); c.lineTo(-5, -6); c.closePath(); c.stroke(); c.restore(); }
@@ -661,10 +704,10 @@ export class Renderer {
       c.strokeStyle = th.paper; c.globalAlpha *= 0.28; c.lineWidth = 2; c.beginPath(); for (let k = 6; k < (bw * hp) / 100; k += 9) { c.moveTo(bx + k, by + bh); c.lineTo(bx + k + 5, by); } c.stroke();
       c.globalAlpha = f?.alive ? 1 : 0.42; c.strokeStyle = th.line; c.lineWidth = 2.6; c.strokeRect(bx, by, bw, bh);
       // barra della Furia
-      const fu = f?.fury ?? p.fury, fy = by + bh + 4, full = fu >= 100, on = full && (this.calm || Math.floor(this.time * 7) % 2);
-      c.fillStyle = th.fill; c.fillRect(bx, fy, bw, 10); c.fillStyle = full ? (on ? '#ffd42e' : th.red) : '#ff8a1f'; c.fillRect(bx, fy, (bw * fu) / 100, 10); c.lineWidth = 2; c.strokeRect(bx, fy, bw, 10);
-      if (full) { c.font = `900 24px ${DISPLAY}`; c.textAlign = 'right'; c.lineWidth = 6; c.strokeStyle = th.paper; c.strokeText('FURIA!', bx + bw, 107); c.fillStyle = th.red; c.fillText('FURIA!', bx + bw, 107); c.textAlign = 'left'; }
-      if (f?.weapon) { c.font = `${this.big ? 25 : 20}px ${HAND}`; c.fillStyle = th.text; c.fillText(`${WEAPONS[f.weapon.kind].name} ×${f.weapon.ammo}`, bx, 105, bw - (full ? 70 : 0)); }
+      const fu = f?.fury ?? p.fury, fy = by + bh + 4, full = fu >= 100, resta = full ? Math.max(0, Math.min(1, (f?.furyT ?? 5) / 5)) * 100 : fu, on = full && (this.calm || Math.floor(this.time * 7) % 2);
+      c.fillStyle = th.fill; c.fillRect(bx, fy, bw, 10); c.fillStyle = full ? (on ? '#ffd42e' : th.red) : '#ff8a1f'; c.fillRect(bx, fy, (bw * (f?.eroe ? (f.eroeT / 60) * 100 : resta)) / 100, 10); c.lineWidth = 2; c.strokeRect(bx, fy, bw, 10);
+      if (full) { c.font = `900 24px ${DISPLAY}`; c.textAlign = 'right'; c.lineWidth = 6; c.strokeStyle = th.paper; const ft = tr('FURIA!') + ` ${Math.max(1, Math.ceil(f?.furyT ?? 5))}`; c.strokeText(ft, bx + bw, 107); c.fillStyle = th.red; c.fillText(ft, bx + bw, 107); c.textAlign = 'left'; }
+      if (f?.eroe) { c.font = `400 ${this.big ? 28 : 23}px ${DISPLAY}`; c.fillStyle = coloreEroe(f.eroe, th.chalk); c.nomi = true; c.fillText(`${EROI[f.eroe].name} ${Math.ceil(f.eroeT)}″`, bx, 106, bw); c.nomi = false; } else if (f?.weapon) { c.font = `${this.big ? 25 : 20}px ${HAND}`; c.fillStyle = th.text; c.fillText(`${WEAPONS[f.weapon.kind].name} ×${f.weapon.ammo}`, bx, 105, bw - (full ? 70 : 0)); }
       c.globalAlpha = 1;
     });
   }
@@ -732,8 +775,8 @@ export const giftName = (k) => (k === 'matite' ? 'Matite dal cielo' : (WEAPONS[k
 
 // Omino di pezza per i KO (integrazione di Verlet). Solo estetica.
 class Doll {
-  constructor(P, vx, vy, pl, facing, K = 1) {
-    this.K = K; this.pl = pl; this.facing = facing; this.t = 0; this.seed = Math.random() * 50;
+  constructor(P, vx, vy, pl, facing, K = 1, eroe = null) {
+    this.eroe = eroe; this.K = K; this.pl = pl; this.facing = facing; this.t = 0; this.seed = Math.random() * 50;
     const pts = [P.head, P.neck, P.hip, [P.k1[0], P.k1[1]], [P.k1[2], P.k1[3]], [P.k2[0], P.k2[1]], [P.k2[2], P.k2[3]], [P.e1[0], P.e1[1]], [P.e1[2], P.e1[3]], [P.e2[0], P.e2[1]], [P.e2[2], P.e2[3]]].map(([x, y]) => [P.foot[0] + (x - P.foot[0]) * K, P.foot[1] + (y - P.foot[1]) * K]);
     const lim = (v, m) => Math.max(-m, Math.min(m, v)); vx = lim(vx, 1100); vy = lim(vy, 1000);
     this.p = pts.map(([x, y], i) => ({ x, y, ox: x - (vx * (i < 2 ? 1.25 : 0.85) + (Math.random() - 0.5) * 160) / 60, oy: y - (vy + (Math.random() - 0.5) * 160) / 60 }));
@@ -762,6 +805,6 @@ class Doll {
   }
   draw(c, color, paper) {
     const p = this.p.map((q) => [q.x / this.K, q.y / this.K]); c.save(); c.scale(this.K, this.K);
-    drawPose(c, { head: p[0], neck: p[1], sh: p[1], hip: p[2], k1: [...p[3], ...p[4]], k2: [...p[5], ...p[6]], e1: [...p[7], ...p[8]], e2: [...p[9], ...p[10]], hand: null, wAng: null, tilt: Math.atan2(p[0][0] - p[1][0], p[1][1] - p[0][1]) }, { color, paper, hat: this.pl.hat, art: this.pl.art, veste: this.pl.veste, facing: this.facing, seed: this.seed, ko: true }); c.restore();
+    drawPose(c, { head: p[0], neck: p[1], sh: p[1], hip: p[2], k1: [...p[3], ...p[4]], k2: [...p[5], ...p[6]], e1: [...p[7], ...p[8]], e2: [...p[9], ...p[10]], hand: null, wAng: null, tilt: Math.atan2(p[0][0] - p[1][0], p[1][1] - p[0][1]) }, { color, paper, hat: this.pl.hat, art: this.pl.art, veste: this.pl.veste, facing: this.facing, seed: this.seed, ko: !this.eroe, eroe: this.eroe }); c.restore();
   }
 }

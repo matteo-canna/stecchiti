@@ -18,6 +18,8 @@ export const FIGURINE = [
   { id: 'solo', name: 'Da solo contro il prof', how: 'batti un professore senza compagni', om: ['festa', 15, 6], bg: '#fff3a8' },
   { id: 'volo', name: 'Biglietto di sola andata', how: 'butta 3 avversari nel vuoto in una partita', om: ['volo', 0, 8], bg: '#cfe8ff' },
   { id: 'rimonta', name: 'Rimonta', how: 'vinci dopo essere stato sotto di 2 punti', om: ['festa', 14, 0], bg: '#ffe6bf' },
+  { id: 'gemma', name: 'Cacciatore di gemme', how: 'rompi una gemma e diventa un supereroe', gem: 3, bg: '#e6ddff' },
+  { id: 'eroe', name: 'Promosso supereroe', how: 'vinci un round da supereroe', om: ['festa', 0, 6], bg: '#cfe8ff' },
   { id: 'dieci', name: 'Secchione', how: 'prendi 10 in pagella', om: ['festa', 17, 2], bg: '#dff5c8' },
 ];
 const IDS = new Set(FIGURINE.map((f) => f.id));
@@ -42,6 +44,7 @@ export class Imprese {
     if (e.type === 'presa' && this.up(this.prese, e.slot) >= 3) this.give(e.slot, 'prese');
     if (e.type === 'fury' && e.res === 'colpito' && e.on >= 90 && e.on < 100) this.give(e.slot, 'furiaprof');
     if (e.type === 'contagio' && e.by !== null && this.up(this.unt, e.by) >= 3) this.give(e.by, 'untore');
+    if (e.type === 'gemmarotta') this.give(e.slot, 'gemma');
     if (e.type === 'arrivo' && e.pos === 1) this.give(e.slot, 'campanella');
     if (e.type === 'mina') this.boom.set(e.owner, t);
     if (e.type === 'ko') {
@@ -54,7 +57,7 @@ export class Imprese {
   endRound(match) {
     for (const p of match.players) {
       const f = match.sim.fighters.find((g) => g.slot === p.slot); if (match.coop) continue; const best = Math.max(0, ...match.players.filter((q) => q !== p && (p.team === null || q.team !== p.team)).map((q) => q.wins)); if (best - p.wins >= 2 && !match.kingGame) this.sotto.add(p.slot);
-      if (!f || !match.isWinner(p.slot) || !f.alive) continue; const lotta = ['botte', 'contagio'].includes(match.gioco);
+      if (!f || !match.isWinner(p.slot) || !f.alive) continue; if (f.eroe) this.give(p.slot, 'eroe'); const lotta = ['botte', 'contagio'].includes(match.gioco);
       if (lotta && f.hp > 0 && f.hp < 5) this.give(p.slot, 'pelo'); if (match.gioco === 'botte' && !this.colpiti.has(p.slot)) this.give(p.slot, 'intatto'); if (match.gioco === 'contagio') this.give(p.slot, 'sano');
     }
     this.round();
