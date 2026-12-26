@@ -96,7 +96,7 @@ export class Sfx {
       case 'gemmacolpo': this.tone('triangle', 1500 + Math.random() * 500, 900, 0.12, 0.16); break;
       case 'gemmavia': [1480, 1175, 880].forEach((n, i) => this.tone('sine', n, n * 0.98, 0.25, 0.1, i * 0.1)); break;
       case 'gemmarotta': this.noise(0.5, 5200, 0.8, 0.8, 'highpass', 1500); [2093, 1760, 2637].forEach((n, i) => this.tone('triangle', n, n * 0.5, 0.3, 0.18, i * 0.05)); break;
-      case 'eroe': if (e.secs < 59) break; [262, 330, 392, 523, 659, 784].forEach((n, i) => { this.tone('sawtooth', n, n, 0.2, 0.12, i * 0.08); this.tone('square', n * 1.5, n * 1.5, 0.16, 0.06, i * 0.08); }); break;
+      case 'eroe': if (e.secs < 9.9) break; [262, 330, 392, 523, 659, 784].forEach((n, i) => { this.tone('sawtooth', n, n, 0.2, 0.12, i * 0.08); this.tone('square', n * 1.5, n * 1.5, 0.16, 0.06, i * 0.08); }); break;
       case 'eroefine': [523, 392, 262].forEach((n, i) => this.tone('sawtooth', n, n * 0.96, 0.18, 0.11, i * 0.12)); break;
       case 'potere': this.tone('sawtooth', 220, 660, 0.2, 0.16); this.noise(0.18, 900, 1, 0.25, 'bandpass', 2600); break;
       case 'raggio': if (e.k === 'cometa') { this.noise(0.5, 1800, 0.6, 0.8, 'bandpass', 500); this.tone('sawtooth', 700, 120, 0.45, 0.3); } else this.tone('sawtooth', 1900, 1300, 0.12, 0.14); break;

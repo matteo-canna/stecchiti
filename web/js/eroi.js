@@ -1,6 +1,7 @@
 // Gemme e supereroi di Stecchiti: nomi, colori, vita, armi e abilità.
 // m: abilità del pulsante Mossa, l: abilità del pulsante Lancia, come [nome, secondi di ricarica]. bm, bl: da che distanza le usano i bot.
-export const EROE_T = 60; // secondi da supereroe
+export const EROE_T = 10; // secondi da supereroe
+export const GEMMA_T = 15; // secondi per rompere una gemma, poi sparisce
 export const GEMME = [
   { id: 'menta', color: '#12b5a0' }, { id: 'fragola', color: '#ff4f8b' }, { id: 'lime', color: '#7cc500' }, { id: 'mirtillo', color: '#5a55e0' }, { id: 'albicocca', color: '#ff9340' },
 ];

@@ -1,7 +1,7 @@
 // Telecronaca: sceglie che cosa dire. Puro testo: la voce e la scritta le mette main.js.
 import { WEAPONS } from './sim.js';
 import { TEAMS } from './looks.js';
-import { EROI } from './eroi.js';
+import { EROI, EROE_T } from './eroi.js';
 import { cerca } from './lingua.js';
 import { LINES_EN, ARMI_EN } from './inglese.js';
 
@@ -78,7 +78,7 @@ export class Commento {
         const w = this.arma.get(e.by)?.replace(/^mia\d+$/, 'mia'); return w && ARMI[w] ? this.line('arma', 2, { a, b, w: (this.en ? ARMI_EN : ARMI)[w] }) : this.line('mani', 2, { a, b });
       }
       case 'gemma': return this.line('gemma', 2);
-      case 'eroe': return e.secs > 59 ? this.line('eroe', 3, { a: nome(e.slot), q: EROI[e.id].name }) : null;
+      case 'eroe': return e.secs >= EROE_T ? this.line('eroe', 3, { a: nome(e.slot), q: EROI[e.id].name }) : null;
       case 'eroefine': return this.line('eroefine', 1, { a: nome(e.slot) });
       case 'furyout': return this.rng() < 0.5 ? this.line('furiaPersa', 1, { a: nome(e.slot) }) : null;
       case 'furyfull': return this.line('furiaPiena', 1, { a: nome(e.slot) });

@@ -39,7 +39,7 @@ export const GUIDA = [
   { note: 'Cadono armi disegnate: la tua la fai dal telefono, con «Cambia omino»', crazy: false, speciali: true, mie: true },
   { note: 'Due colpetti di levetta per schivare, tieni Colpisci per caricare', kinds: ['spada', 'mazza', 'pistola', 'pompa', 'bombe'], crazy: false, speciali: true },
   { note: 'Barra gialla piena? Il prossimo pugno toglie il 90%', crazy: false, speciali: true, mie: true },
-  { note: 'Rompi la gemma che appare: diventi un supereroe per un minuto', crazy: false, speciali: true, mie: true, gemme: true },
+  { note: 'Rompi la gemma che appare: diventi un supereroe per 10 secondi', crazy: false, speciali: true, mie: true, gemme: true },
   { note: 'Macchia rosa: oggetti pazzi. Adesso sai tutto!', crazy: true, speciali: true, mie: true },
 ];
 const FOE = 100; // i nemici guidati dal computer hanno posti da 100 in su

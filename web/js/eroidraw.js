@@ -1,5 +1,5 @@
 // Costumi dei supereroi di Stecchiti, disegnati a scarabocchio sopra all'omino: testa, schiena, vestito e gemme.
-import { EROI, GEMME } from './eroi.js';
+import { EROI, GEMME, GEMMA_T } from './eroi.js';
 const TAU = Math.PI * 2, NERO = '#222736', ORO = '#ffd42e';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pen = (c) => (pts, fill, close = true) => { c.beginPath(); pts.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](x, y)); if (close) c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } c.stroke(); };
@@ -56,7 +56,8 @@ export function drawGemma(c, G, time, calm, line, paper, nome) {
   if (!calm) { c.strokeStyle = k.color; c.lineWidth = 3; c.globalAlpha = 0.6; c.beginPath(); for (let i = 0; i < 8; i++) { const a = time * 0.8 + (i * TAU) / 8; c.moveTo(Math.cos(a) * r * 1.35, Math.sin(a) * r * 1.35); c.lineTo(Math.cos(a) * r * 1.75, Math.sin(a) * r * 1.75); } c.stroke(); c.globalAlpha = 1; }
   const v = [[0, -1.1], [0.72, -0.55], [0.72, 0.45], [0, 1.1], [-0.72, 0.45], [-0.72, -0.55]].map(([a, b]) => [a * r, b * r]), poly = pen(c); c.strokeStyle = line; c.lineWidth = 3.4; poly(v, G.flash > time ? '#ffffff' : k.color); c.globalAlpha = 0.45; c.lineWidth = 1.4; poly([[0, -r * 0.55], [r * 0.4, -r * 0.2], [r * 0.4, r * 0.25], [0, r * 0.55], [-r * 0.4, r * 0.25], [-r * 0.4, -r * 0.2]], '#ffffff'); c.globalAlpha = 1;
   c.lineWidth = 2; const crepe = [[[0, -r], [5, -8], [-3, 2]], [[r * 0.7, -6], [8, 2], [12, 12]], [[-r * 0.7, 8], [-10, 4], [-14, -9]], [[2, r], [-4, 14], [6, 6]]]; for (let i = 0; i < 4; i++) if (p < 0.85 - i * 0.2) poly(crepe[i], null, false);
-  const w = 92, y = -r * 1.1 - 26; c.fillStyle = paper; c.fillRect(-w / 2, y, w, 11); c.fillStyle = k.color; c.fillRect(-w / 2, y, w * Math.max(0, p), 11); c.strokeStyle = line; c.lineWidth = 2.4; c.strokeRect(-w / 2, y, w, 11);
+  if (G.life !== undefined) { const q = Math.max(0, G.life / GEMMA_T), poco = G.life < 5; c.lineWidth = 9; c.strokeStyle = paper; c.beginPath(); c.arc(0, 0, G.r * 1.95, 0, TAU); c.stroke(); c.lineWidth = 6; c.strokeStyle = poco && (calm || Math.floor(time * 5) % 2) ? '#e0263a' : k.color; c.beginPath(); c.arc(0, 0, G.r * 1.95, -Math.PI / 2, -Math.PI / 2 + TAU * q); c.stroke(); } // quanto manca prima che sparisca
+  const w = 92, y = -r * 1.1 - 46; c.fillStyle = paper; c.fillRect(-w / 2, y, w, 11); c.fillStyle = k.color; c.fillRect(-w / 2, y, w * Math.max(0, p), 11); c.strokeStyle = line; c.lineWidth = 2.4; c.strokeRect(-w / 2, y, w, 11);
   c.font = '900 25px "Londrina Solid", Impact, sans-serif'; c.textAlign = 'center'; c.lineWidth = 6; c.strokeStyle = paper; c.nomi = true; c.strokeText(nome, 0, y - 9); c.fillStyle = k.color; c.fillText(nome, 0, y - 9); c.nomi = false; c.restore();
 }
 export const coloreEroe = (id, chalk) => EROI[id][chalk ? 'chalk' : 'ink'];

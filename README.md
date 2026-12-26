@@ -38,6 +38,10 @@ Le armi si raccolgono passandoci sopra. Se il round va per le lunghe suona la ca
 
 Dal pulsante in alto a destra sul telefono si aprono le **impostazioni**, in tre schede: Comandi (levetta a sinistra o a destra, sensibilità, grandezza e distanza dei pulsanti), Suoni (suoni, vibrazione, il tuo urlo) e Altro. Da lì si aprono anche **i tuoi record** e si può mettere **l'icona sulla schermata Home** (su iPhone è l'unico modo per giocare a tutto schermo). Toccando il proprio nome in alto, lo schermo grande mostra dov'è il tuo omino. Le tre tacche accanto dicono quanto è veloce il collegamento. Restano salvate su quel telefono.
 
+## Prima della partita
+
+Mentre si aspetta ci si può già picchiare: ognuno ha la vita sopra la testa e, a ogni colpo, quanto ha perso. In partita la vita sta solo in alto.
+
 ## Che si gioca
 
 **Gioca subito** sceglie tutto da solo e insegna una cosa nuova a ogni round. Altrimenti si sceglie come stare insieme (tutti contro tutti, a squadre, tutti insieme) e poi il gioco:
@@ -60,6 +64,8 @@ Spada, mazza, tridente, martellone (batte anche per terra), motosega, pistola, f
 
 **Da lontano**: revolver, fucile di precisione (pochi colpi, molto forti), lanciagranate, fucile elettrico (la scossa salta ai vicini), stelle ninja, raggio congelante (se insisti, chi è colpito si blocca) e missili a ricerca.
 
+Per terra arrivano soprattutto armi da lontano: ne cade sempre una almeno ogni due, e la stessa arma non torna subito. Gli oggetti pazzi sono rari.
+
 **Armi disegnate**: quando si crea l'omino, «Disegna un'arma». Quella che disegni cade nell'arena insieme alle altre, e può prenderla chiunque. La forma decide come colpisce: lunga arriva lontano, con tanto inchiostro fa più male ma è lenta. Nella sfida del giorno non ci sono.
 
 ## Furia
@@ -68,7 +74,7 @@ Ogni giocatore ha una barra che si riempie con il danno che fa (servono 140 punt
 
 ## Gemme e supereroi
 
-In Botte, quando si gioca tutti contro tutti, ogni tanto compare una **gemma**, una per volta. Ha una sua vita e sopra c'è scritto quale eroe contiene: chi dà l'ultimo colpo si trasforma in quell'eroe per **60 secondi**, anche da un round all'altro. Se nessuno la rompe, dopo un po' se ne va.
+In Botte, quando si gioca tutti contro tutti, ogni tanto compare una **gemma**, una per volta. Ha una sua vita e sopra c'è scritto quale eroe contiene: chi dà l'ultimo colpo si trasforma in quell'eroe per **10 secondi**. Ci sono **15 secondi** per romperla: poi sparisce e non va a nessuno.
 
 Gli eroi sono dieci: Cosmo, Temporale, Montagna, Chef Padella, Polpo, Cactus, Drago, Mago Cilindro, Lepre Turbo e Corsara. Ognuno ha vita, colpi e due abilità sue, sui pulsanti Mossa e Lancia; Cosmo e Drago volano tenendo premuto Salta. Si spengono dalle regole, «Gemme e supereroi». Nomi e numeri stanno in `web/js/eroi.js`, le abilità in `web/js/poteri.js`, i costumi in `web/js/eroidraw.js`.
 

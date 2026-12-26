@@ -4,7 +4,7 @@ import { W, H, fanOn } from './arenas.js';
 import { WEAPONS, ITEMS, CHARGE, MUTATORS } from './sim.js';
 import { tr, trCanvas } from './lingua.js';
 import { INKS, TEAMS } from './looks.js';
-import { EROI, GEMME } from './eroi.js';
+import { EROI, EROE_T, GEMME } from './eroi.js';
 import { drawGemma, drawPadella, drawCarta, coloreEroe, stella } from './eroidraw.js';
 import { pose, drawPose, drawWeapon, drawHat, drawArt, drawIcon, drawGhost, drawBag, drawPalla, drawSegno, jitter } from './stickman.js';
 
@@ -36,7 +36,7 @@ export class Renderer {
   constructor(canvas) {
     this.cv = canvas; this.ctx = trCanvas(canvas.getContext('2d', { alpha: false }));
     this.base = document.createElement('canvas'); this.pulito = document.createElement('canvas'); this.dark = document.createElement('canvas'); this.flat = document.createElement('canvas'); this.lite = false; this.qual = 1; this.big = false; // qual: risoluzione, si abbassa sui computer lenti;  big: scritte più grandi, per la TV lontana
-    this.parts = []; this.dolls = []; this.words = []; this.rings = []; this.raggi = []; this.shake = 0;
+    this.parts = []; this.dolls = []; this.words = []; this.rings = []; this.raggi = []; this.vite = new Map(); this.shake = 0;
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.cam = { on: true, z: 1, x: W / 2, y: H / 2 }; this.spots = new Map();
     this.qr = null; this.sim = null; this.time = 0; this.hpShown = {};
@@ -296,7 +296,7 @@ export class Renderer {
         this.rings.push({ x: e.x, y: e.y, r: 12 + e.dmg, t: 0, life: 0.16, star: true });
         this.bump(e.dmg * 0.35);
         if (e.fury) break;
-        if (e.dmg >= 14) word(['TUM!', 'SBAM!', 'STOK!', 'PAM!'][Math.floor(Math.random() * 4)], e.x, e.y - 60, col, 34 + e.dmg);
+        if (e.dmg >= 14 && !this.sim?.lobby) word(['TUM!', 'SBAM!', 'STOK!', 'PAM!'][Math.floor(Math.random() * 4)], e.x, e.y - 60, col, 34 + e.dmg);
         break;
       }
       case 'ko': {
@@ -322,7 +322,7 @@ export class Renderer {
       case 'gemmacolpo': burst(5, e.x, e.y, '#ffffff', 280, 60, 4); this.rings.push({ x: e.x, y: e.y, r: 14 + e.dmg * 0.5, t: 0, life: 0.12, star: true }); this.bump(2); break;
       case 'gemmavia': burst(16, e.x, e.y, th.hatch, 260, 60, 5); break;
       case 'gemmarotta': burst(46, e.x, e.y, GEMME[e.k].color, 760, 240, 9); burst(16, e.x, e.y, '#ffffff', 520, 200, 6); this.rings.push({ x: e.x, y: e.y, r: 150, t: 0, life: 0.45, boom: true }); this.bump(20); break;
-      case 'eroe': if (e.secs > 59) word(EROI[e.id].name.toUpperCase() + '!', e.x, e.y - 60, th.chalk ? EROI[e.id].chalk : EROI[e.id].ink, 100); for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU; this.parts.push({ x: e.x + Math.cos(a) * 60, y: e.y + 45 + Math.sin(a) * 60, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, r: 6, color: '#ffd42e', life: 0.6, g: 0 }); } break;
+      case 'eroe': if (e.secs >= EROE_T) word(EROI[e.id].name.toUpperCase() + '!', e.x, e.y - 60, th.chalk ? EROI[e.id].chalk : EROI[e.id].ink, 100); for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU; this.parts.push({ x: e.x + Math.cos(a) * 60, y: e.y + 45 + Math.sin(a) * 60, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, r: 6, color: '#ffd42e', life: 0.6, g: 0 }); } break;
       case 'eroefine': word('FINITO!', e.x, e.y - 40, th.text, 44); burst(12, e.x, e.y + 45, th.hatch, 240, 60, 6); break;
       case 'potere': word(EROI[e.eroe][e.k][0].toUpperCase() + '!', e.x, e.y - 44, th.chalk ? EROI[e.eroe].chalk : EROI[e.eroe].ink, 44); break;
       case 'raggio': this.raggi.push({ ...e, t: 0, life: e.k === 'cometa' ? 0.34 : 0.12 }); if (e.k === 'cometa') this.bump(12); burst(7, e.x1, e.y1, e.k === 'cometa' ? '#ffe58a' : '#ff5a3c', 300, 60, 5); break;
@@ -467,7 +467,8 @@ export class Renderer {
       const bag = sim.bags?.find((b) => b.by === f.slot); if (bag) drawBag(c, g.x - f.facing * 17, g.y - 34, TEAMS[bag.team].color, 0.95);
       c.restore();
       if (f.foe && f.hp < f.hpMax) { const y = g.y - 128 * K; c.fillStyle = th.paper; c.fillRect(g.x - 27, y - 32, 54, 8); c.fillStyle = th.red; c.fillRect(g.x - 27, y - 32, (54 * f.hp) / f.hpMax, 8); c.strokeStyle = th.line; c.lineWidth = 2; c.strokeRect(g.x - 27, y - 32, 54, 8); }
-      const top = g.y - (pl.hat > 7 ? 134 : pl.hat || pl.art ? 126 : 108) * K; if (!(f.foe && crowded)) names.push({ t: pl.chi ? pl.chi : f.boss || f.foe ? tr(pl.name) : pl.name, x: g.x, y: top, c: this.ink(pl), s: pl.ink });
+      if (sim.lobby) this.barraVita(c, f, g.x, g.y - (pl.hat > 7 ? 134 : pl.hat || pl.art ? 126 : 108) * K + 13, dt);
+      const top = (sim.lobby ? -7 : 0) + g.y - (pl.hat > 7 ? 134 : pl.hat || pl.art ? 126 : 108) * K; if (!(f.foe && crowded)) names.push({ t: pl.chi ? pl.chi : f.boss || f.foe ? tr(pl.name) : pl.name, x: g.x, y: top, c: this.ink(pl), s: pl.ink });
       if (match.phase === 'count' && !f.boss && !f.foe && pl.type !== 'bot') this.spots.set(f.slot, 0.35);
       const seen = this.spots.get(f.slot); if (seen > 0) { this.spots.set(f.slot, seen - dt); this.arrow(c, g.x, g.y, top - 34, col); }
       if (g.y < 8) { c.fillStyle = col; c.beginPath(); c.moveTo(g.x, 118); c.lineTo(g.x - 14, 140); c.lineTo(g.x + 14, 140); c.fill(); }
@@ -584,6 +585,16 @@ export class Renderer {
       c.stroke();
     }
     c.globalAlpha = 1;
+  }
+
+  /** Solo prima della partita: la vita sopra la testa. Il pezzo appena perso resta rosso un attimo, con accanto quanto era. */
+  barraVita(c, f, x, y, dt) {
+    const th = this.th, w = 82, h = 13, l = x - w / 2, t = y - 12; let v = this.vite.get(f.slot); if (!v) this.vite.set(f.slot, v = { hp: f.hp, scia: f.hp, perso: 0, t: 0 });
+    if (f.hp > v.hp) Object.assign(v, { scia: f.hp, perso: 0, t: 0 }); else if (f.hp < v.hp - 0.01) { v.perso = (v.t > 0 ? v.perso : 0) + v.hp - f.hp; v.t = 1.3; } v.hp = f.hp; v.t = Math.max(0, v.t - dt); if (v.t < 0.8) v.scia += (f.hp - v.scia) * Math.min(1, dt * 7);
+    const k = (q) => Math.max(0, Math.min(1, q / f.hpMax)) * w; c.save(); c.fillStyle = th.paper; c.fillRect(l, t, w, h); c.fillStyle = th.red; c.fillRect(l, t, k(v.scia), h); c.fillStyle = f.hp > f.hpMax * 0.5 ? '#3fae5a' : f.hp > f.hpMax * 0.25 ? '#ffb01f' : '#ff7a3c'; c.fillRect(l, t, k(f.hp), h);
+    c.strokeStyle = th.line; c.lineWidth = 2.4; c.strokeRect(l, t, w, h);
+    if (v.t > 0 && v.perso >= 0.5) { c.globalAlpha = Math.min(1, v.t * 3); c.font = `900 27px ${DISPLAY}`; c.textAlign = 'left'; c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = th.paper; const s = `−${Math.round(v.perso)}`; c.strokeText(s, l + w + 7, t + 15); c.fillStyle = th.red; c.fillText(s, l + w + 7, t + 15); }
+    c.restore();
   }
 
   /** Raggi, scariche e funi: linee che durano un attimo. */
@@ -705,7 +716,7 @@ export class Renderer {
       c.globalAlpha = f?.alive ? 1 : 0.42; c.strokeStyle = th.line; c.lineWidth = 2.6; c.strokeRect(bx, by, bw, bh);
       // barra della Furia
       const fu = f?.fury ?? p.fury, fy = by + bh + 4, full = fu >= 100, resta = full ? Math.max(0, Math.min(1, (f?.furyT ?? 5) / 5)) * 100 : fu, on = full && (this.calm || Math.floor(this.time * 7) % 2);
-      c.fillStyle = th.fill; c.fillRect(bx, fy, bw, 10); c.fillStyle = full ? (on ? '#ffd42e' : th.red) : '#ff8a1f'; c.fillRect(bx, fy, (bw * (f?.eroe ? (f.eroeT / 60) * 100 : resta)) / 100, 10); c.lineWidth = 2; c.strokeRect(bx, fy, bw, 10);
+      c.fillStyle = th.fill; c.fillRect(bx, fy, bw, 10); c.fillStyle = full ? (on ? '#ffd42e' : th.red) : '#ff8a1f'; c.fillRect(bx, fy, (bw * (f?.eroe ? (f.eroeT / EROE_T) * 100 : resta)) / 100, 10); c.lineWidth = 2; c.strokeRect(bx, fy, bw, 10);
       if (full) { c.font = `900 24px ${DISPLAY}`; c.textAlign = 'right'; c.lineWidth = 6; c.strokeStyle = th.paper; const ft = tr('FURIA!') + ` ${Math.max(1, Math.ceil(f?.furyT ?? 5))}`; c.strokeText(ft, bx + bw, 107); c.fillStyle = th.red; c.fillText(ft, bx + bw, 107); c.textAlign = 'left'; }
       if (f?.eroe) { c.font = `400 ${this.big ? 28 : 23}px ${DISPLAY}`; c.fillStyle = coloreEroe(f.eroe, th.chalk); c.nomi = true; c.fillText(`${EROI[f.eroe].name} ${Math.ceil(f.eroeT)}″`, bx, 106, bw); c.nomi = false; } else if (f?.weapon) { c.font = `${this.big ? 25 : 20}px ${HAND}`; c.fillStyle = th.text; c.fillText(`${WEAPONS[f.weapon.kind].name} ×${f.weapon.ammo}`, bx, 105, bw - (full ? 70 : 0)); }
       c.globalAlpha = 1;

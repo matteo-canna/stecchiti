@@ -2,7 +2,7 @@
 import { W, H, spawnsFor, fanOn } from './arenas.js';
 import { EMOTES, SPECIALI } from './looks.js';
 import { MIE, colpo } from './armi.js';
-import { EROI, EROI_IDS, EROE_T, GEMME, ARMI_EROI } from './eroi.js';
+import { EROI, EROI_IDS, EROE_T, GEMMA_T, GEMME, ARMI_EROI } from './eroi.js';
 import { potere, passo } from './poteri.js';
 
 export const DT = 1 / 60;
@@ -44,6 +44,10 @@ export const WEAPONS = {
 };
 for (const [k, w] of Object.entries(ARMI_EROI)) WEAPONS[k] = { ammo: 1e9, boss: true, eroe: true, ...w };
 export const WEAPON_KINDS = Object.keys(WEAPONS).filter((k) => !WEAPONS[k].crazy && !WEAPONS[k].boss);
+/** Quelle che colpiscono da lontano: cadono più spesso delle altre. */
+export const DA_LONTANO = ['pistola', 'pompa', 'mitra', 'bazooka', 'balestra', 'laser', 'boomerang', 'revolver', 'cecchino', 'granate', 'elettro', 'stelle', 'gelo', 'ricerca'];
+const DA_VICINO = WEAPON_KINDS.filter((k) => !DA_LONTANO.includes(k));
+const P_PAZZI = 0.12, P_LONTANO = 0.72; // quanto spesso cade un oggetto pazzo e, tra le armi, una da lontano
 /** Aggiunge (o toglie) l'arma disegnata da chi sta in quel posto. */
 export function setMia(slot, art, name = '') {
   const k = 'mia' + slot; MIE.delete(k); delete WEAPONS[k]; if (!art) return null;
@@ -51,7 +55,7 @@ export function setMia(slot, art, name = '') {
 }
 // Oggetti che fanno effetto appena li prendi, anche con un'arma in mano.
 export const ITEMS = { caffe: { name: 'Caffè', time: 7 }, calamita: { name: 'Calamita', time: 5 }, merenda: { name: 'Merenda', heal: 30 } };
-const CRAZY_KINDS = ['gomma', 'colla', 'caffe', 'calamita']; // la merenda arriva solo dal pubblico
+const CRAZY_KINDS = ['gomma', 'colla', 'caffe', 'caffe', 'calamita', 'calamita']; // la merenda arriva solo dal pubblico
 // Regole strambe che cambiano il round.
 export const MUTATORS = {
   luna: { name: 'Bassa gravità', note: 'Si salta altissimo' },
@@ -119,7 +123,7 @@ export class Sim {
     this.shots = [];
     this.pickups = [];
     this.events = [];
-    this.nextDrop = lobby ? 4 : 1.2;
+    this.nextDrop = lobby ? 4 : 1.2; this.vicine = 1; this.cadute = []; // vicine: da quante cadute non arriva un'arma da lontano; cadute: le ultime arrivate
     this.uid = 1;
     this.allPlats = arena.plats.map((p) => ({ ...p, bx: p.x, by: p.y, dx: 0, dy: 0, wear: 0, gone: 0, ...(p.flip && { ft: p.flip.at }) }));
     this.plats = this.allPlats; // solo quelle che ora reggono
@@ -278,7 +282,7 @@ export class Sim {
     const su = [...this.arena.solids.filter((s) => s.w > 150 && s.y > 260 && !s.desk), ...this.plats.filter((p) => !p.move && !p.crumble && !p.flip && p.y > 260)]; if (!su.length) { Q.t = 5; return; }
     let best = null; for (let i = 0; i < 12; i++) { const s = su[Math.floor(this.rng() * su.length)], x = clamp(s.x + 50 + this.rng() * Math.max(1, s.w - 100), 110, this.W - 110), y = s.y - 82; if (!this.solidAt(x, y) && !this.solidAt(x, y - 40) && !this.spinners.some((q) => Math.hypot(q.x - x, q.y - y) < q.len + 40)) { best = [x, y]; break; } } if (!best) { Q.t = 2; return; }
     if (!Q.bag.length) { const l = [...EROI_IDS]; while (l.length) Q.bag.push(l.splice(Math.floor(this.rng() * l.length), 1)[0]); }
-    const hp = 50 + 18 * this.fighters.length; this.gemma = { x: best[0], y: best[1], y0: best[1], r: 34, hp, hpMax: hp, k: Q.n = ((Q.n ?? Math.floor(this.rng() * 6)) + 1) % GEMME.length, eroe: Q.bag.pop(), t: 0, life: 26, flash: 0 };
+    const hp = 50 + 18 * this.fighters.length; this.gemma = { x: best[0], y: best[1], y0: best[1], r: 34, hp, hpMax: hp, k: Q.n = ((Q.n ?? Math.floor(this.rng() * 6)) + 1) % GEMME.length, eroe: Q.bag.pop(), t: 0, life: GEMMA_T, flash: 0 };
     this.emit('gemma', { x: best[0], y: best[1], k: this.gemma.k, eroe: this.gemma.eroe });
   }
   /** Chi dà l'ultimo colpo alla gemma diventa il supereroe che c'è dentro. */
@@ -1007,11 +1011,12 @@ export class Sim {
   }
 
   dropWeapon() {
-    const x = this.spot(); if (x === null) return;
-    if (this.mie.length && !this.kinds && !this.mut.has('pugni') && this.rng() < this.mieK) { const k = this.mie[Math.floor(this.rng() * this.mie.length)]; if (WEAPONS[k]) { this.pickups.push(this.pickup(k, WEAPONS[k].ammo, x, -30)); return; } }
-    const set = this.mut.has('pugni') ? (this.crazy ? ['caffe'] : []) : this.crazy && this.rng() < 0.3 ? CRAZY_KINDS : this.kinds || WEAPON_KINDS;
-    if (!set.length) return;
-    const kind = set[Math.floor(this.rng() * set.length)];
+    let x = this.spot(); if (x === null) return; const largo = (q) => Math.min(1e4, ...this.pickups.map((p) => Math.abs(p.x - q))); for (let i = 0; i < 2; i++) { const q = this.spot(); if (largo(q) > largo(x)) x = q; } // lontano da quelle già per terra
+    if (this.mie.length && !this.kinds && !this.mut.has('pugni') && this.rng() < this.mieK) { const k = this.mie[Math.floor(this.rng() * this.mie.length)]; if (WEAPONS[k]) { this.vicine++; this.pickups.push(this.pickup(k, WEAPONS[k].ammo, x, -30)); return; } }
+    const lontano = this.vicine >= 1 || this.rng() < P_LONTANO; // mai due cadute di fila senza un'arma da lontano
+    let set = this.mut.has('pugni') ? (this.crazy ? ['caffe'] : []) : this.crazy && this.rng() < P_PAZZI ? CRAZY_KINDS : this.kinds || (lontano ? DA_LONTANO : DA_VICINO);
+    if (!set.length) return; if (set === DA_LONTANO || set === DA_VICINO) set = set.filter((k) => !this.cadute.includes(k)); // niente doppioni ravvicinati
+    const kind = set[Math.floor(this.rng() * set.length)]; this.vicine = DA_LONTANO.includes(kind) ? 0 : this.vicine + 1; this.cadute = [kind, ...this.cadute].slice(0, 5);
     this.pickups.push(this.pickup(kind, WEAPONS[kind]?.ammo ?? 1, x, -30));
   }
 

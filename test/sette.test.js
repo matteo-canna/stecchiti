@@ -1,8 +1,8 @@
 // Furia a tempo, armi da lontano, gemme e supereroi.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Sim, BTN, WEAPONS, FURY_T } from '../web/js/sim.js';
-import { EROI, EROI_IDS, EROE_T, ARMI_EROI } from '../web/js/eroi.js';
+import { Sim, BTN, WEAPONS, FURY_T, DA_LONTANO, ITEMS } from '../web/js/sim.js';
+import { EROI, EROI_IDS, EROE_T, GEMMA_T, ARMI_EROI } from '../web/js/eroi.js';
 import { Match } from '../web/js/match.js';
 
 const ARENA = { name: 'prova', theme: 'righe', solids: [{ x: 0, y: 900, w: 1920, h: 180 }], plats: [], spikes: [], inkY: null, spawns: [[600, 900], [760, 900], [1500, 900], [1700, 900]] };
@@ -21,14 +21,20 @@ test('armi da lontano: tutte colpiscono un bersaglio a distanza', () => {
   }
 });
 
-test('gemma: arriva dopo un po’, ha una vita e chi la rompe si trasforma per un minuto', () => {
-  const Q = { t: 2, bag: ['drago'] }, { s, a } = scena(2, { gemme: Q }); run(s, 90); const G = s.gemma; assert.ok(G && G.hp > 0); assert.equal(G.eroe, 'drago'); run(s, 40);
+test('gemma: arriva dopo un po’, ha una vita e chi la rompe si trasforma per dieci secondi', () => {
+  assert.equal(EROE_T, 10); const Q = { t: 2, bag: ['drago'] }, { s, a } = scena(2, { gemme: Q }); run(s, 90); const G = s.gemma; assert.ok(G && G.hp > 0); assert.equal(G.eroe, 'drago'); run(s, 40);
   s.colpisciGemma(10, 0, G.x, G.y); assert.equal(G.hp, G.hpMax - 10); assert.equal(a.eroe, null); s.colpisciGemma(999, 0, G.x, G.y);
   assert.equal(s.gemma, null); assert.equal(a.eroe, 'drago'); assert.ok(Math.abs(a.eroeT - EROE_T) < 0.1); assert.equal(a.hp, EROI.drago.hp); a.eroeT = 0.05; run(s, 40); assert.equal(a.eroe, null); assert.ok(a.hp <= a.hpMax && a.hpMax === 100);
 });
 
+test('armi per terra: soprattutto da lontano, mai due volte di fila senza, colla e gomma rare', () => {
+  for (const seed of [1, 2, 3]) { const { s } = scena(4, { rng: seme(seed) }), n = {}; let vuote = 0, prima = [];
+    for (let i = 0; i < 3000; i++) { s.pickups = []; s.dropWeapon(); const k = s.pickups[0].kind; n[k] = (n[k] || 0) + 1; vuote = DA_LONTANO.includes(k) ? 0 : vuote + 1; if (!(k in ITEMS) && !WEAPONS[k].crazy) { assert.ok(vuote < 3); assert.ok(!prima.slice(0, 3).includes(k), k); } prima = [k, ...prima]; }
+    const lontano = DA_LONTANO.reduce((a, k) => a + (n[k] || 0), 0) / 3000, appiccica = ((n.colla || 0) + (n.gomma || 0)) / 3000; assert.ok(lontano > 0.62 && lontano < 0.85, String(lontano)); assert.ok(appiccica > 0.01 && appiccica < 0.06, String(appiccica)); for (const k of ['spada', 'mazza', ...DA_LONTANO]) assert.ok(n[k] > 20, k); }
+});
+
 test('gemme: una per volta, e se nessuno la rompe se ne va', () => {
-  const { s } = scena(2, { gemme: { t: 2, bag: [] } }); let n = 0, via = 0; for (let i = 0; i < 60 * 30; i++) { s.step(); for (const e of s.drain()) { if (e.type === 'gemma') n++; if (e.type === 'gemmavia') via++; } if (via) break; } assert.equal(n, 1); assert.equal(via, 1);
+  const { s } = scena(2, { gemme: { t: 2, bag: [] } }); let n = 0, via = 0, da = 0; for (let i = 0; i < 60 * 30; i++) { s.step(); for (const e of s.drain()) { if (e.type === 'gemma') { n++; da = s.time; } if (e.type === 'gemmavia') { via++; assert.ok(Math.abs(s.time - da - GEMMA_T) < 0.1); assert.ok(s.fighters.every((f) => !f.eroe)); } } if (via) break; } assert.equal(n, 1); assert.equal(via, 1);
 });
 
 test('gemme: solo in tutti contro tutti, e si possono spegnere', () => {
