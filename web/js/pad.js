@@ -14,7 +14,8 @@ import { FIGURINE, cleanAlbum } from './album.js';
 import { MOSSE_PROF, cleanProf } from './professori.js';
 import { MOSSE_NOMI } from './boss.js';
 import { EROI, EROI_IDS, ARMI_EROI } from './eroi.js';
-import { ABILITA, ARMI_TUE, cleanEroe, setEroe } from './tuoi.js';
+import { ABILITA, ARMI_TUE, cleanEroe, setEroe, encodeEroe, decodeEroe } from './tuoi.js';
+import { PUBLIC_URL } from './custom.js';
 import { drawGemma } from './eroidraw.js';
 import { avvia } from './aggiorna.js';
 import { FOGLIO, cleanArma, colpo, drawMia } from './armi.js';
@@ -324,7 +325,7 @@ function paintState() {
   // Le mosse da provare in classe, finché non le ha fatte tutte una volta.
   const done = st.prova >= LESSONS.length; if (done) store.set('imparato', '1');
   const teach = st.fase === 'lobby' && !st.pronto && (!learned || done), tip = teach ? (done ? 'Le sai tutte!' : `Prova ${st.prova + 1} di ${LESSONS.length}: ${LESSONS[st.prova].text}`)
-    : st.fase === 'fight' && st.mosse ? 'Il professore sei tu! Levetta per muoverti, quattro pulsanti per le mosse' : st.vivo && st.male ? `Maledizione: sei fortissimo ma perdi vita, ancora ${st.male} secondi` : st.vivo && st.eroe?.f ? `Sei ${tr(st.eroe.n)}! ${st.eroe.v ? 'Tieni premuto Salta per volare' : 'Prova i pulsanti nuovi'}` : st.vivo && st.furia >= 100 ? (st.arma ? `Furia: hai ${st.furiaT} secondi! Lancia l’arma e colpisci` : `Furia: hai ${st.furiaT} secondi, colpisci!`) : st.zaino ? 'Hai lo zaino: corri dalla tua parte!' : st.malato ? 'Sei contagiato! Stendi i sani a mani nude' : '';
+    : st.fase === 'fight' && st.mosse ? 'Il professore sei tu! Levetta per muoverti, quattro pulsanti per le mosse' : st.vivo && st.male ? `Maledizione: sei fortissimo ma perdi vita, ancora ${st.male} secondi` : st.vivo && st.eroe?.f ? `Sei ${tr(st.eroe.n)}! ${st.eroe.v ? 'Tieni premuto Salta per volare' : 'Prova i pulsanti nuovi'}` : st.vivo && st.furia >= 100 ? (st.arma ? `Furia: hai ${st.furiaT} secondi! Lancia l’arma e colpisci` : `Furia: hai ${st.furiaT} secondi, colpisci!`) : st.zaino === 2 ? 'Hai la gemma: corri alla tua base! Con Lancia la lasci a terra' : st.zaino ? 'Hai lo zaino: corri dalla tua parte!' : st.malato ? 'Sei contagiato! Stendi i sani a mani nude' : '';
   const say = st.guida || tip;
   $('prova').hidden = !say || st.pausa !== null; $('prova').textContent = say;
   const key = JSON.stringify([st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, !!st.eroe, st.vivo, st.n, st.esito, st.torna, st.spettro, st.aiuto, st.risultato, st.video, filmando, JSON.stringify(st.camp), st.campF, st.gioco, nuove.length, freshV.length, st.servono, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth]); // vuoto e assente sono cose diverse
@@ -475,17 +476,22 @@ $('mi-inks').append(...INKS.map((k, i) => { const b = Object.assign(document.cre
 const tasto = (testo, k, f) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: testo, onclick: f }); b.dataset.k = k; return b; };
 $('mi-armi').append(...ARMI_TUE.map((k) => tasto(k ? ARMI_EROI[k].name : 'Pugni forti', k, () => { mio.w = k; paintMio(); })));
 $('mi-mosse').append(...Object.entries(ABILITA).map(([k, [nome]]) => tasto(nome, k, () => { if (mio.q.includes(k)) mio.q = mio.q.filter((q) => q !== k); else if (mio.q.length < 2) mio.q.push(k); else { $('mi-nota').textContent = 'Due bastano: prima togline una.'; return; } paintMio(); })));
-function apriMio() { reset(); sendInput(); setOpen = true; $('mi-nome').value = mio.n; show('p-mio'); paintMio(); }
+function apriMio() { $('mi-titolo').textContent = ospite ? 'Ti mandano un eroe!' : 'Crea un supereroe'; reset(); sendInput(); setOpen = true; $('mi-nome').value = mio.n; show('p-mio'); paintMio(); }
 function paintMio() {
   $('mi-nota').textContent = ''; $('mi-conta').textContent = `${mio.q.length} di 2`; for (const b of $('mi-mosse').children) b.setAttribute('aria-pressed', mio.q.includes(b.dataset.k)); for (const b of $('mi-armi').children) b.setAttribute('aria-pressed', mio.w === b.dataset.k); [...$('mi-inks').children].forEach((b, i) => b.setAttribute('aria-pressed', i === mio.i));
   ritratto($('mi-cv'), setEroe(98, { n: 'x', i: mio.i, w: mio.w, m: 'cosmo.m', l: 'cosmo.l', a: mio.a }), 1, 122);
 }
 const salvaMio = () => { mio.n = cleanName($('mi-nome').value); store.set('eroe', JSON.stringify(mio)); };
-$('mi-faccia').onclick = () => { $('mi-nome').blur(); salvaMio(); apriFaccia({ get: () => mio.a, set: (a) => { mio.a = a; }, ink: () => mio.i, hat: () => 0, back() { show('p-mio'); paintMio(); } }); };
-$('mi-no').onclick = () => { salvaMio(); closeSettings(); }; $('b-mio').onclick = apriMio;
+$('mi-faccia').onclick = () => { $('mi-nome').blur(); if (ospite) mio.n = cleanName($('mi-nome').value); else salvaMio(); apriFaccia({ get: () => mio.a, set: (a) => { mio.a = a; }, ink: () => mio.i, hat: () => 0, back() { show('p-mio'); paintMio(); } }); };
+$('mi-manda').onclick = () => { if (ospite) mio.n = cleanName($('mi-nome').value); else salvaMio(); const c = encodeEroe(mioD()); if (!c) { $('mi-nota').textContent = 'Prima scegli nome e due abilità.'; return; } share(tr(`${mio.n}, un supereroe di Stecchiti! Aprilo dal telefono: ${location.protocol === 'https:' ? location.origin + location.pathname : PUBLIC_URL + 'pad.html'}#eroe=${c}`)); };
+/** Aperto da un link con un supereroe: lo mostra, e lo tiene solo chi tocca Fatto. */
+let ospite = null;
+function eroeArrivato() { const d = decodeEroe(location.hash); history.replaceState(null, '', location.pathname + location.search); ospite = { ...mio, q: [...mio.q] }; if (d) mio = { n: d.n, i: d.i, w: d.w, q: [d.m, d.l], a: d.a }; veil(''); apriMio(); $('mi-nota').textContent = d ? 'È arrivato un supereroe! Tocca Fatto per tenerlo: prende il posto del tuo.' : 'Questo link è rovinato: fattelo rimandare.'; }
+const chiudiMio = () => { const da = ospite; ospite = null; if (linked) closeSettings(); else if (da) { setOpen = false; boot(); } else closeSettings(); };
+$('mi-no').onclick = () => { if (ospite) mio = ospite; else salvaMio(); chiudiMio(); }; $('b-mio').onclick = apriMio;
 $('f-mio').onsubmit = (e) => {
   e.preventDefault(); salvaMio(); if (!mio.n) { $('mi-nota').textContent = 'Scrivi un nome.'; $('mi-nome').focus(); return; } if (mio.q.length < 2) { $('mi-nota').textContent = 'Scegli due abilità.'; return; }
-  $('mi-nome').blur(); sentEroe = false; sendEroe(); closeSettings(); if (st?.fase === 'lobby') net.send({ t: 'prova', v: 'mio' });
+  $('mi-nome').blur(); sentEroe = false; sendEroe(); chiudiMio(); if (st?.fase === 'lobby') net.send({ t: 'prova', v: 'mio' });
 };
 
 // ---------- album di figurine
@@ -553,7 +559,7 @@ $('b-inquadra').onclick = async () => {
 $('i-foto').onchange = async () => { const f = $('i-foto').files[0]; $('i-foto').value = ''; if (!f) return; $('in-nota').textContent = 'Leggo la foto…'; let t = null; try { t = await daFoto(f); } catch { /* foto illeggibile */ } if (!t) $('in-nota').textContent = 'Nella foto non vedo un QR: avvicinati, oppure scrivi il codice.'; else if (!trovato(t)) $('in-nota').textContent = 'Questo QR non è di una partita di Stecchiti!'; };
 document.addEventListener('visibilitychange', () => { if (document.hidden && chiudi) { basta(); show('p-codice'); } });
 addEventListener('hashchange', boot);
-function boot() { const c = cleanCode(location.hash.slice(1)); if (c.length >= 4) return connect(c);
+function boot() { if (location.hash.startsWith('#eroe=')) return eroeArrivato(); const c = cleanCode(location.hash.slice(1)); if (c.length >= 4) return connect(c);
   // Aperto dall'icona: riprova l'ultima partita, se è di poco fa.
   let u = null; try { u = JSON.parse(store.get('ultimo')); } catch { /* mai entrato */ } const code = cleanCode(u?.c);
   if (code.length >= 4 && Date.now() - u.t < 4 * 3600e3 && !boot.done) { boot.done = automatico = true; return connect(code); }

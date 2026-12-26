@@ -237,6 +237,11 @@ export function drawHat(ctx, hat, color, paper, facing, seed = 0) {
     ctx.strokeStyle = color; ctx.lineWidth = 2; poly([[-4, -9], [1, -7]], null, false); poly([[6, -7], [11, -9]], null, false);
     ctx.lineWidth = 1.6; poly([[-2, 15], [2, 15], [4, 30], [0, 35], [-4, 30]], '#e0263a');
   }
+  if (hat === 95) { // il Supplente: capelli spettinati, occhiali di traverso e cartellino
+    ctx.lineWidth = 2; ctx.strokeStyle = color; poly([[-14, 2], [-20, -6], [-14, -9], [-19, -18], [-9, -15], [-7, -25], [1, -17], [9, -25], [10, -15], [17, -14], [13, -6], [4, -10], [-6, -8]], '#c98a4b');
+    ctx.lineWidth = 2.4; ctx.strokeStyle = '#222736'; ctx.save(); ctx.rotate(0.14); for (const q of [-3.5, 7.5]) { disc(q, -2, 5, '#ffffff'); ctx.stroke(); disc(q + 1, -2, 1.7, color); } ctx.restore(); ctx.lineWidth = 2; poly([[-1, 8], [3, 6.5], [8, 8]], null, false);
+    poly([[-7, 24], [6, 24], [6, 33], [-7, 33]], '#ffffff'); poly([[-4, 27], [3, 27]], null, false);
+  }
   if (hat === 98) { // ginnastica: fascia, fischietto e basette
     disc(-2, -1.5, 1.9, color); disc(6.5, -1.5, 1.9, color); ctx.strokeStyle = '#e0263a'; ctx.lineWidth = 5.5; poly([[-13, -7], [13, -9]], null, false); ctx.strokeStyle = color; ctx.lineWidth = 3; poly([[-2, 7], [8, 6]], null, false);
     ctx.lineWidth = 1.8; ctx.strokeStyle = '#222736'; poly([[-6, 14], [2, 26], [8, 14]], null, false); disc(2, 28, 4, '#ffd42e'); ctx.stroke();
@@ -298,6 +303,9 @@ export function drawWeapon(ctx, kind, x, y, ang, color, paper) {
   if (kind === 'lanciafiamme') { poly([[-20, -7], [30, -7], [30, 1], [4, 1], [2, 11], [-6, 11], [-6, 1], [-20, 1]], '#9aa6b8'); poly([[-12, 1], [-26, 1], [-26, 16], [-12, 16]], '#e0263a'); poly([[30, -9], [42, -6], [42, 0], [30, 3]], color); ctx.beginPath(); ctx.arc(47, -4, 4, 0, TAU); ctx.fillStyle = '#ffb400'; ctx.fill(); }
   if (kind === 'boomerang') poly([[-14, 10], [6, -14], [14, -13], [16, -6], [34, 12], [27, 16], [8, 0], [-7, 15]], '#ffb347');
   if (kind === 'mine') { poly([[-15, 5], [15, 5], [11, -5], [-11, -5]], '#8a93a6'); ctx.beginPath(); ctx.arc(0, -7, 4.5, 0, TAU); ctx.fillStyle = '#e0263a'; ctx.fill(); ctx.stroke(); }
+  if (kind === 'sedia') { ctx.lineWidth = 5; ctx.strokeStyle = '#8a93a6'; ctx.beginPath(); for (const q of [-8, 16]) { ctx.moveTo(q, 2); ctx.lineTo(q - 3, 22); } ctx.moveTo(-10, 2); ctx.lineTo(-14, -26); ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = color; poly([[-13, -2], [20, -2], [20, 4], [-13, 4]], '#ff9340'); poly([[-19, -30], [-11, -30], [-8, -12], [-16, -12]], '#ff9340'); }
+  if (kind === 'cestino') { poly([[-13, -20], [13, -20], [9, 20], [-9, 20]], '#8fd8ff'); ctx.lineWidth = 1.8; ctx.beginPath(); for (const q of [-6, 0, 6]) { ctx.moveTo(q * 1.4, -18); ctx.lineTo(q, 18); } ctx.moveTo(-11, -4); ctx.lineTo(11, -4); ctx.stroke(); ctx.lineWidth = 3; poly([[-15, -23], [15, -23], [15, -18], [-15, -18]], '#ffffff'); }
+  if (kind === 'basket') { ctx.beginPath(); ctx.arc(0, 0, 19, 0, TAU); ctx.fillStyle = '#ff8a1f'; ctx.fill(); ctx.stroke(); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-19, 0); ctx.lineTo(19, 0); ctx.moveTo(0, -19); ctx.lineTo(0, 19); ctx.arc(-24, 0, 17, -0.8, 0.8); ctx.stroke(); }
   if (kind === 'revolver') { poly([[-4, -9], [34, -9], [34, -3], [12, -2], [3, 0], [-1, 11], [-9, 9]], '#c3ccda'); ctx.beginPath(); ctx.arc(8, -4, 6, 0, TAU); ctx.fillStyle = '#8a93a6'; ctx.fill(); ctx.stroke(); poly([[-9, 9], [-1, 11], [2, 1], [-5, -2]], '#c98a4b'); }
   if (kind === 'cecchino') { poly([[-26, -3], [-8, -7], [62, -6], [62, -2], [4, -1], [-24, 7]], '#5a6475'); poly([[-2, -17], [22, -17], [22, -10], [-2, -10]], '#8fd8ff'); poly([[62, -8], [70, -8], [70, 0], [62, 0]], color); ctx.beginPath(); ctx.moveTo(40, -2); ctx.lineTo(36, 10); ctx.moveTo(40, -2); ctx.lineTo(46, 10); ctx.stroke(); }
   if (kind === 'granate') { poly([[-20, -6], [34, -10], [34, 3], [2, 3], [-1, 12], [-9, 11], [-8, 3], [-20, 6]], '#4bb865'); ctx.beginPath(); ctx.arc(10, 5, 9, 0, TAU); ctx.fillStyle = '#2f7a3f'; ctx.fill(); ctx.stroke(); }

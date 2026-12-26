@@ -5,8 +5,9 @@ import { eroeDi } from './eroi.js';
 import { cerca } from './lingua.js';
 import { LINES_EN, ARMI_EN } from './inglese.js';
 
-const ARMI = { spada: 'la spada', mazza: 'la mazza', tridente: 'il tridente', martello: 'il martellone', motosega: 'la motosega', balestra: 'la balestra', laser: 'il laser', lanciafiamme: 'il lanciafiamme', boomerang: 'il boomerang', mine: 'una mina', pistola: 'la pistola', pompa: 'il fucile a pompa', mitra: 'il mitra', bazooka: 'il bazooka', bombe: 'le bombe', mia: 'l’arma fatta in casa', palla: 'il pallone', revolver: 'il revolver', cecchino: 'il fucile di precisione', granate: 'il lanciagranate', elettro: 'il fucile elettrico', stelle: 'le stelle ninja', gelo: 'il raggio congelante', ricerca: 'un missile a ricerca', solare: 'i raggi di sole', ombrello: 'l’ombrello', padella: 'la padella', neropolpo: 'il nero di polpo', pungiglioni: 'le spine', carte: 'le carte', sciabola: 'la sciabola', gomma: 'la gomma', colla: 'la colla' };
+const ARMI = { spada: 'la spada', mazza: 'la mazza', tridente: 'il tridente', martello: 'il martellone', motosega: 'la motosega', balestra: 'la balestra', laser: 'il laser', lanciafiamme: 'il lanciafiamme', boomerang: 'il boomerang', mine: 'una mina', pistola: 'la pistola', pompa: 'il fucile a pompa', mitra: 'il mitra', bazooka: 'il bazooka', bombe: 'le bombe', mia: 'l’arma fatta in casa', palla: 'il pallone', revolver: 'il revolver', cecchino: 'il fucile di precisione', granate: 'il lanciagranate', elettro: 'il fucile elettrico', stelle: 'le stelle ninja', gelo: 'il raggio congelante', ricerca: 'un missile a ricerca', sedia: 'una sedia', cestino: 'il cestino', basket: 'il pallone da basket', solare: 'i raggi di sole', ombrello: 'l’ombrello', padella: 'la padella', neropolpo: 'il nero di polpo', pungiglioni: 'le spine', carte: 'le carte', sciabola: 'la sciabola', gomma: 'la gomma', colla: 'la colla' };
 const L = {
+  viaScorta: ['La gemma è in mezzo: chi la porta a casa?', 'Scortate chi tiene la gemma!'], viaDuello: ['È il duello finale! Adesso si fa sul serio!', 'Tutto in un round: silenzio in aula!'], gemmaPresa: ['{a} ha la gemma! Tutti addosso!', '{a} scappa con la gemma!'],
   viaCaccia: ['Un supereroe contro tutti: prendetelo!', 'Comincia la caccia!'], gemmaMale: ['Gemma maledetta! Chi la rompe diventa fortissimo, ma si consuma!', 'Attenti a quella gemma scura!'], male: ['{a} ha preso la maledizione!', '{a} è fortissimo, ma dura poco!'], cacciatore: ['{a} ha steso il supereroe {b}!', 'Che colpo, {a}! E adesso ha la Furia piena!'],
   gemma: ['Una gemma! Chi la rompe diventa un supereroe!', 'Guardate là: una gemma!'], eroe: ['{a} è diventato {q}! Si salvi chi può!', 'Attenzione: {a} adesso è {q}!'], eroefine: ['{a} torna uno di noi.', 'Fine dei superpoteri per {a}!'], furiaPersa: ['Troppo tardi, {a}: la Furia è svanita!', '{a} ci ha pensato troppo!'],
   contagio: ['{b} è contagiato! Tutti alla larga!', '{b} è diventato verde!', '{a} lo attacca a {b}!'], viaContagio: ['Qualcuno ha la febbre. Non fatevi prendere!', 'Tenete le distanze, gira un virus!'], viaCorsa: ['Alla campanella! Senza spingere sulle scale!', 'Chi esce per primo? Di corsa!'], arrivo: ['{a} suona la campanella!', '{a} è fuori, ci vediamo domani!'],
@@ -64,7 +65,7 @@ export class Commento {
   /** Ritorna { text, pri } (3: si dice comunque) oppure null. */
   on(e, match) {
     const nome = (s) => match.get(s)?.name ?? '', now = match.sim.time;
-    if (e.type === 'go') { this.reset(); const M = match.sfida, p = match.prof?.chi || this.t(match.prof?.name)?.replace(/^The /, 'the ').replace(/^(Il|La) /, (x) => x.toLowerCase()); return this.line(match.gioco === 'caccia' ? 'viaCaccia' : match.gioco === 'contagio' ? 'viaContagio' : match.gioco === 'corsa' ? 'viaCorsa' : M?.mese && !p ? 'viaAnno' : p ? 'viaProf' : match.gioco === 'zaino' ? 'viaZaino' : match.kingGame ? 'viaCattedra' : 'via', 2, { p, m: this.t(M?.mese), t: this.t(M?.titolo) }); }
+    if (e.type === 'go') { this.reset(); const M = match.sfida, p = match.prof?.chi || this.t(match.prof?.name)?.replace(/^The /, 'the ').replace(/^(Il|La) /, (x) => x.toLowerCase()); return this.line(match.duello ? 'viaDuello' : match.gioco === 'scorta' ? 'viaScorta' : match.gioco === 'caccia' ? 'viaCaccia' : match.gioco === 'contagio' ? 'viaContagio' : match.gioco === 'corsa' ? 'viaCorsa' : M?.mese && !p ? 'viaAnno' : p ? 'viaProf' : match.gioco === 'zaino' ? 'viaZaino' : match.kingGame ? 'viaCattedra' : 'via', 2, { p, m: this.t(M?.mese), t: this.t(M?.titolo) }); }
     if (['shoot', 'swing'].includes(e.type)) this.arma.set(e.slot, e.weapon);
     if (match.phase !== 'fight') return null;
     switch (e.type) {
@@ -94,6 +95,7 @@ export class Commento {
       case 'evento': return this.line(e.k, 3);
       case 'trasloco': return this.line('trasloco', 2);
       case 'buu': return this.rng() < 0.4 ? this.line('buu', 0, { a: nome(e.slot) }) : null;
+      case 'gemmapresa': return this.line('gemmaPresa', 1, { a: nome(e.slot) });
       case 'preso': return this.line('zaino', 1, { a: nome(e.slot) });
       case 'segna': return this.line('segna', 3, { a: nome(e.slot), q: this.t(TEAMS[e.team].name) });
       case 'ondata': return e.n > 1 ? this.line('ondata', 2) : null;

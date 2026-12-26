@@ -1,13 +1,14 @@
 // Pagella di fine partita: voti e titoli ricavati da quello che ognuno ha combinato.
 import { isMia } from './armi.js';
-export const newStats = () => ({ dmg: 0, bare: 0, taken: 0, parry: 0, falls: 0, alone: 0, dash: 0, jumps: 0, shots: 0, throws: 0, picks: 0, fury: 0, best: 0, heavy: 0, emo: 0, zaini: 0, prese: 0, mosse: 0, contagi: 0, corse: 0, w: {}, v: {}, arma: 'mani' });
+import { DA_LONTANO, OGGETTI } from './sim.js';
+export const newStats = () => ({ dmg: 0, bare: 0, taken: 0, parry: 0, falls: 0, alone: 0, dash: 0, jumps: 0, shots: 0, throws: 0, picks: 0, fury: 0, best: 0, heavy: 0, emo: 0, zaini: 0, prese: 0, mosse: 0, contagi: 0, corse: 0, lontano: 0, eroi: 0, gemme: 0, sedie: 0, porte: 0, w: {}, v: {}, arma: 'mani' });
 
 /** Aggiorna le statistiche con un evento della lotta. `of(slot)` ritorna le statistiche del giocatore. */
 export function record(e, of) {
   if (e.type === 'king' || e.type === 'prof') return;
   if (e.type === 'rientro') return;
   const me = e.slot !== undefined ? of(e.slot) : null, by = e.by !== undefined && e.by !== null && e.by !== e.slot ? of(e.by) : null;
-  if (e.type === 'hit') { if (me) me.taken += e.dealt; if (by) { const k = e.bare ? 'mani' : by.arma; by.w[k] = (by.w[k] || 0) + e.dealt; by.dmg += e.dealt; by.best = Math.max(by.best, e.dealt); if (e.bare) by.bare += e.dealt; } }
+  if (e.type === 'hit') { if (me) me.taken += e.dealt; if (by) { const k = e.bare ? 'mani' : by.arma; by.w[k] = (by.w[k] || 0) + e.dealt; by.dmg += e.dealt; by.best = Math.max(by.best, e.dealt); if (e.bare) by.bare += e.dealt; else if (DA_LONTANO.includes(by.arma)) by.lontano += e.dealt; } }
   if (!me) return;
   if ((e.type === 'shoot' || e.type === 'swing') && e.weapon) me.arma = isMia(e.weapon) ? 'mia' : e.weapon;
   if (e.type === 'parry' || e.type === 'presa') me.parry++;
@@ -23,6 +24,10 @@ export function record(e, of) {
   if (e.type === 'segna') me.zaini++;
   if (e.type === 'presa') me.prese++;
   if (e.type === 'mossa') me.mosse++;
+  if (e.type === 'cacciatore') me.eroi++;
+  if (e.type === 'gemmarotta') me.gemme++;
+  if (e.type === 'porta') me.porte++;
+  if (e.type === 'shoot' && OGGETTI.includes(e.weapon)) me.sedie++;
   if (e.type === 'arrivo' && e.pos === 1) me.corse++;
   if (e.type === 'contagio' && by) by.contagi++;
 }
@@ -42,6 +47,24 @@ const TITLES = [
   { t: 'Cavalletta', k: 'jumps', min: 25, unit: 80, n: (v) => `${v} salti.` },
   { t: 'Raccoglitutto', k: 'picks', min: 5, unit: 12, n: (v) => `${v} oggetti raccolti.` },
 ];
+
+// Premi di fine partita: tre titoli scherzosi, di solito a tre persone diverse.
+const PREMI = [
+  { t: 'Miglior cecchino', k: 'lontano', min: 60, unit: 220, n: (v) => `${v} danni da lontano` },
+  { t: 'Più volte nel vuoto', k: 'falls', min: 1, unit: 2.5, n: (v) => (v === 1 ? 'Una caduta' : `${v} cadute`) },
+  { t: 'Cacciatore di eroi', k: 'eroi', min: 1, unit: 1.2, n: (v) => (v === 1 ? 'Un supereroe steso' : `${v} supereroi stesi`) },
+  { t: 'Mangiagemme', k: 'gemme', min: 1, unit: 2, n: (v) => (v === 1 ? 'Una gemma rotta' : `${v} gemme rotte`) },
+  { t: 'Tira tutto', k: 'sedie', min: 2, unit: 4, n: (v) => `${v} oggetti tirati` },
+  { t: 'Pendolare', k: 'porte', min: 4, unit: 9, n: (v) => `${v} viaggi nelle porte` },
+  { t: 'Pugno di ferro', k: 'bare', min: 60, unit: 260, n: (v) => `${v} danni a mani nude` },
+  { t: 'Cuscino', k: 'taken', min: 100, unit: 520, n: (v) => `${v} danni presi` },
+  { t: 'Non sta mai fermo', k: 'dash', min: 5, unit: 24, n: (v) => `${v} schivate` },
+];
+/** players: [{slot, st}] -> al massimo tre { slot, t, n } */
+export function premi(players) {
+  const all = PREMI.map((P) => { const p = [...players].sort((a, b) => b.st[P.k] - a.st[P.k])[0], v = p ? Math.round(p.st[P.k]) : 0; return { slot: p?.slot, t: P.t, n: P.n(v), v, s: v >= P.min ? v / P.unit : 0 }; }).filter((q) => q.s > 0).sort((a, b) => b.s - a.s), out = [];
+  for (const nuovi of [true, false]) for (const q of all) if (out.length < 3 && !out.includes(q) && !(nuovi && out.some((o) => o.slot === q.slot))) out.push(q); return out.map(({ slot, t, n }) => ({ slot, t, n }));
+}
 
 /** players: [{slot, wins, kos, st, champ}] -> Map(slot -> {voto, titolo, nota}) */
 export function pagella(players, target) {

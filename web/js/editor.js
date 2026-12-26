@@ -18,6 +18,8 @@ const TOOLS = [
   { id: 'ventilatore', name: 'Ventilatore', tip: 'Trascina dove vuoi l’aria: in verticale soffia in alto, in orizzontale verso dove trascini.' },
   { id: 'cancellino', name: 'Cancellino', tip: 'Tocca all’altezza del pavimento: ogni tanto passa e spazza via tutto.' },
   { id: 'cattedra', name: 'Cattedra', tip: 'Con una cattedra l’arena vale anche per «Re della cattedra». Ce ne sta una sola.' },
+  { id: 'riparo', name: 'Riparo', tip: 'Tocca un pavimento: ci mette un banco o una pila di libri, a turno.' },
+  { id: 'porta', name: 'Porta', tip: 'Tocca due punti: si entra da una porta e si esce dall’altra.' },
   { id: 'cancella', name: 'Cancella', tip: 'Tocca un pezzo per toglierlo.' },
 ];
 const snap = (v) => Math.round(v / GRID) * GRID;
@@ -101,6 +103,8 @@ export class Editor {
     const d = this.d, i = d.spawns.findIndex(([a, b]) => Math.abs(a - x) < 24 && y > b - 100 && y < b + 10);
     if (i >= 0) return { type: 'spawns', i };
     const c = d.spinners.findIndex((s) => Math.hypot(s.x - x, s.y - y) < 40); if (c >= 0) return { type: 'spinners', i: c };
+    const r = d.ripari.findIndex((q) => x > q.x - 8 && x < q.x + (q.k === 'banco' ? 84 : 54) + 8 && y > q.y - 92 && y < q.y + 6); if (r >= 0) return { type: 'ripari', i: r };
+    const o = d.porte.findIndex(([a, b]) => Math.abs(a - x) < 32 && y > b - 116 && y < b + 6); if (o >= 0) return { type: 'porte', i: o };
     const box = (k, up, dn) => { for (let n = d[k].length - 1; n >= 0; n--) { const s = d[k][n]; if (x > s.x - 8 && x < s.x + s.w + 12 && y > s.y - up && y < s.y + (dn ?? s.h) + 10) return n; } return -1; };
     for (const [k, up, dn] of [['plats', 10, 20], ['spikes', 54, 0], ['solids', 4]]) { const n = box(k, up, dn); if (n >= 0) return { type: k, i: n }; }
     const D = d.desk; if (D && x > D.x - 8 && x < D.x + D.w + 12 && y > D.y - 4 && y < D.y + D.h + 10) return { type: 'desk' };
@@ -117,10 +121,12 @@ export class Editor {
       if (!h) return;
       const o = this.obj(h), p = Array.isArray(o) ? { x: o[0], y: o[1] } : o;
       this.undo.push(JSON.stringify(this.d));
-      this.drag = { h, o, dx: x - p.x, dy: y - p.y, size: o.w && x > o.x + o.w - 22 && (!['solids', 'desk', 'fans'].includes(h.type) || y > o.y + o.h - 30) };
+      this.drag = { h, o, dx: x - p.x, dy: y - p.y, size: !!o.w && x > o.x + o.w - 22 && (!['solids', 'desk', 'fans'].includes(h.type) || y > o.y + o.h - 30) };
       return;
     }
     if (this.tool === 'cancellino') { this.change((d) => { d.wiper = { y: snap(y) }; }); return; }
+    if (this.tool === 'riparo') { if (this.d.ripari.length >= LIMITS.ripari) { this.full = true; this.paint(); return; } const k = this.d.ripari.length % 2 ? 'banco' : 'libri', g = support(this.d, x, y); if (g === null) { this.paint(); return; } this.change((d) => d.ripari.push({ x: snap(x - 30), y: g, k })); return; }
+    if (this.tool === 'porta') { const g = support(this.d, x, y); if (g === null) { this.paint(); return; } this.change((d) => { if (d.porte.length > 1) d.porte.shift(); d.porte.push([snap(x), g]); }); return; }
     const kind = { blocco: 'solids', punte: 'spikes', compasso: 'spinners', ventilatore: 'fans', cattedra: 'desk' }[this.tool] || 'plats';
     if (kind !== 'desk' && this.d[kind].length >= LIMITS[kind]) { this.full = true; this.paint(); return; }
     if (kind === 'spinners') { this.change((d) => d.spinners.push({ x, y })); return; }
@@ -139,6 +145,7 @@ export class Editor {
     const g = this.drag; this.drag = null; if (!g || !this.open) return;
     if (!g.make) {
       if (g.h.type === 'spawns') { const y = support(this.d, g.o[0], g.o[1]); if (y !== null) g.o[1] = y; }
+      if (g.h.type === 'porte') { const y = support(this.d, g.o[0], g.o[1]); if (y !== null) g.o[1] = y; } if (g.h.type === 'ripari') { const y = support(this.d, g.o.x + 30, g.o.y); if (y !== null) g.o.y = y; }
       this.clean(); this.commit(); this.rebuild(); this.paint(); return;
     }
     const r = this.rect(g); this.change((d) => { if (g.make === 'desk') d.desk = r; else d[g.make].push(r); });
@@ -158,6 +165,7 @@ export class Editor {
       c.globalAlpha = ok ? 0.75 : 0.35; drawPose(c, pose(f, r.time), { color: col, paper: th.paper, hat: 0, facing: f.facing, seed: i }); c.globalAlpha = 1;
       r.label(c, ok ? `Partenza ${i + 1}` : 'Nel vuoto: la sposto io', x, y - 106, col);
     });
+    if (this.d.porte.length === 1) { const [x, y] = this.d.porte[0]; r.paintPorta(c, [x, y], 0); r.label(c, 'Manca l’altra porta', x, y - 130, '#7d2bb5'); }
     if (this.d.wiper) { const y = this.d.wiper.y; c.globalAlpha = 0.6; c.fillStyle = '#c98a4b'; c.strokeStyle = th.line; c.lineWidth = 3; c.beginPath(); c.roundRect(40, y - 120, 90, 66, 8); c.fill(); c.stroke(); c.fillStyle = '#5a6475'; c.beginPath(); c.roundRect(35, y - 60, 100, 60, 5); c.fill(); c.stroke(); c.setLineDash([16, 12]); c.beginPath(); c.moveTo(150, y - 60); c.lineTo(W - 60, y - 60); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
     for (const f of this.d.fans) { c.strokeStyle = '#5aa9e6'; c.lineWidth = 2; c.setLineDash([8, 8]); c.strokeRect(f.x, f.y, f.w, f.h); c.setLineDash([]); }
     const g = this.drag;

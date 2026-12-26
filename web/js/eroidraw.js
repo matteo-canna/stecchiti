@@ -63,4 +63,6 @@ export function drawGemma(c, G, time, calm, line, paper, nome) {
   const w = 92, y = -r * 1.1 - 46; c.fillStyle = paper; c.fillRect(-w / 2, y, w, 11); c.fillStyle = k.color; c.fillRect(-w / 2, y, w * Math.max(0, p), 11); c.strokeStyle = line; c.lineWidth = 2.4; c.strokeRect(-w / 2, y, w, 11);
   c.font = '900 25px "Londrina Solid", Impact, sans-serif'; c.textAlign = 'center'; c.lineWidth = 6; c.strokeStyle = paper; c.nomi = true; c.strokeText(nome, 0, y - 9); c.fillStyle = k.color; c.fillText(nome, 0, y - 9); c.nomi = false; c.restore();
 }
+/** La gemma da scortare, piccola e luccicante. */
+export function drawTesoro(c, x, y, r, time, line) { c.save(); c.translate(x, y); c.lineJoin = 'round'; c.globalAlpha = 0.25; c.fillStyle = '#ffd42e'; c.beginPath(); c.arc(0, 0, r * (1.7 + Math.sin(time * 5) * 0.12), 0, TAU); c.fill(); c.globalAlpha = 1; c.strokeStyle = line; c.lineWidth = 3; const poly = pen(c); poly([[-r * 0.6, -r * 0.7], [r * 0.6, -r * 0.7], [r, -r * 0.15], [0, r], [-r, -r * 0.15]], '#12b5a0'); c.lineWidth = 1.8; poly([[-r, -r * 0.15], [r, -r * 0.15]], null, false); poly([[-r * 0.35, -r * 0.15], [0, r], [r * 0.35, -r * 0.15], [0, -r * 0.7]], '#9af0e4'); c.restore(); }
 export const coloreEroe = (id, chalk) => eroeDi(id)[chalk ? 'chalk' : 'ink'];

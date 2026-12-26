@@ -254,6 +254,12 @@ export const HARD = [
   },
 ];
 
+/** L'ultimo round, quando in due sono a un punto dalla vittoria. */
+export const DUELLO = {
+  name: 'Duello finale', theme: 'lavagna', solids: [{ x: 250, y: 700, w: 1100, h: 60 }, { x: 60, y: 560, w: 130, h: 44 }, { x: 1410, y: 560, w: 130, h: 44 }],
+  plats: [{ x: 330, y: 550, w: 210 }, { x: 1060, y: 550, w: 210 }, { x: 660, y: 420, w: 280 }], spikes: [], inkY: null, ripari: [{ x: 773, y: 700, k: 'libri' }], spawns: [[330, 700], [1270, 700], [560, 700], [1040, 700]],
+};
+export const DUELLO_CHIUSO = { ...DUELLO, solids: [...box(740), { x: 36, y: 600, w: 150, h: 140 }, { x: 1414, y: 600, w: 150, h: 140 }], closed: CLOSED, ripari: [{ x: 773, y: 740, k: 'libri' }], spawns: [[330, 740], [1270, 740], [560, 740], [1040, 740]] };
 /** Arene fatte per sparare: più larghe, con torri, passerelle e porte da un lato all'altro. */
 const LARGO = 1.2;
 export const TIRO = {
@@ -282,7 +288,7 @@ export function enlarge(a, z) {
   return {
     ...a, size: z * (a.size || 1), solids: a.solids.map(big), plats: a.plats.map(big), spikes: a.spikes.map(big), spawns: a.spawns.map(pt), inkY: a.inkY === null ? null : m(a.inkY),
     ...(a.spinners && { spinners: a.spinners.map(big) }), ...(a.fans && { fans: a.fans.map(big) }), ...(a.wiper && { wiper: big(a.wiper) }), ...(a.prof && { prof: pt(a.prof) }),
-    ...(a.porte && { porte: a.porte.map(pt) }), ...(a.tide && { tide: { ...a.tide, amp: m(a.tide.amp) } }), ...(a.closed && { closed: { x0: m(a.closed.x0), x1: m(a.closed.x1), top: m(a.closed.top) } }),
+    ...(a.porte && { porte: a.porte.map(pt) }), ...(a.ripari && { ripari: a.ripari.map((r) => ({ ...r, x: m(r.x), y: m(r.y) })) }), ...(a.tide && { tide: { ...a.tide, amp: m(a.tide.amp) } }), ...(a.closed && { closed: { x0: m(a.closed.x0), x1: m(a.closed.x1), top: m(a.closed.top) } }),
   };
 }
 

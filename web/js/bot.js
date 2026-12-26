@@ -10,7 +10,7 @@ export const CHARS = {
   para: { note: 'para e risponde', aggr: 1, loot: 1, guard: 2.4, flee: 0 },
 };
 // Da che distanza conviene usare le armi che non arrivano lontano.
-const RANGE = { gelo: 480, stelle: 560, granate: 620, motosega: 85, lanciafiamme: 185, mine: 210, boomerang: 420 };
+const RANGE = { gelo: 480, sedia: 430, cestino: 460, basket: 520, stelle: 560, granate: 620, motosega: 85, lanciafiamme: 185, mine: 210, boomerang: 420 };
 
 export class Bot {
   constructor(slot, rng = Math.random, char = 'para') {
@@ -32,8 +32,8 @@ export class Bot {
     const C = this.c;
     const foes = sim.fighters.filter((o) => o.alive && sim.foes(f, o));
     const furious = f.fury >= 100; let dash = 0;
-    let foe = null, fd = 1e9;
-    for (const o of foes) { const d = Math.max(0, Math.hypot(o.x - f.x, (o.y - f.y) * 1.3) - (o.HW - 17)); if (d < fd) { fd = d; foe = o; } }
+    let foe = null, fd = 1e9, fw = 1e9;
+    for (const o of foes) { const d = Math.max(0, Math.hypot(o.x - f.x, (o.y - f.y) * 1.3) - (o.HW - 17)), w = o.eroe && !f.eroe && !furious && !o.capo ? d * 1.9 + 120 : d; if (w < fw) { fw = w; fd = d; foe = o; } } // i supereroi si lasciano per ultimi
     // Gemma: vale quanto un avversario, e di più se nessuno è addosso.
     const G = sim.gemma; if (G && !f.eroe) { const d = Math.max(0, Math.hypot(G.x - f.x, (G.y - f.y + 50) * 1.3) - 17); if (sim.desk ? d < 320 && d < fd : d < fd * 1.6 || fd > 260) { fd = d; foe = { x: G.x, y: G.y + 50, HW: G.r, BH: 88, K: 1, alive: true, atk: null, charge: 0, fury: 0, vy: 0, onGround: true, gemma: true }; } }
     // Un riparo davanti: prima o poi ci si salta sopra.
@@ -41,7 +41,7 @@ export class Bot {
     if (f.emo && fd > 240) return { x: 0, y: 0, held: 0 }; // si gode il momento
     let goal = foe, gd = fd, forWeapon = false;
     for (const p of sim.pickups) {
-      if (((f.weapon || furious || f.eroe) && !ITEMS[p.kind]) || f.malato) continue;
+      if (((f.weapon || furious || f.eroe || WEAPONS[p.kind]?.oggetto) && !ITEMS[p.kind]) || f.malato || (sim.tesoro && sim.tesoro.by === f.slot)) continue;
       const d = Math.hypot(p.x - f.x, (p.y - f.y) * 1.3);
       if (d < gd * 0.9 * C.loot && p.y > 0) { gd = d; goal = p; forWeapon = true; }
     }
@@ -58,6 +58,14 @@ export class Bot {
       else if (theirs.by === null && !(fd < 110 && this.slot % 3 === 0)) { goal = theirs; quick = fd > 90; }
       if (goal !== foe) forWeapon = false;
     }
+    // Scorta la gemma: chi ce l'ha corre alla base, gli altri la vanno a prendere o inseguono chi la porta.
+    const T = sim.tesoro; if (T && f.team !== null) {
+      const c = T.by !== null ? sim.fighters.find((o) => o.slot === T.by) : null; if (c === f) { const [x, y] = T.basi[f.team]; goal = { x, y }; quick = true; } else if (c && c.team !== f.team) { goal = foe = c; fd = Math.hypot(c.x - f.x, c.y - f.y); } else if (!c && !(fd < 100 && this.slot % 3 === 0)) { goal = { x: T.x, y: T.y }; quick = fd > 90; } if (goal !== foe) forWeapon = false;
+    }
+    // Lontano dal bersaglio, con le porte si fa prima.
+    if (sim.porte && goal && !f.inPorta) for (const [a, b] of [sim.porte, [...sim.porte].reverse()]) { const giro = Math.hypot(a[0] - f.x, a[1] - f.y) + Math.hypot(b[0] - goal.x, b[1] - goal.y); if (giro < Math.hypot(goal.x - f.x, goal.y - f.y) * 0.6) { goal = { x: a[0], y: a[1] }; forWeapon = false; break; } }
+    // Una sedia a portata di mano: la prende (con Lancia) e la tira.
+    if (!f.weapon && !f.eroe && !f.malato && !furious && !(T && T.by === f.slot) && fd > 130 && fd < 520 && this.rng() < skill * 0.2 && sim.pickups.some((p) => WEAPONS[p.kind]?.oggetto && Math.abs(p.x - f.x) < 44 && Math.abs(p.y - f.y) < 40)) return { x: 0, y: 0, held: BTN.THROW, dash };
     const range = f.weapon && RANGE[f.weapon.kind];
     if (this.t <= 0) { this.t = 0.25 + this.rng() * 0.4; this.strafe = this.rng() < 0.5 ? -1 : 1; this.fire = this.rng() < skill * C.aggr; }
 
@@ -76,6 +84,14 @@ export class Bot {
       if (dy < -70 && Math.abs(dx) < 330 && this.jumpT <= 0) this.wantJump(0.4);
       if (dy > 80 && f.plat && Math.abs(dx) < 160) { y = 1; x = 0; }
     }
+
+    // Con un'arma da lontano e un riparo vicino, ci si mette dietro e si spara da lì.
+    if (gun && !range && foe && !quick && goal === foe && fd > 260 && fd < 900 && sim.ripari.length && f.onGround) {
+      this.dietro = (this.dietro ?? 0) - dt; if (this.dietro < -4) this.dietro = 1.5 + this.rng() * 2 * C.guard;
+      const lato = Math.sign(foe.x - f.x), r = this.dietro > 0 && sim.ripari.find((q) => Math.abs(q.y + q.h - f.y) < 12 && Math.abs(q.x + q.w / 2 - f.x) < 240 && (foe.x - q.x) * lato > 0); if (r) { const dx = (lato > 0 ? r.x - 30 : r.x + r.w + 30) - f.x; x = Math.abs(dx) > 14 ? Math.sign(dx) : 0; }
+    }
+    // Da un supereroe ci si tiene alla larga, finché passa.
+    if (foe?.eroe && !foe.capo && !f.eroe && !furious && !quick && !K && fd < 280 && this.slot % 4 && this.rng() < 0.5 + skill * 0.5) { const away = f.x < foe.x ? -1 : 1; if (this.ground(sim, f.x + away * 90, f.y) && !sim.bodyHits(f, f.x + away * 40, f.y)) x = away; }
 
     // Chi è pauroso, o messo male, gira al largo: poi prende coraggio per un attimo.
     if (foe && !K && !quick && !gun && !furious && C.flee && fd < 300 && this.brave < 0 && (C.flee >= 1 || f.hp < 35)) {

@@ -57,6 +57,7 @@ export class Sfx {
         if (e.weapon === 'motosega') { this.tone('sawtooth', 95 + Math.random() * 40, 80, 0.1, 0.14); break; }
         if (e.weapon === 'lanciafiamme') { this.noise(0.12, 700, 0.6, 0.22, 'lowpass', 300); break; }
         if (e.weapon === 'laser') { this.tone('sawtooth', 1900, 260, 0.2, 0.16); break; }
+        if (['sedia', 'cestino', 'basket'].includes(e.weapon)) { this.noise(0.18, 700, 0.9, 0.4, 'bandpass', 1600); break; }
         if (e.weapon === 'cecchino') { this.noise(0.5, 4200, 0.4, 0.8, 'lowpass', 160); this.tone('sawtooth', 420, 50, 0.3, 0.3); break; }
         if (e.weapon === 'elettro') { this.noise(0.2, 5200, 0.9, 0.5, 'highpass', 1400); this.tone('sawtooth', 1200, 180, 0.16, 0.16); break; }
         if (['stelle', 'carte'].includes(e.weapon)) { for (let i = 0; i < 3; i++) this.noise(0.06, 3000 + i * 500, 3, 0.25, 'bandpass', 5000); break; }
@@ -96,6 +97,10 @@ export class Sfx {
       case 'riparocolpo': this.noise(0.08, 900, 1.2, 0.35, 'bandpass', 350); break;
       case 'riparorotto': this.noise(0.4, 1500, 0.5, 0.8, 'lowpass', 140); for (let i = 0; i < 4; i++) this.tone('triangle', 260 - i * 40, 120, 0.09, 0.2, i * 0.05); break;
       case 'porta': this.tone('sine', 300, 1300, 0.22, 0.2); this.tone('sine', 1300, 500, 0.2, 0.14, 0.12); break;
+      case 'oggettorotto': this.noise(0.25, e.k === 'cestino' ? 3600 : 1300, 0.7, 0.7, e.k === 'cestino' ? 'bandpass' : 'lowpass', 200); if (e.k === 'cestino') this.tone('square', 900, 500, 0.12, 0.14); else this.tone('triangle', 200, 90, 0.12, 0.3); break;
+      case 'gemmapresa': [784, 988].forEach((n, i) => this.tone('sine', n, n, 0.14, 0.16, i * 0.07)); break;
+      case 'gemmaterra': this.tone('sine', 900, 500, 0.2, 0.14); break;
+      case 'gemmacentro': this.tone('triangle', 660, 990, 0.18, 0.12); break;
       case 'furyout': this.tone('sawtooth', 500, 90, 0.35, 0.16); break;
       case 'gemma': [880, 1175, 1480, 1760].forEach((n, i) => this.tone('sine', n, n * 1.01, 0.4, 0.14, i * 0.09)); break;
       case 'gemmacolpo': this.tone('triangle', 1500 + Math.random() * 500, 900, 0.12, 0.16); break;

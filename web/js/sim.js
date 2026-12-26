@@ -37,13 +37,18 @@ export const WEAPONS = {
   stelle: { name: 'Stelle ninja', ammo: 8, gun: { rate: 0.42, speed: 1200, dmg: 7, n: 3, spread: 0.13, kb: 140, recoil: 0, kind: 'stella', life: 0.85 } },
   gelo: { name: 'Raggio congelante', ammo: 40, gun: { rate: 0.07, speed: 950, dmg: 1.4, n: 1, spread: 0.06, kb: 20, recoil: 5, auto: true, kind: 'gelo', life: 0.6 } },
   ricerca: { name: 'Missili a ricerca', ammo: 3, gun: { rate: 0.9, speed: 520, dmg: 24, n: 1, spread: 0, kb: 520, recoil: 160, kind: 'missile', life: 2.8 } },
+  // oggetti dell'arena: si prendono con Lancia e si tirano
+  sedia: { name: 'Sedia', ammo: 1, oggetto: true, gun: { rate: 0.5, speed: 960, dmg: 26, n: 1, spread: 0, kb: 820, recoil: 0, kind: 'oggetto', life: 3 } },
+  cestino: { name: 'Cestino', ammo: 1, oggetto: true, gun: { rate: 0.5, speed: 1020, dmg: 13, n: 1, spread: 0, kb: 300, recoil: 0, kind: 'oggetto', life: 3 } },
+  basket: { name: 'Palla da basket', ammo: 1, oggetto: true, gun: { rate: 0.5, speed: 1050, dmg: 15, n: 1, spread: 0, kb: 560, recoil: 0, kind: 'pallone', life: 3.5 } },
   righello: { name: 'Righello', ammo: 1e9, boss: true, melee: { dmg: 26, reach: 62, r: 38, kb: 900, start: 0.6, active: 0.14, rec: 0.5 } },
   gomma: { name: 'Gomma', ammo: 3, crazy: true, gun: { rate: 0.45, speed: 950, dmg: 8, n: 1, spread: 0, kb: 260, recoil: 0, kind: 'gomma' } },
   palla: { name: 'Pallone', ammo: 1, crazy: true, gun: { rate: 0.35, speed: 820, dmg: 0, n: 1, spread: 0, kb: 0, recoil: 0, kind: 'palla' } },
   colla: { name: 'Colla', ammo: 3, crazy: true, gun: { rate: 0.5, speed: 800, dmg: 6, n: 1, spread: 0, kb: 60, recoil: 0, kind: 'colla' } },
 };
 for (const [k, w] of Object.entries(ARMI_EROI)) WEAPONS[k] = { ammo: 1e9, boss: true, eroe: true, ...w };
-export const WEAPON_KINDS = Object.keys(WEAPONS).filter((k) => !WEAPONS[k].crazy && !WEAPONS[k].boss);
+export const WEAPON_KINDS = Object.keys(WEAPONS).filter((k) => !WEAPONS[k].crazy && !WEAPONS[k].boss && !WEAPONS[k].oggetto);
+export const OGGETTI = ['sedia', 'cestino', 'basket'];
 /** Quelle che colpiscono da lontano: cadono più spesso delle altre. */
 export const DA_LONTANO = ['pistola', 'pompa', 'mitra', 'bazooka', 'balestra', 'laser', 'boomerang', 'revolver', 'cecchino', 'granate', 'elettro', 'stelle', 'gelo', 'ricerca'];
 const DA_VICINO = WEAPON_KINDS.filter((k) => !DA_LONTANO.includes(k));
@@ -95,14 +100,14 @@ const SPECIAL = {
   piroetta: { dmg: 10, at: [0, -50], r: 76, via: [760, -300], start: 0.05, active: 0.36, rec: 0.16, pose: 'piroetta', spin: true },
 };
 const HEAVY = { dmg: 24, reach: 54, r: 34, kb: 1100, start: 0.06, active: 0.12, rec: 0.26, pose: 'pugno1', heavy: true };
-const CURVA = { bomba: [330, 1700], colla: [220, 1500], granata: [190, 1150], gomma: [0, 500], dardo: [0, 260], palla: [0, 230] }; // spinta in su e peso dei colpi che cadono
+const CURVA = { bomba: [330, 1700], colla: [220, 1500], granata: [190, 1150], gomma: [0, 500], dardo: [0, 260], palla: [0, 230], oggetto: [170, 900], pallone: [170, 1100] }; // spinta in su e peso dei colpi che cadono
 const DASH_T = 0.17, DASH_V = 1050;
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const num = (v) => (Number.isFinite(v) ? clamp(v, -1, 1) : 0);
 
 export class Sim {
-  constructor(arena, { rng = Math.random, lobby = false, suddenAt = 50, crazy = true, mut = [], respawn = 0, lives = null, king = false, bags = false, ghosts = false, eventi = false, kinds = null, mie = [], mieK = 0.24, palla = 0, contagio = false, gemme = null, ripari = 0, vietate = [], ritmo = 1 } = {}) {
+  constructor(arena, { rng = Math.random, lobby = false, suddenAt = 50, crazy = true, mut = [], respawn = 0, lives = null, king = false, bags = false, ghosts = false, eventi = false, kinds = null, mie = [], mieK = 0.24, palla = 0, contagio = false, gemme = null, ripari = 0, vietate = [], ritmo = 1, oggetti = 0, tesoro = false } = {}) {
     if (king) arena = { ...arena, solids: arena.solids.map((s) => ({ ...s })) }; // la cattedra si sposta
     const z = arena.size || 1; this.z = z; this.W = W * z; this.H = H * z; this.spawns = spawnsFor(arena);
     this.backIn = respawn; this.lives = lives; // chi viene steso ritorna: sempre, o finché ci sono vite
@@ -112,6 +117,7 @@ export class Sim {
     this.kinds = kinds; this.ghosts = ghosts; this.foeBack = false;
     this.evAt = eventi && !lobby ? 9 + rng() * 6 : Infinity; this.lastEv = ''; this.darkT = 0; this.wetT = 0; this.mop = null; // imprevisti
     this.score = [0, 0]; this.bags = bags ? [0, 1].map((t) => { const [x, y] = arena.spawns[t]; return { team: t, hx: x, hy: y + 4, x, y: y + 4, by: null, t: 0 }; }) : null;
+    this.tesoro = null; if (tesoro) { const [a, b] = arena.spawns; this.tesoro = { hx: this.W / 2, hy: 0, x: this.W / 2, y: 0, by: null, t: 0, basi: [a, b].map(([x, y]) => [x, y + 4]) }; }
     this.deskT = 18; this.desk = king ? arena.solids.find((s) => s.desk) : null; this.king = null; // chi comanda la cattedra
     this.mines = []; this.wiper = arena.wiper ? { t: arena.wiper.every * 0.6, on: false, x: 0, dir: 1 } : null;
     this.mut = new Set(mut);
@@ -139,7 +145,8 @@ export class Sim {
     this.spinners = (arena.spinners || []).map((s, i) => ({ ...s, a: i * 2 }));
     this.rain = [];
     this.nextRain = 2.5;
-    this.porte = arena.porte || null; this.ripari = []; if (ripari && !arena.wiper) this.mettiRipari(ripari);
+    this.porte = arena.porte || null; this.ripari = []; if (arena.ripari) this.piantaRipari(arena.ripari); else if (ripari && !arena.wiper) this.mettiRipari(ripari);
+    if (this.tesoro) this.centro(); this.nOggetti = oggetti; this.nextOgg = 14; for (let i = 0; i < oggetti; i++) this.mettiOggetto();
     if (this.palla) for (let i = 0; i < palla; i++) this.pickups.push(this.pickup('palla', 1, this.W / 2 + (i - (palla - 1) / 2) * 60, -30 - (i % 3) * 40));
   }
 
@@ -155,6 +162,33 @@ export class Sim {
     }
     this.arena = { ...A, solids: [...A.solids, ...this.ripari] };
   }
+  /** Ripari decisi da chi ha disegnato l'arena: `y` è dove poggiano. */
+  piantaRipari(l) {
+    for (const q of l) { const banco = q.k === 'banco', w = banco ? 84 : 54, h = banco ? 68 : 82, hp = banco ? 110 : 80; this.ripari.push({ id: this.uid++, riparo: banco ? 'banco' : 'libri', x: q.x, y: q.y - h, w, h, hp, hpMax: hp, flash: 0 }); }
+    this.arena = { ...this.arena, solids: [...this.arena.solids, ...this.ripari] };
+  }
+  /** Sedie, cestini e palloni: stanno per terra e aspettano qualcuno che li tiri. */
+  mettiOggetto(alto = false) {
+    const su = this.arena.solids.filter((s) => !s.riparo && !s.desk && s.w > 180 && s.y > 200 && s.y < this.H - 30 && (this.inkY === null || s.y < this.inkY - 30)); if (!su.length) return; const s = su[Math.floor(this.rng() * su.length)], x = clamp(s.x + 40 + this.rng() * (s.w - 80), 70, this.W - 70);
+    if (this.solidAt(x, s.y - 20) || this.arena.spikes.some((q) => x > q.x - 20 && x < q.x + q.w + 20 && Math.abs(q.y - s.y) < 30) || (this.porte || []).some((p) => Math.abs(p[0] - x) < 60)) return;
+    this.pickups.push(Object.assign(this.pickup(OGGETTI[Math.floor(this.rng() * 3)], 1, x, alto ? -30 : s.y - 4), { life: 1e9, fisso: true, rest: alto ? null : s }));
+  }
+  stepOggetti() { if (!this.nOggetti || (this.nextOgg -= DT) > 0) return; this.nextOgg = 9; if (this.pickups.filter((p) => WEAPONS[p.kind]?.oggetto).length < this.nOggetti) this.mettiOggetto(true); }
+
+  // --- scorta la gemma: si prende in mezzo e si porta alla propria base; chi la tiene va piano e non può sparare
+  centro() { const T = this.tesoro, s = [...this.arena.solids, ...this.allPlats.filter((p) => !p.move && !p.flip && !p.crumble)].filter((q) => !q.riparo && T.hx > q.x && T.hx < q.x + q.w && q.y > 150).sort((a, b) => a.y - b.y)[0]; T.hy = s ? s.y : this.H * 0.4; Object.assign(T, { x: T.hx, y: T.hy, by: null, t: 0 }); }
+  porta(f) { return this.tesoro?.by === f.slot; }
+  molla(f) { const T = this.tesoro; if (!T || T.by !== f.slot) return; Object.assign(T, { by: null, x: clamp(f.x, 40, this.W - 40), y: f.y, t: 9, no: f.slot, noT: 0.9 }); this.emit('gemmaterra', { slot: f.slot, x: T.x, y: T.y - 60 }); }
+  stepTesoro() {
+    const T = this.tesoro; if (!T || this.lobby) return; const casa = () => { Object.assign(T, { x: T.hx, y: T.hy, by: null, t: 0 }); this.emit('gemmacentro', { x: T.x, y: T.y - 60 }); }; T.noT = Math.max(0, (T.noT || 0) - DT);
+    if (T.by !== null) {
+      const c = this.fighters.find((f) => f.slot === T.by); if (!c || !c.alive) { T.by = null; if (!c || c.y > this.H - 20 || (this.inkY !== null && c.y > this.inkY - 10)) return casa(); Object.assign(T, { x: clamp(c.x, 40, this.W - 40), y: c.y, t: 9 }); this.emit('gemmaterra', { slot: c.slot, x: T.x, y: T.y - 60 }); return; }
+      T.x = c.x; T.y = c.y; const [bx, by] = T.basi[c.team]; if (Math.abs(c.x - bx) < 56 && Math.abs(c.y - by) < 74) { this.score[c.team]++; this.emit('segna', { slot: c.slot, team: c.team, x: c.x, y: c.y - c.BH }); casa(); } return;
+    }
+    if (T.t > 0) { const s = [...this.arena.solids, ...this.plats].filter((q) => T.x > q.x && T.x < q.x + q.w && q.y >= T.y - 6).sort((p, q) => p.y - q.y)[0]; T.y = s ? Math.min(s.y, T.y + 520 * DT) : T.y + 520 * DT; if ((T.t -= DT) <= 0 || T.y > this.H) return casa(); }
+    for (const f of this.fighters) if (f.alive && f.stun <= 0 && f.team !== null && !(T.noT > 0 && T.no === f.slot) && Math.abs(f.x - T.x) < 36 && Math.abs(f.y - T.y) < 64) { T.by = f.slot; if (f.weapon) { this.pickups.push(this.pickup(f.weapon.kind, f.weapon.ammo, f.x, f.y - 60, true)); f.weapon = null; } this.emit('gemmapresa', { slot: f.slot, team: f.team, x: f.x, y: f.y - f.BH }); break; }
+  }
+
   colpisciRiparo(r, dmg, x, y) {
     if (r.hp <= 0) return; r.hp -= dmg; r.flash = this.time + 0.07; this.emit('riparocolpo', { x, y, dmg }); if (r.hp > 0) return;
     this.ripari = this.ripari.filter((q) => q !== r); this.arena = { ...this.arena, solids: this.arena.solids.filter((q) => q !== r) };
@@ -202,8 +236,8 @@ export class Sim {
 
   resetFighter(f) {
     let [x, y] = f.boss ? this.arena.prof : this.spawns[f.slot % this.spawns.length];
-    const mine = (this.bags || this.palla) && f.team !== null ? this.spawns.filter((s) => (f.team ? s[0] > this.W / 2 : s[0] < this.W / 2)) : this.spawns;
-    if (((this.backIn && this.time > 0) || this.bags || this.palla) && !f.boss) { // si rientra lontano dai guai
+    const mine = (this.bags || this.palla || this.tesoro) && f.team !== null ? this.spawns.filter((s) => (f.team ? s[0] > this.W / 2 : s[0] < this.W / 2)) : this.spawns;
+    if (((this.backIn && this.time > 0) || this.bags || this.palla || this.tesoro) && !f.boss) { // si rientra lontano dai guai
       let bd = -1e9; for (const s of mine) { if (this.desk && this.bodyHits(f, s[0], s[1])) continue; const d = Math.min(2000, ...this.fighters.filter((o) => o.alive && o !== f && this.foes(f, o)).map((o) => Math.hypot(o.x - s[0], o.y - s[1]))) + this.rng() * 80 - (this.fighters.some((o) => o !== f && o.alive && Math.hypot(o.x - s[0], o.y - s[1]) < 70) ? 1500 : 0); if (d > bd) { bd = d; [x, y] = s; } }
     }
     if (this.piani && f.piano > 0) { const P = this.piani[f.piano]; x = P.da; y = P.y - 6; }
@@ -268,7 +302,7 @@ export class Sim {
     else if (this.arena.tide) this.inkY = this.arena.inkY - this.arena.tide.amp * Math.sin((this.time * Math.PI * 2) / this.arena.tide.period);
     this.stepDesk(); this.stepEvents();
     for (const f of this.fighters) this.stepFighter(f);
-    this.stepPorte();
+    this.stepPorte(); this.stepTesoro(); this.stepOggetti();
     this.separate();
     this.crumble();
     this.stepSpinners();
@@ -346,10 +380,11 @@ export class Sim {
     const E = EROI[id]; if (!E) return; if (f.eroe) this.torna(f); if (f.weapon) this.pickups.push(this.pickup(f.weapon.kind, f.weapon.ammo, f.x, f.y - 60, true));
     f.base = { K: f.K, HW: f.HW, BH: f.BH, hpMax: f.hpMax, jmax: f.jmax }; f.eroe = id; f.eroeT = secs; f.eroeMax = nuovo ? secs : Math.max(secs, f.eroeMax || 0, this.gemme?.eroeT || EROE_T); f.lcd = f.mcd = 0; f.fury = f.furyT = 0; f.atk = f.sp = null; f.charge = 0; f.stun = f.broken = f.glued = 0;
     const K = f.K * (E.K || 1), alto = { HW: (BODY_W / 2) * K, BH: BODY_H * K }; if (K !== f.K && !this.bodyHits({ ...f, ...alto }, f.x, f.y)) Object.assign(f, alto, { K });
-    f.hpMax = E.hp; f.hp = E.hp; f.jmax = 1 + (E.salti || 0); f.invuln = Math.max(f.invuln, 0.9); this.armaEroe(f); this.emit('eroe', { slot: f.slot, id, x: f.x, y: f.y - f.BH, secs, nuovo });
+    const vita = this.lobby || secs > 1e6 ? 1 : Math.min(1, f.hp / f.hpMax + 0.1); f.hpMax = E.hp; f.hp = Math.max(1, Math.round(E.hp * vita)); // tiene la vita che ha, con un piccolo aiuto
+    f.jmax = 1 + (E.salti || 0); f.invuln = Math.max(f.invuln, 0.9); this.armaEroe(f); this.emit('eroe', { slot: f.slot, id, x: f.x, y: f.y - f.BH, secs, nuovo });
   }
   /** Caccia all'eroe: supereroe per tutto il round, più resistente quanti più sono gli altri. */
-  capo(f, id, n) { this.trasforma(f, id, 1e9); f.capo = true; f.hpMax = Math.round(f.hpMax * (0.22 + 0.62 * n)); f.hp = f.hpMax; f.invuln = 0.6; }
+  capo(f, id, n) { this.trasforma(f, id, 1e9); f.capo = true; f.hpMax = Math.round(f.hpMax * (0.36 + 0.44 * n + 0.07 * n * n)); f.hp = f.hpMax; f.invuln = 0.6; }
   armaEroe(f) { const a = EROI[f.eroe].arma; f.weapon = a ? { kind: a, ammo: 1e9 } : null; f.jumps = f.jmax; }
   torna(f) { const id = f.eroe; if (!id) return; const p = f.hp / f.hpMax; Object.assign(f, f.base, { eroe: null, eroeT: 0, lcd: 0, mcd: 0, weapon: null, atk: null, sp: null, base: null }); f.hp = Math.max(1, Math.min(f.hpMax, Math.round(f.hpMax * p))); this.emit('eroefine', { slot: f.slot, id, x: f.x, y: f.y - f.BH }); }
 
@@ -633,7 +668,7 @@ export class Sim {
       if (f.boss || !fanOn(v, this.time) || f.x < v.x || f.x > v.x + v.w || f.y < v.y || f.y - f.BH > v.y + v.h) continue;
       if (v.up) { f.vy = Math.max(-620, f.vy - 4200 * DT); if (f.vy < 0) { f.onGround = false; f.plat = null; } } else if (!this.bodyHits(f, f.x + v.dir * 190 * DT, f.y)) f.x += v.dir * 190 * DT;
     }
-    const maxRun = RUN * (f.blocking ? 0.32 : 1) * (f.charge > 0.1 ? 0.6 : 1) * (f.coffee > 0 ? 1.4 : 1) * (f.malato ? 1.1 : 1) * (E?.corsa || 1) * (f.male > 0 ? 1.25 : 1) * (f.glued > 0 ? 0.25 : 1) * (this.bags && this.carries(f) ? 0.86 : 1);
+    const maxRun = RUN * (f.blocking ? 0.32 : 1) * (f.charge > 0.1 ? 0.6 : 1) * (f.coffee > 0 ? 1.4 : 1) * (f.malato ? 1.1 : 1) * (E?.corsa || 1) * (f.male > 0 ? 1.25 : 1) * (this.tesoro && this.porta(f) ? 0.72 : 1) * (f.glued > 0 ? 0.25 : 1) * (this.bags && this.carries(f) ? 0.86 : 1);
     const want = free ? (Math.abs(inp.x) > 0.18 ? inp.x : 0) * maxRun : 0;
     const acc = (f.onGround ? ACC * (this.mut.has('bagnato') || this.wetT > 0 ? 0.13 : 1) : AIR_ACC) * (free ? 1 : f.onGround ? 0.35 : 0.06);
     if (want !== 0 || f.onGround) {
@@ -673,13 +708,14 @@ export class Sim {
 
     // --- azioni
     if (pressed & BTN.ATK) f.atkBuf = 0.14;
-    if (free && !f.blocking && !f.sp) {
+    if (pressed && this.tesoro && this.porta(f)) { if (pressed & BTN.THROW) this.molla(f); f.atkBuf = 0; }
+    else if (free && !f.blocking && !f.sp) {
       const gun = f.weapon && WEAPONS[f.weapon.kind].gun;
       if ((f.atkBuf > 0 || (gun?.auto && inp.held & BTN.ATK)) && !f.atk && f.cool <= 0 && f.dash <= 0) { f.atkBuf = 0; this.attack(f); }
       if (pressed & BTN.THROW) this.throwOrSwap(f);
     }
     // Colpo caricato: tieni premuto Colpisci, poi lascia. Vale a mani nude, con spada e mazza.
-    const canCharge = free && !f.sp && !this.palla?.on && !f.blocking && !f.atk && f.dash <= 0 && (!f.weapon || WEAPONS[f.weapon.kind].melee);
+    const canCharge = free && !(this.tesoro && this.porta(f)) && !f.sp && !this.palla?.on && !f.blocking && !f.atk && f.dash <= 0 && (!f.weapon || WEAPONS[f.weapon.kind].melee);
     if (canCharge && inp.held & BTN.ATK) {
       const was = f.charge; f.charge = Math.min(0.8, f.charge + DT * (f.coffee > 0 ? 1.4 : 1));
       if (was < CHARGE && f.charge >= CHARGE) this.emit('charged', { slot: f.slot, x: f.x, y: f.y - 50 });
@@ -786,6 +822,8 @@ export class Sim {
       if (g.kind === 'boomerang') Object.assign(s, { r: 15, life: 2.6, age: 0, hit: [], from: f.weapon });
       if (g.kind === 'palla') Object.assign(s, { grav: 230, r: 20, life: 4 });
       if (g.kind === 'razzo') Object.assign(s, { r: 9, life: 2.6 });
+      if (g.kind === 'oggetto') Object.assign(s, { grav: 900, vy: s.vy - 170, r: 18, di: f.weapon.kind });
+      if (g.kind === 'pallone') Object.assign(s, { grav: 1100, vy: s.vy - 170, r: 20, hit: [], basket: true });
       if (g.kind === 'granata') Object.assign(s, { grav: 1150, vy: s.vy - 190, r: 9, life: 2.4 });
       if (g.kind === 'missile') Object.assign(s, { r: 10, v: 660 });
       if (['scossa', 'stella', 'gelo', 'nero', 'carta', 'solare'].includes(g.kind)) s.r = 9;
@@ -799,9 +837,10 @@ export class Sim {
 
   throwOrSwap(f) {
     if (f.malato) return; if (f.eroe) { potere(this, f, 'l'); return; }
-    const near = this.pickups.find((p) => !ITEMS[p.kind] && Math.abs(p.x - f.x) < 48 && Math.abs(p.y - f.y + 30) < 70);
+    const near = this.pickups.find((p) => !ITEMS[p.kind] && !(f.weapon && WEAPONS[p.kind].oggetto) && Math.abs(p.x - f.x) < 48 && Math.abs(p.y - f.y + 30) < 70);
     if (!f.weapon) { if (near) this.take(f, near); return; }
-    if (near) {
+    if (WEAPONS[f.weapon.kind].oggetto) { if (f.cool <= 0) { f.vx *= 0.6; this.shoot(f, WEAPONS[f.weapon.kind].gun); } return; }
+    if (near && !WEAPONS[near.kind].oggetto) {
       const old = f.weapon;
       this.take(f, near);
       this.pickups.push(this.pickup(old.kind, old.ammo, f.x, f.y - 20, true));
@@ -842,6 +881,7 @@ export class Sim {
     if (!o.alive || o.invuln > 0) return null;
     const by = bySlot !== null && bySlot !== o.slot ? this.fighters.find((f) => f.slot === bySlot) : null;
     if (by && !this.foes(by, o)) return null; // niente fuoco amico
+    if (by?.eroe && !by.capo && !by.boss) dmg = Math.round(dmg * 8) / 10; // i superpoteri contano più della forza
     if (by?.male > 0) { dmg = Math.round(dmg * 16) / 10; kx *= 1.25; } if (o.capo) { kx *= 0.55; ky *= 0.7; }
     if (o.boss) { kx *= 0.1; ky = 0; } if (o.eroe && EROI[o.eroe].saldo) { kx *= EROI[o.eroe].saldo; ky *= EROI[o.eroe].saldo; }
     const front = Math.sign(from - o.x) === o.facing || Math.abs(from - o.x) < 8;
@@ -966,11 +1006,12 @@ export class Sim {
           if (s.age < 0.3) { s.age = 0.3; s.vx *= -0.6; s.vy *= -0.6; }
         } else if (wall && s.bounce > 0) {
           s.bounce--; const flat = !this.solidAt(s.x, oy); if (flat) s.vy *= -1; else s.vx *= -1; s.x = ox; s.y = oy; s.free = true; this.emit('spark', { x: ox, y: oy }); break;
-        } else if (wall || (onPlat && s.kind === 'lancio')) {
+        } else if (wall || (onPlat && (s.kind === 'lancio' || s.kind === 'oggetto'))) {
           dead = true;
           if (s.kind === 'razzo') this.explode(ox, oy, s.owner);
           else if (s.kind === 'missile') this.explode(ox, oy, s.owner, 60, s.dmg);
           else if (s.kind === 'lancio') this.dropThrown(s, ox, onPlat ? onPlat.y - 10 : oy);
+          else if (s.kind === 'oggetto') this.emit('oggettorotto', { x: ox, y: oy, k: s.di });
           else this.emit('spark', { x: ox, y: oy });
           break;
         }
@@ -995,6 +1036,7 @@ export class Sim {
           const res = this.hurt(o, s.owner, s.dmg, (s.vx / l) * s.kb, (s.vy / l) * s.kb * 0.5 - s.kb * 0.25, { from: s.x - s.vx * 0.05, x: s.x, y: s.y });
           if (res === 'parata') { s.vx *= -1; s.vy *= -1; s.owner = o.slot; s.life = Math.max(s.life, 0.6); break; }
           if (s.kind === 'provetta') { dead = true; this.splash(s.x, s.y, s.owner, Math.round(s.dmg * 0.5)); break; }
+          if (s.kind === 'oggetto') { this.emit('oggettorotto', { x: s.x, y: s.y, k: s.di, slot: s.owner }); if (s.di === 'cestino' && res === 'colpito' && !o.boss && o.alive) o.stun = Math.max(o.stun, 0.8); dead = true; break; }
           if (s.kind === 'pallone') { s.hit.push(o.slot); s.vx *= -0.6; s.vy = -320; break; }
           if (s.kind === 'padella') s.salti--;
           if (['boomerang', 'padella', 'ombrello'].includes(s.kind)) { s.hit.push(o.slot); continue; }
@@ -1030,7 +1072,7 @@ export class Sim {
     if (this.nextDrop <= 0 && !this.palla && !this.meta) {
       const crowd = Math.max(1, this.fighters.length / 4);
       this.nextDrop = ((this.lobby ? 7 : 2.6) + this.rng() * 2) / crowd / (this.lobby ? 1 : this.ritmo * (this.solo ? 1.5 : 1));
-      if (this.pickups.length < (this.lobby ? 2 : 4 * crowd * Math.max(1, this.ritmo))) this.dropWeapon();
+      if (this.pickups.filter((p) => !p.fisso).length < (this.lobby ? 2 : 4 * crowd * Math.max(1, this.ritmo))) this.dropWeapon();
     }
     for (const p of this.pickups) {
       if (p.kind !== 'palla') p.life -= DT;
@@ -1058,7 +1100,8 @@ export class Sim {
     this.pickups = this.pickups.filter((p) => p.life > 0);
     for (const f of this.fighters) {
       if (!f.alive || f.stun > 0 || f.boss || f.malato) continue; // i contagiati usano solo le mani
-      const p = this.pickups.find((q) => ((!f.weapon && !f.eroe) || ITEMS[q.kind]) && Math.abs(q.x - f.x) < 19 + f.HW && q.y > f.y - f.BH - 10 && q.y < f.y + 14);
+      if (this.tesoro && this.porta(f)) continue;
+      const p = this.pickups.find((q) => ((!f.weapon && !f.eroe && !WEAPONS[q.kind]?.oggetto) || ITEMS[q.kind]) && Math.abs(q.x - f.x) < 19 + f.HW && q.y > f.y - f.BH - 10 && q.y < f.y + 14);
       if (p && !(f.cool > 0)) this.take(f, p);
     }
   }

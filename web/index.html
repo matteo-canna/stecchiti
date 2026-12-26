@@ -71,10 +71,11 @@
     </section>
     <section class="foglietto" id="regole" role="dialog" aria-label="Regole" hidden>
       <h2>Regole</h2>
+      <div class="riga pronte" id="pronte" role="group" aria-label="Regole pronte"></div>
       <div class="colonne"><div>
       <fieldset id="r-target"><legend>Vince chi arriva a</legend><div data-regola="target"><button class="btn" data-v="3">3 punti</button><button class="btn" data-v="5">5 punti</button><button class="btn" data-v="10">10 punti</button></div></fieldset>
       <fieldset id="r-teams"><legend>Squadre</legend><div data-regola="teams"><button class="btn" data-v="0">Tutti contro tutti</button><button class="btn" data-v="1">Penne contro Matite</button></div></fieldset>
-      <fieldset><legend>Extra</legend><div class="extra"><button type="button" class="btn" data-extra="crazy">Oggetti pazzi</button><button type="button" class="btn" data-extra="eventi">Imprevisti</button><button type="button" class="btn" data-extra="ghosts">Fantasmi</button><button type="button" class="btn" data-extra="gemme">Gemme e supereroi</button><button type="button" class="btn" data-extra="talenti">Talenti</button><button type="button" class="btn" data-extra="speciali">Mosse speciali</button><button type="button" class="btn" data-extra="disegnate">Armi disegnate</button><button type="button" class="btn" data-extra="replays">Replay</button><button type="button" class="btn" data-extra="ripari">Ripari</button><button type="button" class="btn" data-extra="mira">Linea di mira</button><button type="button" class="btn piu" id="b-armeria">Armi e gemme…</button></div></fieldset>
+      <fieldset><legend>Extra</legend><div class="extra"><button type="button" class="btn" data-extra="crazy">Oggetti pazzi</button><button type="button" class="btn" data-extra="eventi">Imprevisti</button><button type="button" class="btn" data-extra="ghosts">Fantasmi</button><button type="button" class="btn" data-extra="gemme">Gemme e supereroi</button><button type="button" class="btn" data-extra="talenti">Talenti</button><button type="button" class="btn" data-extra="speciali">Mosse speciali</button><button type="button" class="btn" data-extra="disegnate">Armi disegnate</button><button type="button" class="btn" data-extra="replays">Replay</button><button type="button" class="btn" data-extra="ripari">Ripari</button><button type="button" class="btn" data-extra="oggetti">Sedie e cestini</button><button type="button" class="btn" data-extra="mira">Linea di mira</button><button type="button" class="btn piu" id="b-armeria">Armi e gemme…</button></div></fieldset>
       </div><div>
       <fieldset><legend>Posti in classe</legend><div data-regola="max"><button class="btn" data-v="4">4</button><button class="btn" data-v="6">6</button><button class="btn" data-v="8">8</button></div></fieldset>
       <fieldset id="r-tour"><legend>Torneo</legend><div data-regola="tour"><button class="btn" data-v="0">No</button><button class="btn" data-v="3">3 partite</button><button class="btn" data-v="5">5 partite</button></div></fieldset>
@@ -119,6 +120,7 @@
     <section class="finale" id="finale" hidden>
       <h2 id="fin-t"></h2><p id="fin-s"></p>
       <table><thead><tr><th>Voto</th><th>Giocatore</th><th id="fin-v">Vittorie</th><th>KO</th><th>Danni</th><th id="fin-c">Punti</th></tr></thead><tbody id="fin-r"></tbody></table>
+      <ul class="premi" id="fin-p" aria-label="Premi"></ul>
       <div class="riga"><button class="btn forte" id="b-again">Rivincita</button><button class="btn" id="b-aiuto" hidden>Riprovate con un aiuto</button><button class="btn" id="b-risultato" hidden>Copia il risultato</button><button class="btn" id="b-mondo2" hidden>Classifica mondiale</button><button class="btn" id="b-video" hidden>Video del KO</button><button class="btn" id="b-foto">Foto ricordo</button><button class="btn" id="b-lobby">Torna in classe</button></div>
     </section>
     <section class="foglietto" id="opzioni" role="dialog" aria-label="Opzioni" hidden>

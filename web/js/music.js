@@ -12,6 +12,8 @@ const LOOPS = {
   scienze: { roots: [[42, 1], [46], [42, 1], [47, 1], [42, 1], [46], [49, 1], [41]], lead: [[0, 78], [3, 81], [6, 85], [9, 81], [12, 77]], bass: [0, 7, 10], up: 0 },
   preside: { roots: [[38, 1], [38, 1], [46], [45], [38, 1], [36], [46], [45]], lead: [[0, 74], [3, 74], [4, 74], [8, 77], [11, 76], [12, 73]], bass: [0, 3, 4, 8, 11, 12], up: 0 },
   zaino: { roots: [[45, 1], [45, 1], [43], [43], [41], [41], [40], [40]], lead: [[0, 69], [2, 71], [4, 72], [6, 71], [8, 69], [10, 67], [12, 69]], bass: [0, 4, 6, 8, 12, 14], up: 1 },
+  duello: { roots: [[40, 1], [40, 1], [48], [47], [40, 1], [40, 1], [45, 1], [47]], lead: [[0, 76], [2, 76], [5, 79], [8, 83], [11, 81], [14, 78]], bass: [0, 2, 4, 6, 8, 10, 12, 14], up: 1 },
+  supplente: { roots: [[41, 1], [44], [41, 1], [39], [41, 1], [44], [46, 1], [40]], lead: [[0, 65], [6, 68], [8, 72], [10, 71], [14, 68]], bass: [0, 6, 8, 14], up: 0 },
   cattedra: { roots: [[48], [43], [45, 1], [41], [48], [43], [41], [43]], lead: [[0, 72], [3, 72], [4, 76], [8, 79], [12, 84]], bass: [0, 8, 10], up: 1 },
 };
 export const TEMI = Object.keys(LOOPS);
@@ -26,6 +28,7 @@ export const MOODS = {
   classe: { bpm: 104, drums: 1, lead: 0, vol: 0.55 }, lotta: { bpm: 138, drums: 2, lead: 1, vol: 0.7 },
   allarme: { bpm: 176, drums: 3, lead: 1, vol: 0.8 }, finale: { bpm: 122, drums: 2, lead: 1, vol: 0.7 },
   mate: { bpm: 118, drums: 2, lead: 1, vol: 0.75, loop: 'mate' }, ginna: { bpm: 152, drums: 3, lead: 1, vol: 0.72, loop: 'ginna' }, scienze: { bpm: 126, drums: 2, lead: 1, vol: 0.7, loop: 'scienze' },
+  duello: { bpm: 172, drums: 3, lead: 1, vol: 0.8, loop: 'duello' }, supplente: { bpm: 124, drums: 2, lead: 1, vol: 0.75, loop: 'supplente' },
   preside: { bpm: 132, drums: 3, lead: 1, vol: 0.8, loop: 'preside' }, zaino: { bpm: 148, drums: 2, lead: 1, vol: 0.7, loop: 'zaino' }, cattedra: { bpm: 128, drums: 2, lead: 1, vol: 0.7, loop: 'cattedra' },
 };
 

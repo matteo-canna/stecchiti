@@ -49,12 +49,13 @@ Mentre si aspetta ci si può già picchiare: ognuno ha la vita sopra il nome e, 
 - **Botte**: vince il round chi resta in piedi.
 - **Re della cattedra**: conta il tempo passato da soli sopra la cattedra; chi viene steso ritorna. Se lassù ci sono più squadre, comanda chi c'è da più tempo ma i secondi vanno a metà. Ogni tanto la cattedra si sposta. Dopo un minuto il tempo vale doppio, dopo quasi due il triplo.
 - **Contagio** (da 3 giocatori): uno comincia malato, a turno. Chi viene steso si ammala, torna in gioco dall'altra parte e può usare solo le mani. Fa punto l'ultimo sano; dopo un minuto, tutti quelli ancora sani.
-- **Caccia all'eroe** (da 3 giocatori): a turno uno è un supereroe per tutto il round, con più vita quanti più sono gli altri, che devono stenderlo insieme. Se resiste 60 secondi o li stende tutti vince lui, e vale due punti. Chi ha inventato un supereroe fa il suo.
+- **Caccia all'eroe** (da 3 giocatori): a turno uno è un supereroe per tutto il round, con più vita quanti più sono gli altri, che devono stenderlo insieme; in sette o otto gli eroi sono due. Se resiste 60 secondi o li stende tutti vince lui, e vale due punti. Chi ha inventato un supereroe fa il suo.
 - **Corsa a ostacoli**: quattro piani di compassi, matite e banchi che si ribaltano. Vince il round chi arriva primo alla campanella; chi viene steso riparte dal suo piano.
 - **Ruba lo zaino**: due squadre; si prende lo zaino degli altri e lo si porta dalla propria parte. Se chi ce l'ha viene steso, lo zaino resta a terra per qualche secondo.
+- **Scorta la gemma**: due squadre e una gemma in mezzo, da portare alla base del proprio colore. Chi la tiene va piano e non può sparare; con Lancia la lascia a terra, così un compagno la riprende.
 - **Palla avvelenata**: due squadre divise da una linea. Colpisci tira la palla; chi viene colpito esce. Chi la para al momento giusto la prende al volo: esce chi ha tirato e rientra un compagno. Dopo 32 secondi la linea sparisce.
 - **L'anno scolastico**: due anni da dieci mesi, tutte sfide da affrontare insieme: ondate di bulli, cattedre da tenere, zaini da riprendere, fughe dal bidello e professori, nel secondo anno anche due alla volta. Superato un mese si apre il successivo; voti e progressi restano in quel browser. Dopo due bocciature di fila sullo stesso mese si può riprovare con un aiuto: più vite, ma il voto si ferma a 8.
-- **I professori**: gli stessi quattro (matematica, ginnastica, scienze, Preside), da sfidare quando si vuole. Ogni attacco si annuncia; una parata perfetta sul righello, o sulla carica di quello di ginnastica, li stordisce. Chi viene steso torna finché ci sono vite. Con «Lo guida uno di voi» il professore lo fa un giocatore, a turno: levetta per muoversi e quattro mosse sui quattro pulsanti, ognuna con la sua ricarica. Dal telefono si può **creare un professore**: faccia, nome, colore e quattro mosse. Resta nel browser dello schermo grande e con «Condividi» diventa un link.
+- **I professori**: i quattro dell'anno scolastico (matematica, ginnastica, scienze, Preside) e il Supplente, che a metà vita rompe una gemma e si trasforma in un supereroe, da sfidare quando si vuole. Ogni attacco si annuncia; una parata perfetta sul righello, o sulla carica di quello di ginnastica, li stordisce. Chi viene steso torna finché ci sono vite. Con «Lo guida uno di voi» il professore lo fa un giocatore, a turno: levetta per muoversi e quattro mosse sui quattro pulsanti, ognuna con la sua ricarica. Dal telefono si può **creare un professore**: faccia, nome, colore e quattro mosse. Resta nel browser dello schermo grande e con «Condividi» diventa un link.
 - **Sfida del giorno**: ricavata dalla data, quindi uguale per tutti: tipo di sfida, arena, mutatori e professore. Alla fine c'è un punteggio e un risultato da copiare o mandare.
 
 Si gioca fino in otto (dalle regole si possono limitare i posti a 4 o 6): sopra i quattro le arene si allargano da sole. I bot hanno un carattere: c'è chi attacca sempre, chi scappa, chi arraffa le armi e chi para.
@@ -77,15 +78,21 @@ Ogni giocatore ha una barra che si riempie con il danno che fa (servono 140 punt
 
 **Armi e gemme**: dalle regole si sceglie quali armi cadono, quante, quanto dura un supereroe e quanto tempo c'è per rompere una gemma.
 
+**Sedie, cestini e palloni** stanno per terra: vicino a uno si preme Lancia per prenderlo, poi Colpisci o Lancia per tirarlo. Le sedie fanno male, i cestini stordiscono, i palloni rimbalzano.
+
+**Duello finale**: in Botte, quando in due (o le due squadre) sono a un punto dalla vittoria, si gioca in un'arena speciale con musica più veloce, senza gemme, imprevisti e mutatori.
+
+**Regole pronte**: «Classica», «Solo armi», «Caos», «Tranquilla» e, con «Salva queste», la vostra. Cambiano solo come si combatte. Le cose nuove si spiegano da sole sullo schermo, le prime due volte che capitano.
+
 ## Gemme e supereroi
 
 In Botte ogni tanto compare una **gemma**, una per volta. Ha una sua vita e sopra c'è scritto quale eroe contiene: chi dà l'ultimo colpo si trasforma in quell'eroe per **10 secondi**; a squadre si trasforma uno a caso dei suoi. Ci sono **15 secondi** per romperla: poi sparisce e non va a nessuno.
 
 Gli eroi sono dieci: Cosmo, Temporale, Montagna, Chef Padella, Polpo, Cactus, Drago, Mago Cilindro, Lepre Turbo e Corsara. Ognuno ha vita, colpi e due abilità sue, sui pulsanti Mossa e Lancia; Cosmo e Drago volano tenendo premuto Salta. Si spengono dalle regole, «Gemme e supereroi». Nomi e numeri stanno in `web/js/eroi.js`, le abilità in `web/js/poteri.js`, i costumi in `web/js/eroidraw.js`.
 
-Ogni tanto la gemma è **maledetta**, scura: chi la rompe colpisce più forte e corre di più, ma perde vita finché non passa. Chi stende un supereroe ha subito la Furia piena.
+Chi si trasforma tiene la vita che aveva, con un piccolo aiuto. Ogni tanto la gemma è **maledetta**, scura: chi la rompe colpisce più forte e corre di più, ma perde vita finché non passa. Chi stende un supereroe ha subito la Furia piena.
 
-**Provarli e inventarli**: prima della partita, dal telefono, «Prova un supereroe». Con «Crea il tuo» si disegna la testa e si scelgono nome, colore, arma e due abilità: resta sul telefono e in partita esce dalle gemme insieme agli altri (`web/js/tuoi.js`).
+**Provarli e inventarli**: prima della partita, dal telefono, «Prova un supereroe». Con «Crea il tuo» si disegna la testa e si scelgono nome, colore, arma e due abilità: resta sul telefono, si manda agli amici con un link e in partita esce dalle gemme insieme agli altri (`web/js/tuoi.js`).
 
 ## Oggetti pazzi
 
@@ -120,7 +127,7 @@ La **classifica** resta salvata in quel browser: un punto per ogni avversario ch
 
 ## Album di figurine
 
-Diciotto imprese strane, dal vincere quasi senza vita al farsi stendere mentre si dorme. Le riconosce lo schermo grande e restano sul telefono: Impostazioni, Altro, Album di figurine.
+Venti imprese strane, dal vincere quasi senza vita al farsi stendere mentre si dorme. Le riconosce lo schermo grande e restano sul telefono: Impostazioni, Altro, Album di figurine.
 
 ## Mutatori
 
@@ -163,12 +170,12 @@ Sul sito il gioco resta salvato sul dispositivo (`web/sw.js`), quindi si apre su
 
 ## Telecronaca e foto ricordo
 
-La telecronaca usa la voce italiana del browser, se c'è, e una scritta in basso; si spegne dalle opzioni. A fine partita «Foto ricordo», sullo schermo e sui telefoni, trasforma la pagella in un'immagine da salvare o condividere. «Video del KO» rigira il colpo più bello della partita in un video di circa cinque secondi. Il formato dipende dal browser dello schermo grande: MP4 se lo sa creare, altrimenti WebM, che alcuni iPhone non aprono.
+La telecronaca usa la voce italiana del browser, se c'è, e una scritta in basso; si spegne dalle opzioni. A fine partita «Foto ricordo», sullo schermo e sui telefoni, trasforma la pagella e i tre premi scherzosi in un'immagine da salvare o condividere. «Video del KO» rigira il colpo più bello della partita in un video di circa cinque secondi. Il formato dipende dal browser dello schermo grande: MP4 se lo sa creare, altrimenti WebM, che alcuni iPhone non aprono.
 
 ## Prima di iniziare
 
 - **Regole**: punti per vincere, Penne contro Matite (squadre, senza fuoco amico), oggetti pazzi, replay, torneo, mutatori.
-- **Disegna un'arena**: blocchi, righelli, matite, compassi, banchi che si ribaltano, ventilatori, cancellino, cattedra (così vale anche per il Re della cattedra) e partenze; si salva da sola in quel browser e compare come modalità «Le mie». Con **Condividi** diventa un link, un codice o un QR: il disegno è tutto lì dentro, quindi si apre su qualsiasi computer.
+- **Disegna un'arena**: blocchi, righelli, matite, compassi, banchi che si ribaltano, ventilatori, cancellino, ripari, porte, cattedra (così vale anche per il Re della cattedra) e partenze; si salva da sola in quel browser e compare come modalità «Le mie». Con **Condividi** diventa un link, un codice o un QR: il disegno è tutto lì dentro, quindi si apre su qualsiasi computer.
 - **Disegna la faccia**: sul telefono, col dito, quando crei l'omino.
 
 ## Modalità

@@ -1,5 +1,6 @@
 // I professori: omini giganti guidati dal computer. Ogni attacco si annuncia prima di partire.
 import { BTN } from './sim.js';
+import { potere } from './poteri.js';
 
 export const BOSS_SLOT = 99, BOSS_SLOT2 = 98, EXTRA = 90; // da 90 in su non sono posti dei giocatori
 /** Difficoltà: vita, danno, fretta e vite della classe (oltre a una a testa). */
@@ -14,12 +15,14 @@ export const PROFS = {
   ginna: { name: 'Il Prof di ginnastica', materia: 'Ginnastica', hat: 98, K: 2.1, hp: 0.9, run: 0.62, weapon: null, color: { ink: '#b8470f', chalk: '#ffb98a' }, moves: { corsa: [3, 5], palloni: [2, 4], palleggi: [4, 2], pioggia: [2, 2, true] } },
   scienze: { name: 'La Prof di scienze', materia: 'Scienze', hat: 97, K: 2, hp: 0.8, dmg: 0.72, run: 0.36, weapon: null, color: { ink: '#2c7a4b', chalk: '#a6f0c2' }, moves: { provette: [3, 5], fulmini: [2.5, 3], salto: [4, 1], nube: [2, 2, true] } },
   preside: { name: 'La Preside', materia: 'Esami', hat: 96, K: 2.35, hp: 1, dmg: 0.78, run: 0.45, weapon: 'righello', color: { ink: '#6a1f5c', chalk: '#ffb3ec' }, moves: { righello: [5, 0], timbro: [2, 3], salto: [2, 2], gessi: [1, 3], convoca: [1.6, 1.6], fulmini: [2, 2, true], corsa: [2, 3, true] } },
+  supplente: { name: 'Il Supplente', materia: 'Supplenza', hat: 95, K: 2.05, hp: 0.95, dmg: 0.85, run: 0.5, weapon: null, color: { ink: '#8a5a12', chalk: '#ffdf9a' }, moves: { salto: [3, 2], nota: [2.5, 2.5], palloni: [2, 3], corsa: [2, 3], potereM: [4, 5, true], potereL: [4, 3, true] } }, // a metà vita rompe una gemma e diventa un supereroe
 };
+const GEMME_PROF = ['cosmo', 'temporale', 'drago'];
 export const bossHp = (n, d, k = 'mate') => Math.round((360 + 380 * n) * d.hp * PROFS[k].hp);
-const WAIT = { righello: 0, salto: 0.5, palleggi: 0.45, gessi: 0.55, nota: 0.5, verifica: 0.6, corsa: 0.75, palloni: 0.55, pioggia: 0.6, provette: 0.55, fulmini: 0.5, nube: 0.6, timbro: 0.5, convoca: 0.7 };
+const WAIT = { righello: 0, salto: 0.5, palleggi: 0.45, gessi: 0.55, nota: 0.5, verifica: 0.6, corsa: 0.75, palloni: 0.55, pioggia: 0.6, provette: 0.55, fulmini: 0.5, nube: 0.6, timbro: 0.5, convoca: 0.7, potereM: 0.75, potereL: 0.7 };
 // Quando il professore lo guida un giocatore: quattro mosse sui quattro pulsanti (Colpisci, Salta, Para, Lancia).
-export const MOSSE = { mate: ['righello', 'salto', 'gessi', 'nota'], ginna: ['corsa', 'palleggi', 'palloni', 'pioggia'], scienze: ['provette', 'salto', 'fulmini', 'nube'], preside: ['righello', 'salto', 'timbro', 'convoca'] };
-export const MOSSE_NOMI = { righello: 'Righello', salto: 'Salto', gessi: 'Gessetti', nota: 'Nota', corsa: 'Carica', palleggi: 'Salti', palloni: 'Palloni', pioggia: 'Pioggia', provette: 'Provette', fulmini: 'Fulmini', nube: 'Acido', timbro: 'Timbro', convoca: 'Bidelli' };
+export const MOSSE = { mate: ['righello', 'salto', 'gessi', 'nota'], ginna: ['corsa', 'palleggi', 'palloni', 'pioggia'], scienze: ['provette', 'salto', 'fulmini', 'nube'], preside: ['righello', 'salto', 'timbro', 'convoca'], supplente: ['corsa', 'salto', 'palloni', 'nota'] };
+export const MOSSE_NOMI = { righello: 'Righello', salto: 'Salto', gessi: 'Gessetti', nota: 'Nota', corsa: 'Carica', palleggi: 'Salti', palloni: 'Palloni', pioggia: 'Pioggia', provette: 'Provette', fulmini: 'Fulmini', nube: 'Acido', timbro: 'Timbro', convoca: 'Bidelli', potereM: 'Superpotere', potereL: 'Superpotere' };
 export const TASTI = [BTN.ATK, BTN.JUMP, BTN.BLOCK, BTN.THROW], RICARICA = [1.2, 3, 3.4, 7];
 const JUMPS = ['salto', 'palleggi'];
 
@@ -41,13 +44,14 @@ export class Boss {
     const f = sim.fighters.find((g) => g.slot === this.slot); if (!f || !f.alive) return;
     const angry = f.hp < f.hpMax * 0.5, hurry = this.d.speed * (angry ? 1.35 : 1) * (sim.time > 120 ? 1.3 : 1) * (1 + 0.06 * sim.fighters.length);
     if (angry && !f.angry) { f.angry = true; this.wait = 1.1; this.act = null; f.tele = null; sim.emit('prof', { k: 'rabbia', slot: f.slot, x: f.x, y: f.y - f.BH }); }
+    if (angry && this.kind === 'supplente' && !f.eroe) this.gemma(sim, f);
     f.dropT = 1; // resta sul pavimento: i righelli non lo reggono
     let x = 0;
     if (this.human) this.cd = this.cd.map((t) => Math.max(0, t - dt * (angry ? 1.3 : 1)));
     if (f.broken > 0) { if (this.human) this.human.pressed = 0; this.act = null; f.tele = null; sim.setInput(f.slot, 0, 0, 0, true); return; }
     if (this.human && !this.act) {
       const h = this.human, i = TASTI.findIndex((b, j) => h.pressed & b && this.cd[j] <= 0); h.pressed = 0;
-      if (i >= 0 && f.onGround && !f.atk) { this.target = this.pick(sim, f); this.cd[i] = RICARICA[i]; this.begin(sim, f, MOSSE[this.kind][i]); }
+      if (i >= 0 && f.onGround && !f.atk) { this.target = this.pick(sim, f); this.cd[i] = RICARICA[i]; this.begin(sim, f, (f.eroe && { 2: 'potereM', 3: 'potereL' }[i]) || MOSSE[this.kind][i]); }
       sim.setInput(f.slot, f.atk || this.act ? 0 : Math.max(-1, Math.min(1, h.x)) * Math.min(1, this.P.run * 1.5 * this.d.speed), 0, 0, true); return;
     }
     if (this.human) this.human.pressed = 0;
@@ -56,9 +60,15 @@ export class Boss {
     if (this.act) this.run(sim, f, dt, hurry);
     else if (t) {
       x = Math.sign(dx) * (Math.abs(dx) > 120 ? this.P.run * hurry : 0.2);
-      if ((this.wait -= dt * hurry) <= 0 && f.onGround && !f.atk) { this.target = this.pick(sim, f); if (this.target) this.choose(sim, f, Math.abs(this.target.x - f.x), angry); }
+      if ((this.wait -= dt * hurry) <= 0 && f.onGround && !f.atk) { this.target = this.pick(sim, f); if (this.target) this.choose(sim, f, Math.abs(this.target.x - f.x), angry || !!f.eroe); }
     }
     sim.setInput(f.slot, Math.max(-1, Math.min(1, x)), 0, 0, true);
+  }
+
+  /** Il Supplente rompe la gemma che teneva in tasca e diventa un supereroe. */
+  gemma(sim, f) {
+    const id = GEMME_PROF[Math.floor(this.rng() * GEMME_PROF.length)]; Object.assign(f, { eroe: id, eroeT: 1e9, eroeMax: 1e9, mcd: 0, lcd: 0, weapon: null, base: {}, hp: Math.min(f.hpMax, f.hp + f.hpMax * 0.12), invuln: 1 });
+    sim.emit('gemmarotta', { slot: f.slot, x: f.x, y: f.y - f.BH * 0.6, k: 1, eroe: id }); sim.emit('eroe', { slot: f.slot, id, x: f.x, y: f.y - f.BH, secs: 1e9, nuovo: true });
   }
 
   choose(sim, f, d, angry) {
@@ -95,6 +105,9 @@ export class Boss {
       if (wall) { f.vx = 0; f.broken = 1.1; sim.emit('slam', { x: f.x + f.facing * f.HW, y: f.y, r: 120 }); return done(0.8); }
       if (a.left <= 0) { f.vx = 0; done(0.9); }
       return;
+    }
+    if (a.k === 'potereM' || a.k === 'potereL') { // le abilità del supereroe in cui si è trasformato
+      if (!f.eroe) this.gemma(sim, f); if (!a.fired) { a.fired = true; f.mcd = f.lcd = 0; f.sp = null; sim.aim(f, 0); potere(sim, f, a.k === 'potereM' ? 'm' : 'l'); return; } if (!f.sp) done(1.3); return;
     }
     if (a.k === 'convoca') { sim.emit('convoca', {}); return done(1.6); }
     if (!t) return done(0.5);
