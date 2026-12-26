@@ -63,9 +63,9 @@ test('zaino: due squadre per forza, si prende, si perde, si riporta, si segna', 
 
 test('talenti', () => {
   const s = new Sim(flat, { rng: rng(1) }); s.nextDrop = 1e9; const f = Object.fromEntries(TALENTI.map((t, i) => [t.id, s.addFighter(i, { tal: t.id })])), z = s.addFighter(7); run(s, 40);
-  assert.equal(f.roccia.hp, 130); assert.equal(f.molla.jumps, 2); assert.equal(z.jumps, 1); s.take(f.mani, s.pickup('spada', 9, 0, 0)); assert.equal(f.mani.weapon.ammo, 14); s.take(f.mani, s.pickup('spada', 9, 0, 0, true)); assert.equal(f.mani.weapon.ammo, 9, 'solo la prima volta');
+  assert.equal(f.roccia.hp, 118); assert.equal(f.molla.jumps, 2); assert.equal(z.jumps, 1); s.take(f.mani, s.pickup('spada', 9, 0, 0)); assert.equal(f.mani.weapon.ammo, 16); s.take(f.mani, s.pickup('spada', 9, 0, 0, true)); assert.equal(f.mani.weapon.ammo, 9, 'solo la prima volta');
   s.hurt(z, f.testa.slot, 14, 0, 0); z.hp = 100; z.invuln = 0; const a = f.testa.fury; s.hurt(z, f.roccia.slot, 14, 0, 0); assert.ok(a > f.roccia.fury * 1.5); assert.equal(cleanTal('boh'), TALENTI[0].id);
-  const m = people(2, { tal: 'roccia' }); assert.equal(m.sim.fighters[0].hpMax, 130); const n = people(2, { tal: 'roccia', talenti: false }); assert.equal(n.sim.fighters[0].hpMax, 100);
+  const m = people(2, { tal: 'roccia' }); assert.equal(m.sim.fighters[0].hpMax, 118); const n = people(2, { tal: 'roccia', talenti: false }); assert.equal(n.sim.fighters[0].hpMax, 100);
 });
 
 test('fantasmi: chi è steso vola e spaventa, ma non toglie vita e non conta come vivo', () => {

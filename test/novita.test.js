@@ -77,7 +77,7 @@ test('oggetti: gomma, colla, calamita e caffè', () => {
 
 test('replay: si rivede il KO, poi si va avanti; si può saltare o spegnere', () => {
   for (const mode of ['tutto', 'salta', 'spento']) {
-    const ev = [], m = new Match({ rng: rng(8), onEvent: (e) => ev.push(e) }); m.replays = mode !== 'spento';
+    const ev = [], m = new Match({ rng: rng(8), onEvent: (e) => ev.push(e) }); m.replays = mode !== 'spento'; m.keepBest = () => 99;
     m.addBot(); m.addBot(); m.start(); while (m.phase !== 'fight') m.tick();
     for (let i = 0; i < 60; i++) m.tick();
     if (m.phase === 'fight') { m.sim.kill(m.sim.fighters[1], 'colpo'); }

@@ -46,10 +46,10 @@ export const EMOTES = [{ id: 'balla', name: 'Balla' }, { id: 'ridi', name: 'Ridi
 // Talento scelto sul telefono: uno solo, sempre attivo.
 export const TALENTI = [
   { id: 'molla', name: 'Molla', note: 'Fa il triplo salto' },
-  { id: 'roccia', name: 'Roccia', note: 'Ha il 30% di vita in più' },
+  { id: 'roccia', name: 'Roccia', note: 'Ha più vita degli altri' },
   { id: 'testa', name: 'Testa calda', note: 'Carica la Furia molto prima' },
-  { id: 'anguilla', name: 'Anguilla', note: 'Schiva due volte più spesso' },
-  { id: 'mani', name: 'Mani lunghe', note: 'Le armi raccolte hanno metà colpi in più' },
+  { id: 'anguilla', name: 'Anguilla', note: 'Schiva più spesso e più a lungo' },
+  { id: 'mani', name: 'Mani lunghe', note: 'Le armi raccolte hanno molti più colpi' },
 ];
 // Mossa speciale: una a testa, poi va aspettata. `cd`: secondi di ricarica.
 export const SPECIALI = [

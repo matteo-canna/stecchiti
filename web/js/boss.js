@@ -56,7 +56,7 @@ export class Boss {
     if (this.act) this.run(sim, f, dt, hurry);
     else if (t) {
       x = Math.sign(dx) * (Math.abs(dx) > 120 ? this.P.run * hurry : 0.2);
-      if ((this.wait -= dt * hurry) <= 0 && f.onGround && !f.atk) { this.target = this.pick(sim, f); this.choose(sim, f, Math.abs(this.target.x - f.x), angry); }
+      if ((this.wait -= dt * hurry) <= 0 && f.onGround && !f.atk) { this.target = this.pick(sim, f); if (this.target) this.choose(sim, f, Math.abs(this.target.x - f.x), angry); }
     }
     sim.setInput(f.slot, Math.max(-1, Math.min(1, x)), 0, 0, true);
   }

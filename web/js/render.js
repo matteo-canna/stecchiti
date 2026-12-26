@@ -32,8 +32,8 @@ function roughRect(ctx, x, y, w, h, rnd) {
 
 export class Renderer {
   constructor(canvas) {
-    this.cv = canvas; this.ctx = trCanvas(canvas.getContext('2d'));
-    this.base = document.createElement('canvas'); this.decal = document.createElement('canvas'); this.dark = document.createElement('canvas'); this.flat = document.createElement('canvas'); this.lite = false; this.big = false; // big: scritte più grandi, per la TV lontana
+    this.cv = canvas; this.ctx = trCanvas(canvas.getContext('2d', { alpha: false }));
+    this.base = document.createElement('canvas'); this.pulito = document.createElement('canvas'); this.dark = document.createElement('canvas'); this.flat = document.createElement('canvas'); this.lite = false; this.qual = 1; this.big = false; // qual: risoluzione, si abbassa sui computer lenti;  big: scritte più grandi, per la TV lontana
     this.parts = []; this.dolls = []; this.words = []; this.rings = []; this.shake = 0;
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.cam = { on: true, z: 1, x: W / 2, y: H / 2 }; this.spots = new Map();
@@ -41,15 +41,15 @@ export class Renderer {
   }
 
   resize(w, h, dpr) {
-    const cw = Math.max(320, Math.round(w * dpr)), ch = Math.round((cw * H) / W);
+    const cw = Math.max(320, Math.min(2560, Math.round(w * dpr * this.qual))), ch = Math.round((cw * H) / W);
     if (this.cv.width === cw && this.cv.height === ch) return;
     this.cv.width = cw; this.cv.height = ch; this.sizeBase();
     this.u = cw / W; this.s = cw / (this.sim?.W || W);
     if (this.sim) this.paintBase();
   }
 
-  // Lo sfondo è più fitto dello schermo, così resta nitido quando l'inquadratura si stringe.
-  sizeBase() { this.bk = !this.sim || this.sim.lobby || this.lite ? 1 : 1.35; for (const [c, k] of [[this.base, this.bk], [this.flat, 1], [this.decal, 1]]) { const w = Math.round(this.cv.width * k), h = Math.round(this.cv.height * k); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } } }
+  // Lo sfondo è più fitto dello schermo, così resta nitido quando l'inquadratura si stringe. Le macchie ci finiscono sopra; `pulito` serve al cancellino.
+  sizeBase() { this.bk = !this.sim || this.sim.lobby || this.lite ? 1 : 1.35; for (const [c, k] of [[this.base, this.bk], [this.flat, 1], [this.pulito, 1]]) { const w = Math.round(this.cv.width * k), h = Math.round(this.cv.height * k); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } } }
 
   setQR(matrix) { this.qr = matrix; if (this.sim) this.paintBase(); }
 
@@ -66,18 +66,19 @@ export class Renderer {
 
   // --- strato fisso: carta e blocchi
   paintBase() {
-    const c = this.base.getContext('2d'), th = this.th, rnd = mulberry(7), A = this.sim.arena;
+    const c = this.base.getContext('2d', { alpha: false }), th = this.th, rnd = mulberry(7), A = this.sim.arena;
     const bs = this.s * this.bk; c.setTransform(bs, 0, 0, bs, 0, 0);
     c.fillStyle = th.paper; c.fillRect(0, 0, this.W, this.H);
     this.paintPaper(c, A.theme, rnd);
     c.lineCap = c.lineJoin = 'round';
     for (const s of A.solids) this.paintSolid(c, s, rnd);
     for (const s of A.spikes) this.paintPencils(c, s);
-    if (this.bk > 1) { const f = this.flat.getContext('2d'); f.imageSmoothingQuality = 'high'; f.drawImage(this.base, 0, 0, this.flat.width, this.flat.height); }
-    const d = this.decal.getContext('2d');
-    d.setTransform(1, 0, 0, 1, 0, 0); d.clearRect(0, 0, this.decal.width, this.decal.height);
-    d.setTransform(this.s, 0, 0, this.s, 0, 0);
+    for (const v of this.bk > 1 ? [this.pulito, this.flat] : [this.pulito]) { const f = v.getContext('2d', { alpha: false }); f.setTransform(1, 0, 0, 1, 0, 0); f.imageSmoothingQuality = 'high'; f.drawImage(this.base, 0, 0, v.width, v.height); f.setTransform(this.s, 0, 0, this.s, 0, 0); }
+    this.coda = []; this.strati = [this.base, ...(this.bk > 1 ? [this.flat] : [])].map((v) => v.getContext('2d', { alpha: false }));
   }
+
+  /** Toglie le macchie da un rettangolo. */
+  pulisci(x, y, w, h) { if (this.coda.length) this.macchie(); const X = Math.max(0, x), Y = Math.max(0, y), R = Math.min(this.W, x + w), B = Math.min(this.H, y + h), s = this.s; if (R - X < 1 || B - Y < 1) return; for (const d of this.strati) d.drawImage(this.pulito, X * s, Y * s, (R - X) * s, (B - Y) * s, X, Y, R - X, B - Y); }
 
   paintPaper(c, theme, rnd) {
     const lines = (step, color, w, v = true, h = true, off = 0) => {
@@ -195,12 +196,12 @@ export class Renderer {
       c.strokeStyle = '#c98a4b'; c.lineWidth = 6; c.beginPath(); c.moveTo(w.x - w.dir * 16, A.y - 96); c.lineTo(mx, A.y - 12); c.stroke();
       c.strokeStyle = th.line; c.lineWidth = 2.6; c.fillStyle = '#dfe9f5'; c.beginPath(); for (let i = 0; i < 9; i++) { const a = Math.PI + (i * Math.PI) / 8, r = 26 + (i % 2) * 7; c[i ? 'lineTo' : 'moveTo'](mx + Math.cos(a) * r, A.y + 2 + Math.sin(a) * 22); } c.closePath(); c.fill(); c.stroke();
       if (!this.calm) this.parts.push({ x: mx, y: A.y - 6, vx: w.dir * 220 * Math.random(), vy: -120 - Math.random() * 160, r: 4 + Math.random() * 4, color: '#7cc7ff', life: 0.5, g: 900 });
-      const d = this.decal.getContext('2d'); d.clearRect(x, A.y - 40, A.w, 60); return;
+      this.pulisci(x, A.y - 40, A.w, 60); return;
     }
     c.fillStyle = '#c98a4b'; c.beginPath(); c.roundRect(x, y, A.w, A.h * 0.55, 8); c.fill(); c.stroke();
     c.fillStyle = '#5a6475'; c.beginPath(); c.roundRect(x - 5, y + A.h * 0.5, A.w + 10, A.h * 0.5, 5); c.fill(); c.stroke();
     if (!this.calm) for (let i = 0; i < 2; i++) this.parts.push({ x: w.x - w.dir * A.w * 0.6, y: A.y - Math.random() * A.h, vx: -w.dir * 60, vy: -40 * Math.random(), r: 5 + Math.random() * 6, color: th.chalk ? '#dfe9e2' : '#c9d3e2', life: 0.5, g: -30 });
-    const d = this.decal.getContext('2d'); d.clearRect(x, y, A.w, A.h + 16); // pulisce anche le macchie
+    this.pulisci(x, y, A.w, A.h + 16); // pulisce anche le macchie
   }
 
   // Dove c'era un appoggio, e dove tornerà.
@@ -360,15 +361,15 @@ export class Renderer {
       case 'thud': this.bump(5); burst(5, e.x, e.y, this.th.hatch, 180, 0, 4); break;
     }
   }
+  // Le macchie si stendono a gruppi, dieci volte al secondo: toccare lo sfondo a ogni fotogramma costa molto.
+  macchie() { for (const d of this.strati) { for (const [p, color, alpha] of this.coda) { d.globalAlpha = alpha; d.fillStyle = color; d.fill(p); } d.globalAlpha = 1; } this.coda = []; }
   bump(n) { if (!this.calm) this.shake = Math.min(24, this.shake + n); }
 
   splat(x, y, color, r, alpha = 0.55) {
-    const d = this.decal.getContext('2d');
-    d.globalAlpha = alpha; d.fillStyle = color; d.beginPath();
     const n = 11, seed = Math.random() * 99;
     const at = (i) => { const a = (i / n) * TAU, q = r * (1 + jitter(seed + (i % n), 0.38)); return [x + Math.cos(a) * q, y + Math.sin(a) * q]; };
-    for (let i = 0; i <= n; i++) { const [ax, ay] = at(i), [bx, by] = at(i + 1), mx = (ax + bx) / 2, my = (ay + by) / 2; if (i) d.quadraticCurveTo(ax, ay, mx, my); else d.moveTo(mx, my); }
-    d.fill(); d.globalAlpha = 1;
+    const p = new Path2D(); for (let i = 0; i <= n; i++) { const [ax, ay] = at(i), [bx, by] = at(i + 1), mx = (ax + bx) / 2, my = (ay + by) / 2; if (i) p.quadraticCurveTo(ax, ay, mx, my); else p.moveTo(mx, my); }
+    this.coda.push([p, color, alpha]); if (this.coda.length > 60) this.macchie();
   }
 
   // --- fotogramma
@@ -380,15 +381,15 @@ export class Renderer {
     const c = this.ctx, th = this.th, sim = match.view || this.sim, boil = this.calm ? 0 : Math.floor(this.time * 8);
     c.setTransform(1, 0, 0, 1, 0, 0);
     const plain = this.bk > 1 ? this.flat : this.base; // a inquadratura larga basta la copia a grandezza giusta
-    if (this.shake > 0.5) c.drawImage(plain, 0, 0, this.cv.width, this.cv.height);
+    if (this.shake > 0.5) { c.fillStyle = th.paper; c.fillRect(0, 0, this.cv.width, this.cv.height); }
     this.shake = Math.max(0, this.shake - dt * 60);
+    this.giro = (this.giro || 0) + 1; if (this.coda.length && this.giro % 6 === 0) this.macchie();
     const sh = this.shake;
     // Nel replay l'inquadratura si stringe sul colpo decisivo.
     const e = R ? Math.min(1, R.t / 30) : 0, W = this.W, H = this.H, C = R ? null : this.follow(match, sim, dt), z = R ? 1 + 0.75 * e * e * (3 - 2 * e) : C.z, s = this.s * z;
     const aim = R ? R.focus : C, fx = Math.max(W / 2 / z, Math.min(W - W / 2 / z, aim.x)), fy = Math.max(H / 2 / z, Math.min(H - H / 2 / z, aim.y));
     c.setTransform(s, 0, 0, s, this.s * (W / 2 - fx * z) + (Math.random() - 0.5) * sh * this.s, this.s * (H / 2 - fy * z) + (Math.random() - 0.5) * sh * this.s);
     c.drawImage(z > 1.01 ? this.base : plain, 0, 0, W, H);
-    c.drawImage(this.decal, 0, 0, W, H);
     c.lineCap = c.lineJoin = 'round';
     for (const p of sim.allPlats) if (p.flip) this.paintFlip(c, p); else if (p.gone) this.paintGone(c, p); else if (p.crumble) this.paintCracked(c, p); else if (p.move) this.paintPencil(c, p); else this.paintRuler(c, p);
     for (const f of sim.arena.fans || []) this.paintFan(c, f, sim.time);

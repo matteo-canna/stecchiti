@@ -42,6 +42,7 @@ export const GUIDA = [
   { note: 'Macchia rosa: oggetti pazzi. Adesso sai tutto!', crazy: true, speciali: true, mie: true },
 ];
 const FOE = 100; // i nemici guidati dal computer hanno posti da 100 in su
+export const BELLO = 62; // da quanti punti un KO merita il replay (vedi keepBest)
 export const CONTAGIO_T = 60, CORSA_T = 100; // secondi: poi il round finisce comunque
 export const KING_GOAL = { 3: 15, 5: 25, 10: 45 }; // secondi sulla cattedra
 export const BALLOT = { first: 3, open: 6, gap: 5 }; // secondi: primo voto, durata, attesa tra un voto e l'altro
@@ -182,7 +183,7 @@ export class Match {
   }
 
   start() {
-    if (!this.canStart()) return false;
+    if (!this.canStart()) return false; if (this.gioco !== 'botte') this.guida = false;
     for (const p of this.players) { p.wins = 0; p.kos = 0; p.fury = 0; p.st = newStats(); }
     this.best = null; this.grades = null; this.mutBag = []; this.bossWon = null; this.extra.clear();
     this.id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
@@ -228,7 +229,7 @@ export class Match {
     if (M?.tipo === 'ondate') this.nextWave();
     for (let i = 0; i < 12; i++) this.sim.step(); // appoggia tutti a terra
     this.sim.drain();
-    this.setPhase('count', 2.6);
+    this.setPhase('count', this.round === 1 || G ? 2.6 : 2);
   }
 
   /** Chi comincia malato: a turno, prima chi l'ha fatto meno volte. In tanti sono due. */
@@ -381,7 +382,7 @@ export class Match {
         else if (this.gioco === 'cattedra') { this.champion = o.slot; for (const p of this.players) if (p.team === null || p.team !== o.team) p.wins = Math.min(p.wins, this.goal - (p.slot === o.slot ? 0 : 1)); }
         else for (const p of this.players) if (this.isWinner(p.slot)) { p.wins++; if (p.wins >= this.goal) this.champion ??= p.slot; }
         this.ballot = null;
-        this.setPhase('end', this.replays && this.rec.ko ? 2.5 : 3.4);
+        this.setPhase('end', this.replays && this.rec.ko ? 2 : 2.5);
         this.slow = 0.28;
         this.onPlayers();
       }
@@ -389,8 +390,8 @@ export class Match {
       this.t -= DT;
       if (this.el > 0.9) this.slow = 1;
       if (this.t <= 0) {
-        this.keepBest();
-        if (this.replays && this.rec.ko && this.rec.frames.length > 20) {
+        const bello = this.keepBest(); // tra un round e l'altro si rivedono solo i colpi che meritano
+        if (this.replays && this.rec.ko && this.rec.frames.length > 20 && (bello >= BELLO || this.coop || this.champion !== null)) {
           this.replay = new Replay(this.rec); this.view = this.replay.view;
           this.setPhase('replay', 0);
         } else this.closeRound();
@@ -404,12 +405,15 @@ export class Match {
 
   /** Tiene da parte il KO più bello della partita, per il video. */
   keepBest() {
-    const k = this.rec?.ko; if (!k || this.rec.frames.length < 30) return; const by = k.by !== null ? this.get(k.by) : null, v = this.get(k.slot), human = (p) => p && p.type !== 'bot' && p.type !== 'nemico';
+    const k = this.rec?.ko; if (!k || this.rec.frames.length < 30) return 0; const by = k.by !== null ? this.get(k.by) : null, v = this.get(k.slot), human = (p) => p && p.type !== 'bot' && p.type !== 'nemico';
     const ev = this.rec.frames.flatMap((f) => f.events), has = (t) => ev.some((e) => e.type === t && e.slot === k.by);
     const score = 10 + (has('fury') ? 60 : 0) + (k.cause === 'vuoto' && by ? 25 : 0) + (k.cause === 'presa' ? 40 : 0) + (ev.some((e) => e.type === 'explode') ? 20 : 0) + (has('mossa') ? 20 : 0) + Math.min(30, ev.filter((e) => e.type === 'hit' && e.by === k.by).length * 6) + (human(by) ? 25 : 0) + (human(v) ? 8 : 0) + (by ? 0 : -15) + (this.coop || this.champion !== null ? 12 : 0);
-    if (this.best && this.best.score > score) return;
-    this.best = { score, rec: this.rec, a: by?.chi || by?.name || '', b: v?.chi || v?.name || '', by, coop: this.coop, people: new Map([...this.players, ...this.extra.values()].map((p) => [p.slot, { ...p }])) };
+    if (this.best && this.best.score > score) return score;
+    this.best = { score, rec: this.rec, a: by?.chi || by?.name || '', b: v?.chi || v?.name || '', by, coop: this.coop, people: new Map([...this.players, ...this.extra.values()].map((p) => [p.slot, { ...p }])) }; return score;
   }
+
+  /** Riprende una partita interrotta: rimette i punti a chi c'era. */
+  riprendi(s) { if (!this.start()) return false; this.round = Math.max(1, s.round | 0); for (const p of this.players) { const w = s.punti[p.pid ?? p.type + p.name]; if (Number.isInteger(w)) p.wins = Math.max(0, Math.min(w, this.goal - 1)); } this.onPlayers(); return true; }
 
   skipReplay() { if (this.phase === 'replay' && !this.paused) this.closeRound(); }
 

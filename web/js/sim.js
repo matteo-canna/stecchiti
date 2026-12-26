@@ -69,7 +69,7 @@ const AIR_KICK = { dmg: 12, reach: 42, r: 32, kb: 560, start: 0.05, active: 0.2,
 const SPECIAL = {
   gancio: { dmg: 18, at: [26, -84], r: 36, via: [190, -980], start: 0.05, active: 0.24, rec: 0.16, pose: 'gancio' },
   scivolata: { dmg: 13, at: [30, -16], r: 30, via: [170, -600], start: 0.03, active: 0.36, rec: 0.14, pose: 'scivolata', low: true },
-  piroetta: { dmg: 13, at: [0, -50], r: 84, via: [760, -300], start: 0.05, active: 0.36, rec: 0.16, pose: 'piroetta', spin: true },
+  piroetta: { dmg: 10, at: [0, -50], r: 76, via: [760, -300], start: 0.05, active: 0.36, rec: 0.16, pose: 'piroetta', spin: true },
 };
 const HEAVY = { dmg: 24, reach: 54, r: 34, kb: 1100, start: 0.06, active: 0.12, rec: 0.26, pose: 'pugno1', heavy: true };
 const DASH_T = 0.17, DASH_V = 1050;
@@ -99,7 +99,7 @@ export class Sim {
     this.crazy = crazy;
     this.glue = [];
     this.time = 0;
-    this.freeze = 0;
+    this.freeze = 0; this.fermo = 0; // fermo: quanto fermo-immagine si è già usato da poco
     this.sudden = false;
     this.inkY = arena.inkY;
     this.fighters = [];
@@ -116,12 +116,17 @@ export class Sim {
     if (this.palla) for (let i = 0; i < palla; i++) this.pickups.push(this.pickup('palla', 1, this.W / 2 + (i - (palla - 1) / 2) * 60, -30 - (i % 3) * 40));
   }
 
+  /** Fermo-immagine sui colpi: in tanti si sommerebbero, quindi c'è una scorta che si ricarica piano. */
+  stop(n, sempre = false) { const k = sempre ? n : Math.min(n, Math.max(0, Math.round(12 - this.fermo))); if (k > this.freeze) { this.fermo += k - this.freeze; this.freeze = k; } }
+  /** Ritardo del telefono in millisecondi: allarga un po' i tempi di salto, parata e schivata. */
+  setLag(slot, ms) { const f = this.fighters.find((g) => g.slot === slot); if (f) f.lag = clamp((Number(ms) || 0) / 2000, 0, 0.08); }
+
   emit(type, data) { this.events.push({ type, ...data }); }
   drain() { const e = this.events; this.events = []; return e; }
 
-  addFighter(slot, { K = this.K, tal = null, mossa = null, hp = tal === 'roccia' ? 130 : 100, boss = false, foe = false, team = null } = {}) {
+  addFighter(slot, { K = this.K, tal = null, mossa = null, hp = tal === 'roccia' ? 118 : 100, boss = false, foe = false, team = null } = {}) {
     const f = {
-      K, HW: (BODY_W / 2) * K, BH: BODY_H * K, hpMax: hp, boss, foe, tal, mossa, mcd: 0, malato: false, piano: 0, jmax: tal === 'molla' ? 2 : 1, king: 0, deskIn: 0, ride: null,
+      K, HW: (BODY_W / 2) * K, BH: BODY_H * K, hpMax: hp, boss, foe, tal, mossa, mcd: 0, malato: false, piano: 0, lag: 0, jmax: tal === 'molla' ? 2 : 1, king: 0, deskIn: 0, ride: null,
       slot, team, fury: 0, flk: 0, flkDir: 0, flkT: -9, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, facing: slot % 2 ? -1 : 1, aimX: 1, aimY: 0,
       input: { x: 0, y: 0, held: 0, pressed: 0 }, runPhase: 0,
     };
@@ -145,7 +150,7 @@ export class Sim {
       atk: null, step: 0, comboT: 0, atkBuf: 0, cool: 0,
       blocking: false, blockT: 0, guard: 100, broken: 0, stun: 0, invuln: this.lobby ? 1 : 0.6,
       inkCool: 0, weapon: null, lastHit: null, lastHitT: 0, respawn: 0, flash: 0,
-      dash: 0, dashDir: 0, dashCd: 0, wantDash: 0, charge: 0, coffee: 0, magnet: 0, glued: 0, sp: null, emo: null, emoT: 0, emoNext: 0, tele: null, back: false,
+      dash: 0, dashDir: 0, dashCd: 0, wantDash: 0, charge: 0, coffee: 0, magnet: 0, glued: 0, sp: null, colpi: 0, emo: null, emoT: 0, emoNext: 0, tele: null, back: false,
     });
     f.aimX = f.facing; f.aimY = 0;
     f.input.pressed = 0;
@@ -169,7 +174,7 @@ export class Sim {
     if (s === null || s === f.flk) return;
     f.flk = s;
     if (!s) return;
-    if (s === f.flkDir && this.time - f.flkT < 0.32) { f.wantDash = s; f.flkT = -9; } else { f.flkDir = s; f.flkT = this.time; }
+    if (s === f.flkDir && this.time - f.flkT < 0.32 + f.lag) { f.wantDash = s; f.flkT = -9; } else { f.flkDir = s; f.flkT = this.time; }
   }
 
   // Provocazione: dura un paio di secondi, si interrompe appena fai altro o ti colpiscono.
@@ -187,7 +192,7 @@ export class Sim {
 
   step() {
     if (this.freeze > 0) { this.freeze--; for (const f of this.fighters) { f.px = f.x; f.py = f.y; } return; }
-    this.time += DT;
+    this.time += DT; this.fermo = Math.max(0, this.fermo - 4 * DT);
     this.movePlats();
     if (!this.lobby && !this.sudden && this.time > this.suddenAt) {
       this.sudden = true;
@@ -277,7 +282,7 @@ export class Sim {
     }
     if (s.id === 'schianto') {
       if (s.t < 0.26) f.vx *= 0.96; else { f.vy = 1150; f.vx *= 0.9; }
-      if (s.t > 0.26 && f.onGround) { f.sp = null; f.vy = 0; f.cool = Math.max(f.cool, 0.2); this.slam(f, 190 * f.K, 20); } else if (s.t > 1.6) f.sp = null;
+      if (s.t > 0.26 && f.onGround) { f.sp = null; f.vy = 0; f.cool = Math.max(f.cool, 0.2); this.slam(f, 210 * f.K, 25); } else if (s.t > 1.6) f.sp = null;
     }
   }
 
@@ -300,7 +305,7 @@ export class Sim {
   strada(f) { const P = this.piani[f.piano]; return f.piano * 2000 + 1600 - Math.min(1600, Math.abs(f.x - P.varco)); }
   /** Presa al volo: esce chi ha tirato e rientra il primo dei compagni usciti. */
   presa(f, s) {
-    const by = this.fighters.find((g) => g.slot === s.owner); this.freeze = Math.max(this.freeze, 5); this.emit('presa', { slot: f.slot, by: s.owner, x: f.x, y: f.y - f.BH });
+    const by = this.fighters.find((g) => g.slot === s.owner); this.stop(5); this.emit('presa', { slot: f.slot, by: s.owner, x: f.x, y: f.y - f.BH });
     if (!f.weapon) { f.weapon = { kind: 'palla', ammo: 1 }; f.cool = 0.25; } else this.pickups.push(this.pickup('palla', 1, f.x, f.y - 60, true));
     if (by?.alive) { by.lastHit = f.slot; by.lastHitT = 0; this.kill(by, 'presa'); }
     const primo = this.fuori[f.team]?.shift(), back = this.fighters.find((g) => g.slot === primo); if (back && !back.alive) { this.resetFighter(back); back.invuln = 1.2; this.emit('spawn', { slot: back.slot, x: back.x, y: back.y }); this.emit('rientro', { slot: back.slot, x: back.x, y: back.y - back.BH }); }
@@ -422,7 +427,7 @@ export class Sim {
 
   // Botta per terra: colpisce chi ha i piedi sullo stesso pavimento. Si evita saltando.
   slam(f, R, dmg) {
-    this.emit('slam', { x: f.x, y: f.y, r: R }); this.freeze = Math.max(this.freeze, 4);
+    this.emit('slam', { x: f.x, y: f.y, r: R }); this.stop(4);
     for (const o of this.fighters) {
       if (!this.foes(f, o) || !o.alive || !o.onGround || Math.abs(o.y - f.y) > 24 || Math.abs(o.x - f.x) > R) continue;
       const k = 1 - (Math.abs(o.x - f.x) / R) * 0.5; this.hurt(o, f.slot, Math.round(dmg * k), Math.sign(o.x - f.x || 1) * 420 * k, -720 * k, { unblockable: true, x: o.x, y: o.y });
@@ -498,7 +503,7 @@ export class Sim {
     const inp = f.input, pressed = inp.pressed;
     inp.pressed = 0;
     for (const k of ['coyote', 'jumpBuf', 'dropT', 'comboT', 'cool', 'broken', 'stun', 'invuln', 'inkCool', 'atkBuf', 'flash', 'dash', 'dashCd', 'mcd', 'coffee', 'magnet', 'glued']) f[k] = Math.max(0, f[k] - DT);
-    f.lastHitT += DT;
+    f.lastHitT += DT; if (f.stun <= 0) f.colpi = Math.max(0, f.colpi - 0.7 * DT);
     if (this.mut.has('caffe')) f.coffee = Math.max(f.coffee, 0.5);
     if (f.emo && ((f.emoT += DT) > EMOTE_T || Math.abs(inp.x) > 0.3 || pressed || inp.held || f.stun > 0)) f.emo = null;
     const free = f.stun <= 0 && f.broken <= 0 && !f.sp;
@@ -537,7 +542,7 @@ export class Sim {
 
     // --- schivata: scatto breve in cui non ti colpisce niente
     if (f.wantDash && free && f.dashCd <= 0 && f.glued <= 0) {
-      f.dash = DASH_T; f.dashDir = f.wantDash; f.dashCd = (f.coffee > 0 ? 0.4 : 0.75) * (f.tal === 'anguilla' ? 0.4 : 1); f.invuln = Math.max(f.invuln, DASH_T + 0.03);
+      f.dash = DASH_T; f.dashDir = f.wantDash; f.dashCd = (f.coffee > 0 ? 0.4 : 0.75) * (f.tal === 'anguilla' ? 0.4 : 1); f.invuln = Math.max(f.invuln, DASH_T + (f.tal === 'anguilla' ? 0.16 : 0.03));
       f.atk = null; f.charge = 0; f.blocking = false; f.plat = null;
       this.emit('dash', { slot: f.slot, x: f.x, y: f.y, dir: f.dashDir });
     }
@@ -548,7 +553,7 @@ export class Sim {
     if (f.sp) this.stepSpecial(f);
 
     // --- salto (normale, doppio, dal muro), con un po' di tolleranza
-    if (pressed & BTN.JUMP) f.jumpBuf = 0.12;
+    if (pressed & BTN.JUMP) f.jumpBuf = 0.12 + f.lag;
     if (free && f.jumpBuf > 0) {
       if (f.onGround || f.coyote > 0) this.jump(f, JUMP_V);
       else if (f.wall) { f.vx = -f.wall * 520; f.facing = -f.wall; this.jump(f, JUMP_V * 0.94); }
@@ -710,7 +715,7 @@ export class Sim {
       this.emit('item', { slot: f.slot, x: f.x, y: f.y - 50, item: p.kind });
       return;
     }
-    f.weapon = { kind: p.kind, ammo: f.tal === 'mani' && !p.used && p.kind !== 'palla' ? Math.ceil(p.ammo * 1.5) : p.ammo };
+    f.weapon = { kind: p.kind, ammo: f.tal === 'mani' && !p.used && p.kind !== 'palla' ? Math.ceil(p.ammo * 1.7) : p.ammo };
     f.atk = null; f.cool = 0.15;
     this.pickups = this.pickups.filter((q) => q !== p);
     this.emit('pickup', { slot: f.slot, x: f.x, y: f.y - 50, weapon: p.kind });
@@ -724,7 +729,7 @@ export class Sim {
     if (o.boss) { kx *= 0.1; ky = 0; }
     const front = Math.sign(from - o.x) === o.facing || Math.abs(from - o.x) < 8;
     if (o.blocking && front && !unblockable) {
-      if (o.blockT < 0.14) { o.guard = Math.min(100, o.guard + 15); this.freeze = Math.max(this.freeze, 5); this.emit('parry', { slot: o.slot, x, y }); return 'parata'; }
+      if (o.blockT < 0.14 + o.lag) { o.guard = Math.min(100, o.guard + 15); this.stop(5); this.emit('parry', { slot: o.slot, x, y }); return 'parata'; }
       o.guard -= fury ? 999 : dmg * (heavy ? 3.4 : 1.7);
       o.vx += kx * 0.3;
       if (o.guard <= 0) { o.guard = 40; o.broken = 0.9; o.blocking = false; this.emit('guardbreak', { slot: o.slot, x: o.x, y: o.y - 90 }); }
@@ -743,11 +748,13 @@ export class Sim {
     o.vy = Math.min(o.vy, 0) * 0.3 + ky * k;
     if (ky < -60) { o.onGround = false; o.plat = null; }
     const force = Math.hypot(kx, ky) * k;
-    if (o.boss) { if (fury) { o.broken = 1.2; o.atk = null; } } else o.stun = Math.max(o.stun, 0.08 + Math.min(0.4, force / 2800));
+    if (o.boss) { if (fury) { o.broken = 1.2; o.atk = null; } } else { // chi ne prende tante di fila si riprende sempre prima, e alla fine ha un attimo di respiro
+      const st = (0.08 + Math.min(0.4, force / 2800)) * Math.max(0.35, 1 - o.colpi * 0.5); o.colpi += Math.max(0, st - o.stun); o.stun = Math.max(o.stun, st); if (o.colpi > 1.1) { o.colpi = 0.3; o.invuln = Math.max(o.invuln, 0.55); }
+    }
     if (o.stun > 0.14) { o.atk = null; o.sp = null; }
     o.flash = o.boss ? 0.075 : 0.12; o.charge = 0; o.dash = 0; o.dashDir = 0;
     if (bySlot !== null && bySlot !== o.slot) { o.lastHit = bySlot; o.lastHitT = 0; }
-    if (melee || dmg > 15) this.freeze = Math.max(this.freeze, fury ? 15 : Math.ceil((dmg >= 18 ? 5 : dmg > 10 ? 3 : 2) * (this.fighters.length > 5 ? 0.5 : 1)));
+    if (melee || dmg > 15) this.stop(fury ? 15 : Math.ceil((dmg >= 18 ? 5 : dmg > 10 ? 3 : 2) * (this.fighters.length > 5 ? 0.5 : 1)), fury);
     this.emit('hit', { slot: o.slot, by: bySlot, x, y, dmg, dealt, kx, ky, bare, fury });
     if (o.hp <= 0) this.kill(o, 'colpo');
     return 'colpito';
@@ -770,7 +777,7 @@ export class Sim {
   explode(x, y, owner) {
     const R = 150;
     this.emit('explode', { x, y, r: R });
-    this.freeze = Math.max(this.freeze, 4);
+    this.stop(4);
     for (const o of this.fighters) {
       if (!o.alive) continue;
       const dx = o.x - x, dy = o.y - 45 * o.K - y, d = Math.max(0, Math.hypot(dx, dy) - (o.HW - 17));
@@ -845,10 +852,10 @@ export class Sim {
           if (s.kind === 'bomba') { if (s.life > 0.05) s.life = 0.05; break; }
           if (s.kind === 'palla') {
             dead = true; const front = Math.sign(s.x - s.vx * 0.05 - o.x) === o.facing;
-            if (o.blocking && front && o.blockT < 0.4) { this.presa(o, s); break; }
+            if (o.blocking && front && o.blockT < 0.4 + o.lag) { this.presa(o, s); break; }
             this.pickups.push(Object.assign(this.pickup('palla', 1, s.x, s.y, true), { vx: s.vx * -0.25, vy: -260 }));
             if (o.blocking && front) { o.guard -= 50; if (o.guard <= 0) { o.guard = 40; o.broken = 0.9; o.blocking = false; this.emit('guardbreak', { slot: o.slot, x: o.x, y: o.y - 90 }); } else this.emit('block', { slot: o.slot, x: s.x, y: s.y }); break; }
-            o.lastHit = s.owner; o.lastHitT = 0; o.vx = s.vx * 0.4; o.vy = -420; this.freeze = Math.max(this.freeze, 5); this.emit('hit', { slot: o.slot, by: s.owner, x: s.x, y: s.y, dmg: 30, dealt: 30, kx: s.vx, ky: -200, bare: false, fury: false }); this.kill(o, 'palla'); break;
+            o.lastHit = s.owner; o.lastHitT = 0; o.vx = s.vx * 0.4; o.vy = -420; this.stop(5); this.emit('hit', { slot: o.slot, by: s.owner, x: s.x, y: s.y, dmg: 30, dealt: 30, kx: s.vx, ky: -200, bare: false, fury: false }); this.kill(o, 'palla'); break;
           }
           if (s.hit?.includes(o.slot)) continue;
           const l = Math.hypot(s.vx, s.vy) || 1;
@@ -996,7 +1003,7 @@ export class Sim {
       }
     }
     if (ground) {
-      f.onGround = true; f.vy = 0; f.jumps = f.jmax; f.coyote = 0.09;
+      f.onGround = true; f.vy = 0; f.jumps = f.jmax; f.coyote = 0.09 + f.lag;
       if (!wasGround && vyIn > 380) this.emit('land', { slot: f.slot, x: f.x, y: f.y, v: vyIn });
     }
   }

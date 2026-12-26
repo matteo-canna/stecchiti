@@ -1,5 +1,6 @@
 // Telefono: crea l'omino e fa da controller.
 import { createPad, cleanCode, newId } from './net.js';
+import { Invio } from './comandi.js';
 import { encodeVoce, decodeVoce, pezzi, registra, suona } from './voce.js';
 import { tr, lang, setLang, watchPage } from './lingua.js';
 import { INKS, HATS, VESTI, FREE_HATS, TALENTI, cleanTal, SPECIALI, cleanMossa, EMOTES, LESSONS, TEAMS, ART, cleanName, cleanArt } from './looks.js';
@@ -151,8 +152,9 @@ $('b-record').onclick = () => {
   $('record').replaceChildren(...rows.flatMap(([k, x]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: String(x) })])); show('p-record');
 };
 $('b-rec-ok').onclick = () => { show('p-imp'); paintSettings(); };
+let pari = false;
 function preview(t) {
-  if (!$('p-crea').hidden) {
+  if (!$('p-crea').hidden && (pari = !pari)) {
     const cv = $('anteprima'), d = Math.min(3, devicePixelRatio || 1);
     if (cv.width !== Math.round(150 * d) || cv.height !== Math.round(190 * d)) { cv.width = Math.round(150 * d); cv.height = Math.round(190 * d); }
     const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.setTransform(1.4 * d, 0, 0, 1.4 * d, 75 * d, 180 * d);
@@ -200,7 +202,7 @@ function insets() { const s = getComputedStyle($('bordi')), n = (k) => parseFloa
 function resizePad() {
   const r = $('comandi').getBoundingClientRect(); if (!r.width) return;
   D = Math.min(2, devicePixelRatio || 1); PW = r.width; PH = r.height; cv.width = PW * D; cv.height = PH * D;
-  pieno = layout(PW, PH, insets(), cfg); tasti(); $('emo').style.translate = `${geo.emo.x}px ${geo.emo.y}px`; $('comandi').classList.toggle('girato', cfg.swap);
+  ultimoPad = ''; pieno = layout(PW, PH, insets(), cfg); tasti(); $('emo').style.translate = `${geo.emo.x}px ${geo.emo.y}px`; $('comandi').classList.toggle('girato', cfg.swap);
 }
 // Il pulsante Mossa c'è solo quando serve.
 function tasti() { if (pieno) geo = { ...pieno, btns: pieno.btns.filter((b) => b.b !== BTN.MOVE || (st?.mossa && !st.mosse)) }; }
@@ -231,18 +233,22 @@ addEventListener('blur', () => { reset(); sendInput(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { reset(); sendInput(); } else if (joined) navigator.wakeLock?.request('screen').catch(() => {}); });
 
 const held = () => { let b = 0; for (const v of fingers.values()) b |= v || 0; return b; };
-let later = 0, lastB = 0;
+let later = 0, lastB = 0; const invio = new Invio();
 // I pulsanti partono subito; la levetta al massimo 60 volte al secondo.
 function sendInput() {
   if (!linked || !joined) return;
   const b = held(), x = Math.round(stick.x * 100) / 100, y = Math.round(stick.y * 100) / 100, s = `${x},${y},${b}`, now = performance.now();
   if (s === lastSent) return;
   if (b === lastB && now - lastT < 16) { later ||= setTimeout(() => { later = 0; sendInput(); }, 16); return; }
-  lastSent = s; lastT = now; lastB = b; net.send({ t: 'in', x, y, b });
+  lastSent = s; lastT = now; lastB = b; net.svelto(invio.stato(x, y, b));
 }
 
+let ultimoPad = '';
 function drawPad() {
   if (!geo) return;
+  // Si ridisegna solo se è cambiato qualcosa: la batteria ringrazia.
+  const caldo = st?.furia >= 100 && !st.arma && !st.mosse, car = ricarica(), k = `${PW},${PH},${geo.btns.length},${me.ink},${held()},${stick.id === null ? '' : [stick.ox, stick.oy, stick.x, stick.y].map((v) => v.toFixed(2)).join()},${!!st?.arma},${st?.mosse?.join() ?? ''},${st?.pronte},${st?.mossa},${car < 1 ? Math.floor(car * 40) : 1},${caldo ? Math.floor(performance.now() / 60) : ''}`;
+  if (k === ultimoPad && flash <= 0) return; ultimoPad = flash > 0 ? '' : k;
   cx.setTransform(D, 0, 0, D, 0, 0); cx.clearRect(0, 0, PW, PH);
   if (flash > 0) { cx.fillStyle = `rgba(${tint},${Math.min(0.6, flash * 0.38)})`; cx.fillRect(0, 0, PW, PH); flash = Math.max(0, flash - 0.08); }
   drawControls(cx, geo, INKS[me.ink].ink, held(), stick, !!st?.arma, st?.furia >= 100 && !st.arma && !st.mosse, st?.mosse, st?.pronte, ricarica());
@@ -310,7 +316,7 @@ function paintState() {
     : st.fase === 'fight' && st.mosse ? 'Il professore sei tu! Levetta per muoverti, quattro pulsanti per le mosse' : st.vivo && st.furia >= 100 ? (st.arma ? 'Furia pronta! Lancia l’arma: funziona solo a mani nude' : '') : st.zaino ? 'Hai lo zaino: corri dalla tua parte!' : st.malato ? 'Sei contagiato! Stendi i sani a mani nude' : '';
   const say = st.guida || tip;
   $('prova').hidden = !say || st.pausa !== null; $('prova').textContent = say;
-  const key = [st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, st.vivo, st.n, st.esito, st.torna, st.spettro, st.aiuto, st.risultato, st.video, filmando, JSON.stringify(st.camp), st.campF, st.gioco, nuove.length, freshV.length, st.servono, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth].join();
+  const key = JSON.stringify([st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, st.vivo, st.n, st.esito, st.torna, st.spettro, st.aiuto, st.risultato, st.video, filmando, JSON.stringify(st.camp), st.campF, st.gioco, nuove.length, freshV.length, st.servono, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth]); // vuoto e assente sono cose diverse
   if (key === centerKey) return; centerKey = key;
   const box = $('centro'), els = [];
   const btn = (t, f, cl = '') => { const b = Object.assign(document.createElement('button'), { textContent: t, className: cl, onclick: f }); els.push(b); };

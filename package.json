@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/*.test.js",
-    "e2e": "node test/e2e.cjs lan && node test/e2e.cjs p2p && node test/e2e2.cjs lan && node test/e2e3.cjs p2p && node test/e2e4.cjs lan"
+    "e2e": "node test/e2e.cjs lan && node test/e2e.cjs p2p && node test/e2e2.cjs lan && node test/e2e3.cjs p2p && node test/e2e4.cjs lan && node test/e2e5.cjs p2p"
   },
   "engines": {
     "node": ">=18"

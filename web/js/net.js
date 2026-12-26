@@ -18,6 +18,9 @@ const saveRoom = (r) => { try { sessionStorage.setItem('stecchiti.stanza', JSON.
 const peerOptions = () => ({ debug: 0, ...(window.STECCHITI_PEER || {}) }); // per usare un proprio server PeerJS
 export const cleanCode = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 
+// Canale veloce per i comandi: può perdere pezzi ma non aspetta mai, così un disturbo del Wi-Fi non blocca tutto. Il canale sicuro resta e fa da riserva.
+function veloce(dc, onText) { try { const ch = dc.peerConnection.createDataChannel('comandi', { negotiated: true, id: 77, ordered: false, maxRetransmits: 0 }); if (onText) ch.onmessage = (e) => { if (typeof e.data === 'string') onText(e.data); }; return ch; } catch { return null; } }
+
 let peerLib;
 function loadPeer() {
   peerLib ||= new Promise((ok, no) => {
@@ -80,8 +83,9 @@ export async function createHost(cb) {
       peer.on('open', () => { cb.onStatus('ok'); if (!started) { started = true; ok(); } });
       peer.on('connection', (dc) => {
         const id = n++;
-        dc.on('open', () => { conns.set(id, dc); cb.onOpen(id, { guarda: dc.metadata?.r === 'guarda' }); });
-        dc.on('data', (d) => { let m = d; if (typeof d === 'string') { if (d.length > 8192) return; try { m = JSON.parse(d); } catch { return; } } cb.onMsg(id, m); });
+        const testo = (d) => { if (d.length > 8192) return; let m; try { m = JSON.parse(d); } catch { return; } cb.onMsg(id, m); };
+        dc.on('open', () => { conns.set(id, dc); if (dc.metadata?.r !== 'guarda') veloce(dc, (d) => { if (conns.has(id)) testo(d); }); cb.onOpen(id, { guarda: dc.metadata?.r === 'guarda' }); });
+        dc.on('data', (d) => { if (typeof d === 'string') testo(d); else cb.onMsg(id, d); });
         const bye = () => { if (conns.delete(id)) cb.onClose(id); };
         dc.on('close', bye); dc.on('error', bye);
       });
@@ -105,7 +109,7 @@ export async function createHost(cb) {
 /** Lato telefono: si ricollega da solo. onState: 'collego' | 'dentro' | 'assente' | 'errore'. Con cb.onStream è uno schermo lontano, che riceve anche il video. */
 export function createPad(code, cb) {
   let link = null, alive = 0, stop = false, wait = 500, timer, tries = 0, peer = null, mode = null, gen = 0;
-  const up = (send, close) => { link = { send, close }; rtt = null; alive = performance.now(); wait = 500; tries = 0; cb.onState('dentro'); };
+  const up = (send, close, fast = null) => { link = { send, close, fast }; rtt = null; alive = performance.now(); wait = 500; tries = 0; cb.onState('dentro'); };
   const down = (why) => {
     link = null; if (stop) return;
     tries++; cb.onState(why === 'assente' ? 'assente' : tries > 3 ? 'errore' : 'collego');
@@ -134,7 +138,7 @@ export function createPad(code, cb) {
       p.on('open', () => {
         if (my !== gen) return;
         const dc = p.connect(PREFIX + code, { reliable: true, serialization: 'raw', ...(cb.onStream && { metadata: { r: 'guarda' } }) });
-        dc.on('open', () => { clearTimeout(t); if (my === gen) up((d) => { if (dc.open) dc.send(JSON.stringify(d)); }, () => dc.close()); });
+        dc.on('open', () => { clearTimeout(t); if (my !== gen) return; const ch = cb.onStream ? null : veloce(dc); up((d) => { if (dc.open) dc.send(JSON.stringify(d)); }, () => dc.close(), (d) => { if (ch?.readyState === 'open' && ch.bufferedAmount < 4000) ch.send(JSON.stringify(d)); }); });
         dc.on('data', (d) => { if (my === gen) got(d); });
         dc.on('close', () => end('giù')); dc.on('error', () => end('giù'));
       });
@@ -149,5 +153,5 @@ export function createPad(code, cb) {
   }, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !link && !stop) { clearTimeout(timer); wait = 500; open(); } });
   cb.onState('collego'); open();
-  return { send: (d) => link?.send(d), get up() { return !!link; }, stop() { stop = true; gen++; clearInterval(beat); clearTimeout(timer); link?.close(); peer?.destroy(); } };
+  return { send: (d) => link?.send(d), /** Comandi: su tutti e due i canali, vale il primo che arriva. */ svelto(d) { if (!link) return; try { link.fast?.(d); } catch { /* resta quello sicuro */ } link.send(d); }, get up() { return !!link; }, stop() { stop = true; gen++; clearInterval(beat); clearTimeout(timer); link?.close(); peer?.destroy(); } };
 }

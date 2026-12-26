@@ -28,7 +28,7 @@ Apri http://localhost:3000 sullo schermo grande. Computer e telefoni devono star
 | Faccina, poi Balla, Ridi, Saluta o Dormi | 1, 2, 3, 4 | Provocazione: si interrompe appena ti muovi o ti colpiscono |
 | Pausa | P o Esc | Ferma la partita per tutti; chiunque può riprenderla |
 
-Le armi si raccolgono passandoci sopra. Se il round va per le lunghe suona la campanella e sale l'inchiostro rosso.
+Le armi si raccolgono passandoci sopra. Se il round va per le lunghe suona la campanella e sale l'inchiostro rosso. Tra un round e l'altro si rivedono solo i colpi più belli, e sempre quello che decide la partita.
 
 Dal pulsante in alto a destra sul telefono si aprono le **impostazioni**, in tre schede: Comandi (levetta a sinistra o a destra, sensibilità, grandezza e distanza dei pulsanti), Suoni (suoni, vibrazione, il tuo urlo) e Altro. Da lì si aprono anche **i tuoi record** e si può mettere **l'icona sulla schermata Home** (su iPhone è l'unico modo per giocare a tutto schermo). Toccando il proprio nome in alto, lo schermo grande mostra dov'è il tuo omino. Le tre tacche accanto dicono quanto è veloce il collegamento. Restano salvate su quel telefono.
 
@@ -68,7 +68,7 @@ Oltre ai cappelli ci sono i **vestiti** (scheda «Addosso»), da sbloccare allo 
 
 ## Talenti, fantasmi, imprevisti
 
-- **Talento**: si sceglie sul telefono quando si crea l'omino. Molla (triplo salto), Roccia (30% di vita in più), Testa calda (Furia più veloce), Anguilla (schivate più spesso), Mani lunghe (armi con metà colpi in più).
+- **Talento**: si sceglie sul telefono quando si crea l'omino. Molla (triplo salto), Roccia (più vita), Testa calda (Furia più veloce), Anguilla (schivate più spesso e più lunghe), Mani lunghe (armi con molti più colpi).
 - **Mossa speciale**: una a testa. Gancio (ti porta su e lancia in aria), Scivolata (passa sotto ai colpi e fa lo sgambetto), Capriola (attraversa tutti e ruba un'arma), Piroetta (colpisce intorno e rimanda i proiettili), Schianto (fa tremare il pavimento). Si ricarica in 4,5-6 secondi.
 - **Fantasmi**: nelle Botte chi viene steso vola per l'arena e con Colpisci fa BUU: spinge un po', ma non toglie vita.
 - **Imprevisti**: a metà round salta la luce, scatta l'antincendio, passa il bidello col mocio, arriva la merenda o una verifica.
@@ -119,11 +119,18 @@ Finché l'indirizzo manca, i pulsanti della classifica mondiale restano nascosti
 
 Ogni inchiostro ha un segno (cerchio, triangolo, stella…) accanto al nome, così ci si riconosce anche senza distinguere i colori. Dalle opzioni si possono avere le **scritte grandi**, per la TV lontana.
 
-Il gioco parla italiano o inglese: sceglie da solo in base al browser, e si cambia dalle opzioni (schermo) o dalle impostazioni (telefono). La telecamera si stringe quando chi lotta è vicino; si spegne dalle opzioni, e si ferma da sola sui computer lenti.
+Il gioco parla italiano o inglese: sceglie da solo in base al browser, e si cambia dalle opzioni (schermo) o dalle impostazioni (telefono). La telecamera si stringe quando chi lotta è vicino; si spegne dalle opzioni. Sui computer lenti il gioco abbassa da solo la risoluzione e ferma la telecamera, per restare fluido.
 
 ## Aprire più in fretta
 
 Sul sito il gioco resta salvato sul dispositivo (`web/sw.js`), quindi si apre subito anche con una rete lenta. Una versione nuova si scarica in sottofondo e si usa dalla volta dopo. Per collegare i telefoni dal sito serve comunque internet. `web/sw.js` si rigenera con `node strumenti/sw.mjs` a ogni modifica in `web/`; se manca, `npm test` lo dice.
+
+## Se qualcosa va storto
+
+- Se la scheda del gioco viene nascosta, la partita va in pausa da sola. Finché si gioca lo schermo non si spegne.
+- Se lo schermo grande viene ricaricato a metà partita, i telefoni rientrano da soli e «Riprendi la partita» rimette i punti (entro un quarto d'ora; non vale per le partite tutti insieme).
+- Un errore del programma non ferma il gioco: viene annotato, senza nomi, in «Copia il riepilogo».
+- I comandi del telefono viaggiano su due canali: uno veloce, che non si blocca se il Wi-Fi perde un colpo, e uno sicuro. Vale il primo che arriva. Se il telefono è un po' in ritardo, i tempi di salto, parata e schivata si allargano di poco.
 
 ## Telecronaca e foto ricordo
 
@@ -151,9 +158,9 @@ A ogni push su `main` il workflow `pages.yml` esegue i test e aggiorna il sito.
 
 ## Com'è fatto
 
-- `web/js/sim.js` regole e fisica, senza grafica; `arenas.js` arene; `match.js` round e punteggi; `bot.js` bot; `boss.js` i professori; `anno.js` l'anno scolastico; `diario.js` riepilogo tecnico; `giorno.js` sfida del giorno; `voce.js` urlo; `armi.js` armi disegnate; `video.js`, `spedizione.js` video del KO; `mondiale.js`, `config.js` classifica mondiale; `professori.js` professori inventati; `album.js` figurine; `campionato.js` campionato; `aggiorna.js` copia salvata sul dispositivo; `lingua.js`, `inglese.js` traduzione; `commento.js` frasi della telecronaca; `foto.js` foto ricordo; `replay.js` replay; `pagella.js` voti e titoli; `custom.js` arene disegnate e codici per condividerle; `torneo.js` classifica e tornei; `carriera.js` cappelli da sbloccare
+- `web/js/sim.js` regole e fisica, senza grafica; `arenas.js` arene; `match.js` round e punteggi; `bot.js` bot; `boss.js` i professori; `anno.js` l'anno scolastico; `diario.js` riepilogo tecnico; `giorno.js` sfida del giorno; `voce.js` urlo; `armi.js` armi disegnate; `video.js`, `spedizione.js` video del KO; `mondiale.js`, `config.js` classifica mondiale; `professori.js` professori inventati; `album.js` figurine; `campionato.js` campionato; `aggiorna.js` copia salvata sul dispositivo; `ritmo.js` qualità sui computer lenti; `comandi.js` comandi sui due canali; `lingua.js`, `inglese.js` traduzione; `commento.js` frasi della telecronaca; `foto.js` foto ricordo; `replay.js` replay; `pagella.js` voti e titoli; `custom.js` arene disegnate e codici per condividerle; `torneo.js` classifica e tornei; `carriera.js` cappelli da sbloccare
 - `web/js/render.js`, `stickman.js`, `audio.js`, `music.js` disegno, suoni e musica; `editor.js` editor di arene
 - `web/js/main.js` schermo grande; `guarda.js` schermo lontano; `pad.js` telefono; `padlayout.js` disposizione dei comandi; `net.js` collegamento (WebSocket o WebRTC)
 - `server.js` server locale, riutilizzabile così com'è dentro l'app Mac
 
-Test: `npm test` (regole), `node test/bilancia.mjs armi|mutatori|arene|prof|anno|cattedra|zaino|caratteri [partite] [seme]` (misura l'equilibrio con i bot), `node test/armi.mjs` (quanto vale ogni arma), `node test/suoni.cjs` (quanto è forte ogni suono; le correzioni stanno in `audio.js`), `npm run e2e` (browser veri, richiede Playwright). Un testo nuovo va aggiunto anche in `inglese.js`: `npm test` si lamenta se manca il nome di un'arma, di un'arena o di una sfida.
+Test: `npm test` (regole), `node test/bilancia.mjs armi|mutatori|arene|prof|anno|cattedra|zaino|caratteri [partite] [seme]` (misura l'equilibrio con i bot), `node test/armi.mjs` (quanto vale ogni arma), `node test/caos.mjs [seme] [secondi]` (partite impazzite, per trovare errori), `node test/suoni.cjs` (quanto è forte ogni suono; le correzioni stanno in `audio.js`), `npm run e2e` (browser veri, richiede Playwright). Un testo nuovo va aggiunto anche in `inglese.js`: `npm test` si lamenta se manca il nome di un'arma, di un'arena o di una sfida.

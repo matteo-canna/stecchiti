@@ -4,7 +4,7 @@ const armaDi = (k) => (/^mia\d+$/.test(k) ? 'mia' : k);
 const r1 = (v) => Math.round(v * 10) / 10;
 
 export class Diario {
-  constructor(saved) { this.list = []; try { const a = JSON.parse(saved); if (Array.isArray(a)) this.list = a.filter((m) => m && typeof m === 'object').slice(-MAX); } catch { /* vuoto */ } this.reset(); }
+  constructor(saved, guai) { this.list = []; this.guai = []; try { const g = JSON.parse(guai); if (Array.isArray(g)) this.guai = g.filter((x) => x && typeof x.m === 'string').slice(-8); } catch { /* nessun guaio */ } try { const a = JSON.parse(saved); if (Array.isArray(a)) this.list = a.filter((m) => m && typeof m === 'object').slice(-MAX); } catch { /* vuoto */ } this.reset(); }
   reset() { this.round = []; this.armi = {}; this.ko = { colpo: 0, vuoto: 0, solo: 0 }; this.held = new Map(); this.arene = {}; }
 
   on(e, match) {
@@ -22,14 +22,21 @@ export class Diario {
     this.list = this.list.slice(-MAX); this.reset();
   }
 
+  /** Un errore del programma: messaggio e punto del codice, una volta sola. Ritorna true se è nuovo. */
+  guaio(e, dove, now = new Date()) {
+    const riga = String(e?.stack || '').split('\n').find((r) => /\.m?js/.test(r)) || '', m = `${dove}: ${String(e?.message ?? e).slice(0, 140)} (${riga.replace(/^.*\/([\w.-]+\.m?js:\d+:\d+).*$/, '$1').trim().slice(0, 60)})`, old = this.guai.find((g) => g.m === m);
+    if (old) { old.n++; return false; } this.guai.push({ q: now.toISOString().slice(0, 16), m, n: 1 }); this.guai = this.guai.slice(-8); return true;
+  }
+
   text() {
-    if (!this.list.length) return '';
+    const guai = this.guai.length ? '\nErrori: ' + this.guai.map((g) => `${g.q} ${g.m} x${g.n}`).join('; ') : '';
+    if (!this.list.length) return guai.trim();
     const avg = (a) => (a.length ? r1(a.reduce((x, y) => x + y, 0) / a.length) : 0), out = [`Stecchiti, riepilogo di ${this.list.length} ${this.list.length === 1 ? 'partita' : 'partite'} (${this.list[0].q.slice(0, 10)} / ${this.list.at(-1).q.slice(0, 10)})`];
     for (const m of this.list) out.push(`${m.q} ${m.g}${m.c ? ' ' + m.c : ''} ${m.d}, telefoni ${m.p}, bot ${m.b}, round ${m.r.length} da ${avg(m.r)} s${m.v !== undefined ? (m.v ? ', vinta' : ', persa') : ''}${m.m.length ? ', mutatori ' + m.m.join('+') : ''}, KO ${m.k.colpo} colpi ${m.k.vuoto} spinti ${m.k.solo} da soli, ritardo ${m.n.map(([a, b]) => `${a}/${b}`).join(' ') || '-'} ms, fotogramma ${m.ms} ms`);
     const w = {}; for (const m of this.list) for (const [k, [n, d]] of Object.entries(m.w)) { const a = (w[k] ||= [0, 0]); a[0] += n; a[1] += d; }
     out.push('Armi (raccolte, danno, danno a raccolta): ' + Object.entries(w).sort((a, b) => b[1][1] - a[1][1]).map(([k, [n, d]]) => `${k} ${n} ${d}${n ? ' ' + r1(d / n) : ''}`).join('; '));
     const a = {}; for (const m of this.list) for (const [k, s] of Object.entries(m.a)) (a[k] ||= []).push(s);
     out.push('Arene (secondi a round): ' + Object.entries(a).map(([k, v]) => `${k} ${avg(v)}`).join('; '));
-    return out.join('\n');
+    return out.join('\n') + guai;
   }
 }
