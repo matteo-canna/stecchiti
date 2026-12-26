@@ -96,7 +96,7 @@ test('cappelli: si sbloccano giocando, e ogni partita conta una volta sola', () 
   let r = addMatch(c, { id: 'x', ko: 6, voto: 9 }); assert.deepEqual(r.news.map((i) => HATS[i].id), ['tocco']);
   assert.deepEqual(addMatch(r.career, { id: 'x', ko: 6 }).news, []); assert.equal(addMatch(r.career, { id: 'x', ko: 6 }).career.ko, 6);
   r = addMatch(r.career, { id: 'y', ko: 6 }); assert.deepEqual(r.news.map((i) => HATS[i].id).sort(), ['coniglio', 'pirata']);
-  c = { ...cleanCareer(null), partite: 1e6, ko: 1e6, danni: 1e6, furia: 1e6, parate: 1e6, schivate: 1e6, versi: 1e6, bei: 1e6, tornei: 1e6, prof: 1e6 }; for (let i = 0; i < HATS.length; i++) assert.ok(unlocked(i, c), HATS[i].id + ' si può sbloccare');
+  c = { ...cleanCareer(null), corse: 1e6, contagi: 1e6, mie: 1e6, partite: 1e6, ko: 1e6, danni: 1e6, furia: 1e6, parate: 1e6, schivate: 1e6, versi: 1e6, bei: 1e6, tornei: 1e6, prof: 1e6 }; for (let i = 0; i < HATS.length; i++) assert.ok(unlocked(i, c), HATS[i].id + ' si può sbloccare');
 });
 
 test('arene in un codice: andata e ritorno, anche al massimo; codici rovinati rifiutati', () => {

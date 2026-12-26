@@ -1,6 +1,6 @@
 // Pagella di fine partita: voti e titoli ricavati da quello che ognuno ha combinato.
 import { isMia } from './armi.js';
-export const newStats = () => ({ dmg: 0, bare: 0, taken: 0, parry: 0, falls: 0, alone: 0, dash: 0, jumps: 0, shots: 0, throws: 0, picks: 0, fury: 0, best: 0, heavy: 0, emo: 0, zaini: 0, w: {}, v: {}, arma: 'mani' });
+export const newStats = () => ({ dmg: 0, bare: 0, taken: 0, parry: 0, falls: 0, alone: 0, dash: 0, jumps: 0, shots: 0, throws: 0, picks: 0, fury: 0, best: 0, heavy: 0, emo: 0, zaini: 0, prese: 0, mosse: 0, contagi: 0, corse: 0, w: {}, v: {}, arma: 'mani' });
 
 /** Aggiorna le statistiche con un evento della lotta. `of(slot)` ritorna le statistiche del giocatore. */
 export function record(e, of) {
@@ -21,6 +21,10 @@ export function record(e, of) {
   if (e.type === 'swing' && e.heavy) me.heavy++;
   if (e.type === 'emote') me.emo++;
   if (e.type === 'segna') me.zaini++;
+  if (e.type === 'presa') me.prese++;
+  if (e.type === 'mossa') me.mosse++;
+  if (e.type === 'arrivo' && e.pos === 1) me.corse++;
+  if (e.type === 'contagio' && by) by.contagi++;
 }
 
 // k: valore, min: soglia per meritarlo, unit: quanto vale "tanto". Vince chi si distingue di più.

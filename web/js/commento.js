@@ -6,6 +6,7 @@ import { LINES_EN, ARMI_EN } from './inglese.js';
 
 const ARMI = { spada: 'la spada', mazza: 'la mazza', tridente: 'il tridente', martello: 'il martellone', motosega: 'la motosega', balestra: 'la balestra', laser: 'il laser', lanciafiamme: 'il lanciafiamme', boomerang: 'il boomerang', mine: 'una mina', pistola: 'la pistola', pompa: 'il fucile a pompa', mitra: 'il mitra', bazooka: 'il bazooka', bombe: 'le bombe', mia: 'l’arma fatta in casa', palla: 'il pallone', gomma: 'la gomma', colla: 'la colla' };
 const L = {
+  contagio: ['{b} è contagiato! Tutti alla larga!', '{b} è diventato verde!', '{a} lo attacca a {b}!'], viaContagio: ['Qualcuno ha la febbre. Non fatevi prendere!', 'Tenete le distanze, gira un virus!'], viaCorsa: ['Alla campanella! Senza spingere sulle scale!', 'Chi esce per primo? Di corsa!'], arrivo: ['{a} suona la campanella!', '{a} è fuori, ci vediamo domani!'],
   via: ['Si comincia! Fuori i pugni!', 'Silenzio in aula… e invece no, botte!', 'Tutti in piedi, per ora!', 'Via! Che nessuno copi!', 'Suona la campanella, volano gli schiaffi!'],
   viaCattedra: ['La cattedra è libera. Chi se la prende?', 'Chi sale lassù comanda. Via!'],
   viaProf: ['Attenti: entra {p}!', 'Tutti in piedi, arriva {p}!'],
@@ -60,12 +61,13 @@ export class Commento {
   /** Ritorna { text, pri } (3: si dice comunque) oppure null. */
   on(e, match) {
     const nome = (s) => match.get(s)?.name ?? '', now = match.sim.time;
-    if (e.type === 'go') { this.reset(); const M = match.sfida, p = match.prof?.chi || this.t(match.prof?.name)?.replace(/^The /, 'the ').replace(/^(Il|La) /, (x) => x.toLowerCase()); return this.line(M?.mese && !p ? 'viaAnno' : p ? 'viaProf' : match.gioco === 'zaino' ? 'viaZaino' : match.kingGame ? 'viaCattedra' : 'via', 2, { p, m: this.t(M?.mese), t: this.t(M?.titolo) }); }
+    if (e.type === 'go') { this.reset(); const M = match.sfida, p = match.prof?.chi || this.t(match.prof?.name)?.replace(/^The /, 'the ').replace(/^(Il|La) /, (x) => x.toLowerCase()); return this.line(match.gioco === 'contagio' ? 'viaContagio' : match.gioco === 'corsa' ? 'viaCorsa' : M?.mese && !p ? 'viaAnno' : p ? 'viaProf' : match.gioco === 'zaino' ? 'viaZaino' : match.kingGame ? 'viaCattedra' : 'via', 2, { p, m: this.t(M?.mese), t: this.t(M?.titolo) }); }
     if (['shoot', 'swing'].includes(e.type)) this.arma.set(e.slot, e.weapon);
     if (match.phase !== 'fight') return null;
     switch (e.type) {
       case 'ko': {
         if (e.slot >= 99) return null; // dei nemici parla la fine della sfida
+        if (match.gioco === 'contagio' && match.sim.fighters.find((f) => f.slot === e.slot)?.team === 1) return null; // ne parla il contagio
         const b = nome(e.slot), a = e.by !== null ? nome(e.by) : '';
         if (!a) return this.line(e.cause === 'vuoto' ? 'solo' : 'sfortuna', 2, { b });
         const t = this.ko.get(e.by) ?? -9; this.ko.set(e.by, now);
@@ -76,6 +78,8 @@ export class Commento {
       case 'furyfull': return this.line('furiaPiena', 1, { a: nome(e.slot) });
       case 'fury': return e.res === 'colpito' ? this.line('furia', 3, { a: nome(e.slot), b: nome(e.on) }) : null;
       case 'parry': return this.rng() < 0.4 ? this.line('parata', 0, { a: nome(e.slot) }) : null;
+      case 'contagio': return e.by !== null ? this.line('contagio', 2, { a: nome(e.by), b: nome(e.slot) }) : null;
+      case 'arrivo': return e.pos === 1 ? this.line('arrivo', 3, { a: nome(e.slot) }) : null;
       case 'sudden': return this.line('campanella', 3);
       case 'king': return this.line('re', 1, { a: nome(e.slot) });
       case 'evento': return this.line(e.k, 3);

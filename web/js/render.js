@@ -55,7 +55,7 @@ export class Renderer {
 
   setSim(sim) {
     this.sim = sim; this.W = sim.W; this.H = sim.H; if (this.cv.width) { this.u = this.cv.width / W; this.s = this.cv.width / sim.W; this.sizeBase(); }
-    Object.assign(this.cam, { z: 1, x: sim.W / 2, y: sim.H / 2 }); this.fan = 0; this.th = THEMES[sim.arena.theme];
+    Object.assign(this.cam, { z: 1, x: sim.W / 2, y: sim.H / 2 }); this.driin = 0; this.th = THEMES[sim.arena.theme];
     this.parts = []; this.dolls = []; this.words = []; this.rings = [];
     this.paintBase();
   }
@@ -123,6 +123,13 @@ export class Renderer {
     c.strokeStyle = th.line; c.lineWidth = 3.4; roughRect(c, s.x, s.y, s.w, s.h, rnd); roughRect(c, s.x, s.y, s.w, 22, rnd);
     const y = s.y + 22 + Math.min(70, (s.h - 22) / 2), k = Math.min(1.5, (s.h - 22) / 62), x = s.x + s.w / 2;
     c.fillStyle = '#ffd42e'; c.beginPath(); for (const [i, [a, b]] of [[-34, 16], [-40, -16], [-17, 2], [0, -24], [17, 2], [40, -16], [34, 16]].entries()) c[i ? 'lineTo' : 'moveTo'](x + a * k, y + b * k); c.closePath(); c.fill(); c.stroke();
+  }
+
+  // La campanella d'arrivo, appesa a un nastro rosso; quando qualcuno la tocca suona.
+  paintBell(c, m, dt) {
+    this.driin = Math.max(0, (this.driin || 0) - dt); const th = this.th, a = this.driin ? Math.sin(this.time * 46) * 0.35 : Math.sin(this.time * 2) * 0.05, y = m.y - 148;
+    c.fillStyle = th.red; c.globalAlpha = 0.16; c.fillRect(m.x - 46, y, 92, 148); c.globalAlpha = 1; c.strokeStyle = th.red; c.lineWidth = 5; c.setLineDash([14, 10]); c.beginPath(); c.moveTo(m.x + 46, y); c.lineTo(m.x + 46, m.y); c.stroke(); c.setLineDash([]);
+    c.save(); c.translate(m.x, y + 4); c.rotate(a); c.strokeStyle = th.line; c.lineWidth = 3; c.fillStyle = '#ffd42e'; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 12); c.stroke(); c.beginPath(); c.moveTo(-30, 58); c.quadraticCurveTo(-22, 50, -20, 34); c.quadraticCurveTo(-18, 12, 0, 12); c.quadraticCurveTo(18, 12, 20, 34); c.quadraticCurveTo(22, 50, 30, 58); c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.arc(-a * 30, 64, 7, 0, TAU); c.fillStyle = th.line; c.fill(); c.restore();
   }
 
   // Le piattaforme sottili sono righelli.
@@ -311,6 +318,8 @@ export class Renderer {
         if (e.res !== 'colpito') { word('PARATA!', e.x, e.y - 90, '#0aa3d9', 60); break; }
         this.rings.push({ x: e.x, y: e.y, r: 120, t: 0, life: 0.4, boom: true }); burst(34, e.x, e.y, '#ffd42e', 800, 200, 9); burst(20, e.x, e.y, th.red, 600, 200, 7, 0.5);
         word('SBADABUM!', e.x, e.y - 110, th.red, 104); this.bump(24); break;
+      case 'contagio': word('CONTAGIATO!', e.x, e.y - 40, '#3f8f1d', 62); burst(22, e.x, e.y + 50, '#7ddc3f', 380, 200, 7); break;
+      case 'arrivo': if (e.pos === 1) { word('DRIIIN!', e.x + 60, e.y - 20, th.red, 96); this.driin = 1.6; this.bump(10); } break;
       case 'mossa': word({ gancio: 'GANCIO!', scivolata: 'SCIVOLATA!', capriola: 'CAPRIOLA!', piroetta: 'PIROETTA!', schianto: 'SCHIANTO!' }[e.id], e.x, e.y - 34, col, 38); burst(6, e.x, e.y + 80, th.hatch, 200, 40, 5); break;
       case 'scippo': word('SCIPPO!', e.x, e.y - 60, col, 50); break;
       case 'presa': word('PRESA!', e.x, e.y - 30, col, 84); this.rings.push({ x: e.x, y: e.y + 40, r: 60, t: 0, life: 0.3, star: true }); this.bump(10); break;
@@ -383,6 +392,7 @@ export class Renderer {
     c.lineCap = c.lineJoin = 'round';
     for (const p of sim.allPlats) if (p.flip) this.paintFlip(c, p); else if (p.gone) this.paintGone(c, p); else if (p.crumble) this.paintCracked(c, p); else if (p.move) this.paintPencil(c, p); else this.paintRuler(c, p);
     for (const f of sim.arena.fans || []) this.paintFan(c, f, sim.time);
+    if (sim.meta) this.paintBell(c, sim.meta, dt);
     if (sim.desk) this.paintDesk(c, sim.desk, mulberry(5));
     for (const g of sim.glue) this.paintGlue(c, g);
     if (sim.bags) for (const b of sim.bags) { c.strokeStyle = TEAMS[b.team].color; c.lineWidth = 4; c.setLineDash([10, 8]); c.beginPath(); c.ellipse(b.hx, b.hy, 52, 11, 0, 0, TAU); c.stroke(); c.setLineDash([]); if (b.by === null) drawBag(c, b.x, b.y - (b.t > 0 ? 0 : Math.abs(Math.sin(this.time * 3)) * 6), TEAMS[b.team].color, 1.25); }
@@ -408,7 +418,8 @@ export class Renderer {
       if (f.ghost && pl) { const x = f.px + (f.x - f.px) * alpha, y = f.py + (f.y - f.py) * alpha; c.globalAlpha = 0.62; drawGhost(c, x, y, { color: this.ink(pl), paper: th.paper, hat: pl.hat, art: pl.art, facing: f.facing, time: this.time + f.slot, boo: f.boo > 3.4 }); c.globalAlpha = 1; continue; }
       if (!f.alive || !pl) continue;
       const K = f.K, g = { ...f, weapon: f.weapon?.kind, x: f.px + (f.x - f.px) * alpha, y: f.py + (f.y - f.py) * alpha, cheer: match.phase === 'final' || (match.phase === 'end' && match.isWinner(f.slot) && f.onGround) };
-      const col = this.ink(pl), P = pose(g, this.time), rage = f.fury >= 100;
+      if (f.malato && dt && !this.calm && Math.random() < 0.12) this.parts.push({ x: g.x + (Math.random() - 0.5) * 30, y: g.y - 60 - Math.random() * 40, vx: 0, vy: -50, r: 4 + Math.random() * 3, color: '#7ddc3f', life: 0.6, g: -60 });
+      const col = f.malato ? (th.chalk ? '#a8ea74' : '#4a8f1c') : this.ink(pl), P = pose(g, this.time), rage = f.fury >= 100;
       if (f.charge > 0.12) { const k = Math.min(1, f.charge / CHARGE), j = k >= 1 && !this.calm ? (Math.random() - 0.5) * 4 : 0; for (const q of [P.head, P.neck, P.hip, P.sh]) q[0] += j - f.facing * 5 * k; }
       if (pl.team !== null) { c.fillStyle = TEAMS[pl.team].color; c.globalAlpha = 0.85; c.beginPath(); c.ellipse(g.x, g.y + 3, 32, 7, 0, 0, TAU); c.fill(); c.globalAlpha = 1; }
       c.save(); if (K !== 1) { c.translate(g.x, g.y); c.scale(K, K); c.translate(-g.x, -g.y); }
@@ -434,7 +445,7 @@ export class Renderer {
       const bag = sim.bags?.find((b) => b.by === f.slot); if (bag) drawBag(c, g.x - f.facing * 17, g.y - 34, TEAMS[bag.team].color, 0.95);
       c.restore();
       if (f.foe && f.hp < f.hpMax) { const y = g.y - 128 * K; c.fillStyle = th.paper; c.fillRect(g.x - 27, y - 32, 54, 8); c.fillStyle = th.red; c.fillRect(g.x - 27, y - 32, (54 * f.hp) / f.hpMax, 8); c.strokeStyle = th.line; c.lineWidth = 2; c.strokeRect(g.x - 27, y - 32, 54, 8); }
-      const top = g.y - (pl.hat > 7 ? 134 : pl.hat || pl.art ? 126 : 108) * K; if (!(f.foe && crowded)) names.push({ t: pl.chi ? pl.chi : f.boss || f.foe ? tr(pl.name) : pl.name, x: g.x, y: top, c: col, s: pl.ink });
+      const top = g.y - (pl.hat > 7 ? 134 : pl.hat || pl.art ? 126 : 108) * K; if (!(f.foe && crowded)) names.push({ t: pl.chi ? pl.chi : f.boss || f.foe ? tr(pl.name) : pl.name, x: g.x, y: top, c: f.malato ? this.ink(pl) : col, s: pl.ink });
       if (match.phase === 'count' && !f.boss && !f.foe && pl.type !== 'bot') this.spots.set(f.slot, 0.35);
       const seen = this.spots.get(f.slot); if (seen > 0) { this.spots.set(f.slot, seen - dt); this.arrow(c, g.x, g.y, top - 34, col); }
       if (g.y < 8) { c.fillStyle = col; c.beginPath(); c.moveTo(g.x, 118); c.lineTo(g.x - 14, 140); c.lineTo(g.x + 14, 140); c.fill(); }
@@ -504,7 +515,7 @@ export class Renderer {
   // Inquadratura: abbraccia chi è in gioco, con un po' d'aria; si allarga in fretta e si stringe piano.
   follow(match, sim, dt) {
     const C = this.cam, W = sim.W || this.W, H = sim.H || this.H; let z = 1, x = W / 2, y = H / 2;
-    if (C.on && !this.calm && !this.lite && !sim.lobby && (match.phase === 'fight' || match.phase === 'end')) {
+    if (C.on && !this.calm && !this.lite && !sim.lobby && !sim.meta && (match.phase === 'fight' || match.phase === 'end')) {
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       for (const f of sim.fighters) { if (!f.alive && !(f.ghost && match.get(f.slot)?.type !== 'bot')) continue; const h = (f.BH || 88) + 40; x0 = Math.min(x0, f.x); x1 = Math.max(x1, f.x); y0 = Math.min(y0, f.y - h); y1 = Math.max(y1, f.y); }
       if (x1 >= x0) { const top = match.coop || match.gioco === 'zaino' ? 330 : 230; z = Math.max(1, Math.min(1.5, W / (x1 - x0 + 620), H / (y1 - y0 + top + 170))); x = (x0 + x1) / 2; y = (y0 - top + y1 + 170) / 2; }
@@ -627,6 +638,7 @@ export class Renderer {
   hud(c, match, dt) {
     const list = match.players.filter((p) => p.slot !== match.umano), n = Math.max(1, list.length), gap = n > 4 ? 14 : 24, cw = Math.min(350, (W - 36 - (n - 1) * gap) / n - (n > 4 ? 8 : 0)), x0 = W / 2 - (n * cw + (n - 1) * gap) / 2, slim = cw < 300, king = match.gioco === 'cattedra';
     if (match.coop) this.bossBar(c, match, dt);
+    if (match.gioco === 'contagio' && match.phase === 'fight' && match.sim.time > 0.8) { const S = this.sim, n = S.fighters.filter((q) => q.team === 0).length, t = `Sani: ${n}, ancora ${Math.max(0, Math.ceil(60 - S.time))} secondi`; c.font = `400 40px ${DISPLAY}`; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 10; c.strokeStyle = this.th.paper; c.strokeText(t, W / 2, 158); c.fillStyle = this.th.chalk ? '#a8ea74' : '#3f8f1d'; c.fillText(t, W / 2, 158); c.textAlign = 'left'; }
     if (match.gioco === 'zaino') { const s = match.sim.score; c.textAlign = 'center'; c.lineJoin = 'round'; [0, 1].forEach((t) => { const txt = t ? `${s[1]}  ${TEAMS[1].name}` : `${TEAMS[0].name}  ${s[0]}`; c.textAlign = t ? 'left' : 'right'; c.font = `900 58px ${DISPLAY}`; c.lineWidth = 12; c.strokeStyle = this.th.paper; const x = W / 2 + (t ? 22 : -22); c.strokeText(txt, x, 170); c.fillStyle = TEAMS[t].color; c.fillText(txt, x, 170); }); c.textAlign = 'left'; }
     list.forEach((p, i) => {
       const x = x0 + i * (cw + gap), f = this.sim.fighters.find((g) => g.slot === p.slot), col = this.ink(p), th = this.th;
@@ -634,7 +646,7 @@ export class Renderer {
       c.globalAlpha = f?.alive ? 1 : 0.42;
       c.fillStyle = th.paper; c.beginPath(); c.roundRect(x - 8, 10, cw + 16, 98, 8); c.fill();
       if (p.team !== null) { c.fillStyle = TEAMS[p.team].color; c.fillRect(x - 8, 10, cw + 16, 7); }
-      c.save(); c.translate(x + (slim ? 18 : 26), slim ? 62 : 58); c.scale(slim ? 1 : 1.25, slim ? 1 : 1.25); c.lineWidth = 5; c.strokeStyle = col; c.fillStyle = th.paper; c.beginPath(); c.arc(0, 0, 13.5, 0, TAU); c.fill(); c.stroke();
+      c.save(); c.translate(x + (slim ? 18 : 26), slim ? 62 : 58); c.scale(slim ? 1 : 1.25, slim ? 1 : 1.25); c.lineWidth = 5; c.strokeStyle = col; c.fillStyle = f?.malato ? '#b7ec8c' : th.paper; c.beginPath(); c.arc(0, 0, 13.5, 0, TAU); c.fill(); c.stroke();
       c.lineWidth = 2.6; c.fillStyle = col; c.beginPath();
       if (f?.alive && p.art && !p.art.eyes) { /* faccia disegnata */ } else if (f?.alive) { c.arc(0.4, -1.5, 2.1, 0, TAU); c.arc(8, -1.5, 2.1, 0, TAU); c.fill(); } else { for (const ex of [-5, 5]) { c.moveTo(ex - 3, -4); c.lineTo(ex + 3, 2); c.moveTo(ex + 3, -4); c.lineTo(ex - 3, 2); } c.stroke(); }
       drawHat(c, p.hat, col, th.paper, 1); if (p.art) drawArt(c, p.art, col, 1); c.restore();
@@ -695,7 +707,7 @@ export class Renderer {
       if (n >= 1 && n <= 3) big(String(n), mu.length ? 580 : 470, 190 + k * 60, th.red);
     }
     if (match.phase === 'fight' && match.gioco === 'cattedra' && match.sim.contested) big('Contesa: i secondi vanno a metà', 160, 40, th.red);
-    if (match.phase === 'fight' && match.sim.time < 0.7) big('Botte!', 460, 210, th.red, -0.06);
+    if (match.phase === 'fight' && match.sim.time < 0.7) big({ corsa: 'Via!', contagio: 'Scappate!', palla: 'Palla!' }[match.gioco] || 'Botte!', 460, match.gioco === 'corsa' ? 170 : 210, th.red, -0.06);
     if (match.sim.sudden && match.phase === 'fight') {
       const t = match.sim.time - match.sim.suddenAt;
       if (t < 2.2) big('Suona la campanella! L’inchiostro sale', 310, 66, th.red);
@@ -705,6 +717,7 @@ export class Renderer {
     if (match.phase === 'end' && match.el > 0.8) {
       const p = match.winner !== null && match.get(match.winner);
       if (match.coop) big(match.bossWon ? (match.gioco === 'anno' && match.mese % 10 < 9 ? `${match.sfida.mese} superato!` : match.gioco === 'giorno' ? `${match.punti} punti!` : 'Promossi!') : 'Bocciati!', 330, 170, match.bossWon ? '#0c9f55' : th.red, -0.04);
+      else if (match.vincitori?.size > 1 && match.champion === null) big(`Restano sani in ${match.vincitori.size}!`, 300, 110, '#3f8f1d', -0.03);
       else if (p && match.gioco === 'zaino') big(`Vincono le ${TEAMS[p.team].name}!`, 330, 116, TEAMS[p.team].color, -0.03);
       else if (p && match.gioco === 'cattedra') big(p.team !== null ? `Cattedra alle ${TEAMS[p.team].name}!` : `${p.name} è il re della cattedra!`, 300, 104, p.team !== null ? TEAMS[p.team].color : this.ink(p), -0.03);
       else if (p && p.team !== null) big(match.champion !== null ? `Vincono le ${TEAMS[p.team].name}!` : `Punto alle ${TEAMS[p.team].name}`, 300, 116, TEAMS[p.team].color, -0.03);

@@ -22,7 +22,7 @@ const LEAD = [
   [0, 76], [3, 74], [6, 71], [10, 68], [12, 71], null, [0, 76], [4, 80], [8, 83], [12, 80], null,
 ];
 const BARS = []; { let b = []; for (const n of LEAD) { if (n) b.push(n); else { BARS.push(new Map(b)); b = []; } } }
-const MOODS = {
+export const MOODS = {
   classe: { bpm: 104, drums: 1, lead: 0, vol: 0.55 }, lotta: { bpm: 138, drums: 2, lead: 1, vol: 0.7 },
   allarme: { bpm: 176, drums: 3, lead: 1, vol: 0.8 }, finale: { bpm: 122, drums: 2, lead: 1, vol: 0.7 },
   mate: { bpm: 118, drums: 2, lead: 1, vol: 0.75, loop: 'mate' }, ginna: { bpm: 152, drums: 3, lead: 1, vol: 0.72, loop: 'ginna' }, scienze: { bpm: 126, drums: 2, lead: 1, vol: 0.7, loop: 'scienze' },
@@ -30,18 +30,20 @@ const MOODS = {
 };
 
 export class Music {
-  constructor(sfx) { this.sfx = sfx; this.on = true; this.mood = 'classe'; this.step = 0; this.next = 0; this.soft = false; }
+  constructor(sfx) { this.sfx = sfx; this.on = true; this.mood = 'classe'; this.step = 0; this.next = 0; this.soft = false; this.level = 1; }
+  /** Volume della musica, da 0 a 1 (0,7 è quello di partenza). */
+  setLevel(v) { this.level = (v / 0.7) ** 1.6; }
+  wire() { const c = this.sfx.ctx; this.out = c.createGain(); this.out.gain.value = 0; this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 9000; this.out.connect(this.lp).connect(this.sfx.vol); }
   start() {
     const c = this.sfx.ctx; if (!c || this.out) return;
-    this.out = c.createGain(); this.out.gain.value = 0; this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 9000;
-    this.out.connect(this.lp).connect(this.sfx.vol);
+    this.wire();
     this.next = c.currentTime + 0.1; this.timer = setInterval(() => this.run(), 60);
   }
   /** soft: pausa o replay, la musica si ovatta. */
   set(mood, soft = false) { if (mood !== this.mood && MOODS[mood]) { this.mood = mood; if (mood !== 'allarme') this.step = 0; } this.soft = soft; }
   run() {
     const c = this.sfx.ctx, M = MOODS[this.mood], t = c.currentTime;
-    this.out.gain.setTargetAtTime(this.on ? M.vol * (this.soft ? 0.5 : 1) * 0.42 : 0, t, 0.12);
+    this.out.gain.setTargetAtTime(this.on ? M.vol * (this.soft ? 0.5 : 1) * 0.42 * this.level : 0, t, 0.12);
     this.lp.frequency.setTargetAtTime(this.soft ? 480 : 9000, t, 0.1);
     if (this.next < t - 0.2) this.next = t + 0.05; // scheda rimasta in secondo piano
     if (!this.on || c.state !== 'running') { this.next = t + 0.05; return; }

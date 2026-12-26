@@ -24,6 +24,9 @@ export const HATS = [
   { id: 'tocco', name: 'Laurea', k: 'bei', n: 1, how: 'prendi almeno 9 in pagella' },
   { id: 'alloro', name: 'Alloro', k: 'tornei', n: 1, how: 'vinci un torneo' },
   { id: 'occhiali', name: 'Occhiali', k: 'prof', n: 1, how: 'batti il Professore' },
+  { id: 'casco', name: 'Casco', k: 'corse', n: 3, how: 'arriva primo alla campanella 3 volte' },
+  { id: 'germe', name: 'Germe', k: 'contagi', n: 10, how: 'contagia 10 persone' },
+  { id: 'pittore', name: 'Basco da pittore', k: 'mie', n: 200, how: 'fai 200 danni con le armi disegnate' },
 ];
 // Cose da indossare, disegnate addosso all'omino.
 export const VESTI = [
@@ -34,6 +37,8 @@ export const VESTI = [
   { id: 'mantello', name: 'Mantello', k: 'vinte', n: 5, how: 'vinci 5 partite' },
   { id: 'medaglia', name: 'Medaglia', k: 'mesi', n: 5, how: 'supera 5 mesi di scuola' },
   { id: 'ali', name: 'Ali', k: 'prof', n: 5, how: 'batti 5 professori' },
+  { id: 'portiere', name: 'Guanti da portiere', k: 'prese', n: 5, how: 'fai 5 prese al volo' },
+  { id: 'razzo', name: 'Zaino a razzo', k: 'mosse', n: 40, how: 'usa 40 mosse speciali mentre si lotta' },
 ];
 export const FREE_HATS = HATS.filter((h) => !h.k).length;
 // Provocazioni: solo scena, ma mentre le fai sei scoperto.

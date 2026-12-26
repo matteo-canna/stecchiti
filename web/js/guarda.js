@@ -3,6 +3,7 @@ import { createPad, cleanCode } from './net.js';
 import { INKS } from './looks.js';
 import { segnoSVG } from './stickman.js';
 import { watchPage } from './lingua.js';
+import { avvia } from './aggiorna.js';
 import qrcode from '../vendor/qrcode.mjs';
 
 const $ = (id) => document.getElementById(id), film = $('film'); watchPage();
@@ -43,4 +44,5 @@ $('g-form').onsubmit = (e) => { e.preventDefault(); const c = cleanCode($('g-cod
 let mouseT; addEventListener('pointermove', () => { document.body.classList.add('mouse'); clearTimeout(mouseT); mouseT = setTimeout(() => document.body.classList.remove('mouse'), 2000); });
 function boot() { const c = cleanCode(location.hash.slice(1)); if (c.length >= 4) connect(c); else entra('Guarda da lontano', 'Scrivi il codice che vede chi ospita la partita.', true); }
 addEventListener('hashchange', boot); boot();
+avvia(() => !film.srcObject);
 window.__guarda = { film };

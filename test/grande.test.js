@@ -26,7 +26,7 @@ test('partenze: otto posti distinti, appoggiati e dentro ogni arena, anche ingra
 });
 
 test('ogni gioco e difficoltà arriva in fondo, da 2 a 8 giocatori', () => {
-  for (const gioco of Object.keys(GIOCHI)) for (const mode of Object.keys(MODES)) for (const n of [2, 8]) { const m = play({ gioco, mode, seed: n * 31 }, n); assert.equal(m.phase, 'final', `${gioco} ${mode} ${n}`); assert.equal(m.grades.size, n); }
+  for (const gioco of Object.keys(GIOCHI)) for (const mode of Object.keys(MODES)) for (const n of [gioco === 'contagio' ? 3 : 2, 8]) { const m = play({ gioco, mode, seed: n * 31 }, n); assert.equal(m.phase, 'final', `${gioco} ${mode} ${n}`); assert.equal(m.grades.size, n); }
 });
 
 test('cattedra: comanda chi è lassù da più tempo, ma se è contesa i secondi vanno a metà; chi viene steso ritorna', () => {

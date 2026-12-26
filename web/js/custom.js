@@ -79,7 +79,9 @@ export const PUBLIC_URL = 'https://matteo-canna.github.io/stecchiti/'; // dove s
 
 // --- arene in un codice: tutto il disegno sta nel testo, non serve un server.
 const TH = Object.keys(THEME_NAMES), KINDS = PLATS;
-const sum = (b) => b.reduce((a, v) => (a * 31 + v) % 65521, 7) & 0xffff;
+export const toCode = (b) => btoa(String.fromCharCode(...b)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+export const fromCode = (t) => { try { return [...atob(t.replaceAll('-', '+').replaceAll('_', '/'))].map((c) => c.charCodeAt(0)); } catch { return null; } };
+export const sum = (b) => b.reduce((a, v) => (a * 31 + v) % 65521, 7) & 0xffff;
 export function encodeArena(draft) {
   const d = cleanDraft(draft), g = (v) => v / GRID, name = new TextEncoder().encode(d.name), v2 = d.fans.length || d.wiper || d.desk || d.plats.some((p) => p.kind === 'banco');
   const b = [v2 ? 2 : 1, TH.indexOf(d.theme) | (d.closed ? 8 : 0) | (d.ink ? 16 : 0), name.length, ...name, d.solids.length, d.plats.length, d.spikes.length, d.spinners.length];
@@ -93,13 +95,13 @@ export function encodeArena(draft) {
     b.push(d.wiper ? g(d.wiper.y) : 0, ...(d.desk ? [g(d.desk.x), g(d.desk.y), g(d.desk.w), g(d.desk.h)] : [0]));
   }
   const c = sum(b); b.push(c >> 8, c & 255);
-  return btoa(String.fromCharCode(...b)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+  return toCode(b);
 }
 /** Accetta il codice o un link che lo contiene; null se è rovinato o incompleto. */
 export function decodeArena(text) {
   const t = String(text ?? '').replace(/\s+/g, ''), code = /arena=([\w-]+)/.exec(t)?.[1] ?? t;
   if (!/^[\w-]{20,700}$/.test(code)) return null;
-  let b; try { b = [...atob(code.replaceAll('-', '+').replaceAll('_', '/'))].map((c) => c.charCodeAt(0)); } catch { return null; }
+  let b = fromCode(code); if (!b) return null;
   const c = (b[b.length - 2] << 8) | b[b.length - 1]; b = b.slice(0, -2);
   if (![1, 2].includes(b[0]) || sum(b) !== c) return null;
   let i = 3; const n = () => b[i++] * GRID, some = (k, f) => Array.from({ length: k }, f);

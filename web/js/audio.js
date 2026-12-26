@@ -1,33 +1,36 @@
 // Effetti sonori sintetizzati: nessun file audio da caricare.
 import { suona } from './voce.js';
 
+// Correzione in decibel, perché ogni suono si senta quanto serve (misurati con test/suoni.cjs).
+const DB = { 'fury colpito': -2, explode: -3, slam: -2, 'prof rabbia': -2, buu: -9, zap: -3, 'evento luce': -1, 'hit 40': 4, 'hit 7': 4, ko: 8, contagio: 2, scippo: 2, guardbreak: 5, 'emote dormi': 1, 'emote ridi': 5, king: 4, 'shoot pompa': 6, 'shoot pistola': 7, 'shoot palla': 7, 'shoot mitra': 4, 'shoot balestra': 8, 'shoot laser': 8, 'shoot bazooka': 13, 'shoot bombe': 7, 'shoot mine': 1, 'shoot motosega': 12, 'shoot lanciafiamme': 22, 'shoot boomerang': 21, 'tifo 0': 4, 'tifo 1': 6, blob: 4, pickup: 4, acido: 6, crumble: 8, warn: 5, splash: 10, flip: 8, trasloco: 12, spawn: 6, tornato: 9, preso: 12, empty: 9, mossa: 11, tick: 12, go: 4, jump: 4, 'jump true': 5, piano: 12, charged: 10, block: 16, dash: 15, throw: 19, 'swing spada': 19, swing: 19, crack: 22, thud: 20, spark: 20, land: 22 };
 export class Sfx {
-  constructor() { this.ctx = null; this.on = true; this.last = {}; }
+  constructor() { this.ctx = null; this.on = true; this.last = {}; this.level = 1; this.k = 1; }
   unlock() {
     if (!this.ctx) {
       const C = window.AudioContext || window.webkitAudioContext;
       if (!C) return;
-      this.ctx = new C();
-      this.out = this.ctx.createDynamicsCompressor();
-      this.vol = this.ctx.createGain(); this.vol.gain.value = 0.5;
-      this.out.connect(this.vol).connect(this.ctx.destination);
-      const n = this.ctx.sampleRate, b = this.ctx.createBuffer(1, n, n), d = b.getChannelData(0);
-      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-      this.noiseBuf = b;
+      const c = new C(); this.wire(c, c.destination);
     }
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
   }
+  /** Collega tutto: gli effetti passano da `fx` (il loro volume), la musica entra direttamente in `vol`. */
+  wire(c, dest) {
+    this.ctx = c; this.out = c.createDynamicsCompressor(); this.fx = c.createGain(); this.fx.gain.value = this.level; this.vol = c.createGain(); this.vol.gain.value = 0.5; this.out.connect(this.fx).connect(this.vol).connect(dest);
+    const n = c.sampleRate, b = c.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; this.noiseBuf = b;
+  }
+  /** Volume degli effetti, da 0 a 1 (0,7 è quello di partenza). */
+  setLevel(v) { this.level = (v / 0.7) ** 1.6; if (this.fx) this.fx.gain.value = this.level; }
   noise(dur, freq, q, gain, type = 'bandpass', to = freq) {
     const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.noiseBuf; f.type = type; f.Q.value = q;
     f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + dur);
-    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    g.gain.setValueAtTime(gain * this.k, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     s.connect(f).connect(g).connect(this.out); s.start(t, Math.random() * 0.5, dur + 0.02);
   }
   tone(type, a, b, dur, gain, delay = 0) {
     const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, b), t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.005); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain * this.k, t + 0.005); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g).connect(this.out); o.start(t); o.stop(t + dur + 0.02);
   }
   /** Una copia che suona solo dentro a un file (il video del KO), senza farsi sentire. */
@@ -41,6 +44,7 @@ export class Sfx {
     const now = performance.now();
     if (now - (this.last[e.type] || 0) < 28) return;
     this.last[e.type] = now;
+    const sub = e.type === 'jump' ? e.dbl || '' : e.type === 'hit' ? (e.dmg >= 20 ? 40 : 7) : e.type === 'tifo' ? +!!e.v : e.weapon ? (e.type === 'swing' ? 'spada' : e.weapon) : e.res || e.id || e.k || ''; this.k = 10 ** ((DB[`${e.type} ${sub}`] ?? DB[e.type] ?? 0) / 20);
     switch (e.type) {
       case 'jump': this.tone('triangle', e.dbl ? 330 : 240, e.dbl ? 620 : 470, 0.12, 0.16); break;
       case 'land': this.noise(0.07, 240, 0.8, 0.25, 'lowpass', 90); break;
@@ -77,6 +81,9 @@ export class Sfx {
         if (e.id === 'saluta') { this.tone('triangle', 880, 880, 0.14, 0.2); this.tone('triangle', 660, 660, 0.22, 0.2, 0.17); }
         if (e.id === 'dormi') { this.noise(0.7, 180, 3, 0.7, 'bandpass', 420); this.tone('sine', 700, 1500, 0.35, 0.07, 0.75); }
         break;
+      case 'contagio': this.tone('sawtooth', 180, 90, 0.25, 0.2); this.noise(0.22, 1500, 0.8, 0.4, 'bandpass', 500); this.tone('sawtooth', 240, 70, 0.3, 0.16, 0.2); break;
+      case 'piano': this.tone('triangle', 520 + (e.k || 1) * 110, 700 + (e.k || 1) * 130, 0.12, 0.16); break;
+      case 'arrivo': for (let i = 0; i < (e.pos === 1 ? 7 : 2); i++) this.tone('square', i % 2 ? 1500 : 1750, i % 2 ? 1500 : 1750, 0.07, 0.12, i * 0.08); break;
       case 'mossa': this.noise(0.2, 700, 1.4, 0.3, 'bandpass', 3000); this.tone('square', 330, 880, 0.12, 0.1); break;
       case 'scippo': this.tone('square', 880, 440, 0.12, 0.14); this.tone('square', 660, 1320, 0.1, 0.12, 0.1); break;
       case 'presa': [523, 784, 1047].forEach((n, i) => this.tone('triangle', n, n, 0.12, 0.26, i * 0.06)); break;

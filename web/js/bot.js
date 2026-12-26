@@ -25,8 +25,9 @@ export class Bot {
       const dx = o.x - f.x, dy = o.y - 40 - f.y, d = Math.hypot(dx, dy) || 1; return { x: (dx / d) * 0.6, y: (dy / d) * 0.6, held: d < 110 && f.boo <= 0 && this.rng() < 0.03 ? BTN.ATK : 0 };
     }
     if (!f || !f.alive) return { x: 0, y: 0, held: 0 };
-    if (sim.palla?.on) return this.palla(sim, f, dt, skill);
     this.t -= dt; this.jumpT -= dt; this.block -= dt; this.lastJump -= dt; this.ch -= dt; this.brave -= dt;
+    if (sim.palla?.on) return this.palla(sim, f, dt, skill);
+    if (sim.meta) return this.corsa(sim, f, dt, skill);
     const C = this.c;
     const foes = sim.fighters.filter((o) => o.alive && sim.foes(f, o));
     const furious = f.fury >= 100; let dash = 0;
@@ -35,7 +36,7 @@ export class Bot {
     if (f.emo && fd > 240) return { x: 0, y: 0, held: 0 }; // si gode il momento
     let goal = foe, gd = fd, forWeapon = false;
     for (const p of sim.pickups) {
-      if ((f.weapon || furious) && !ITEMS[p.kind]) continue;
+      if (((f.weapon || furious) && !ITEMS[p.kind]) || f.malato) continue;
       const d = Math.hypot(p.x - f.x, (p.y - f.y) * 1.3);
       if (d < gd * 0.9 * C.loot && p.y > 0) { gd = d; goal = p; forWeapon = true; }
     }
@@ -56,6 +57,11 @@ export class Bot {
     if (this.t <= 0) { this.t = 0.25 + this.rng() * 0.4; this.strafe = this.rng() < 0.5 ? -1 : 1; this.fire = this.rng() < skill * C.aggr; }
 
     let x = 0, y = 0, held = 0;
+    // Mine: ne lascia una sulla strada di chi arriva, poi si allontana e lo aspetta dall'altra parte.
+    if (f.weapon?.kind === 'mine' && foe && !K && !quick && fd < 520) {
+      const free = !sim.mines.some((m) => Math.abs(m.x - f.x) < 130 && Math.abs(m.y - f.y) < 40), away = f.x < foe.x ? -1 : 1; if (free && f.onGround && fd > 60) return { x: 0, y: 0, held: Math.floor(sim.time * 8) % 2 ? BTN.ATK : 0, dash };
+      if (fd < 330 && this.ground(sim, f.x + away * 80, f.y) && !sim.bodyHits(f, f.x + away * 40, f.y)) return { x: away, y: 0, held: 0, dash };
+    }
     const gun = f.weapon && WEAPONS[f.weapon.kind].gun;
     if (goal) {
       const dx = goal.x - f.x, dy = goal.y - f.y;
@@ -98,6 +104,9 @@ export class Bot {
     }
     if (f.onGround && f.vx === 0 && Math.abs(x) > 0.5 && this.jumpT <= 0) this.wantJump(0.5);
     if (this.hold > 0) { held |= BTN.JUMP; this.hold -= dt; }
+
+    // Una mina altrui davanti ai piedi: chi è sveglio la salta.
+    if (f.onGround && x && sim.mines.some((m) => m.arm <= 0 && m.owner !== f.slot && (m.team === null || m.team !== f.team) && Math.abs(m.y - f.y) < 20 && (m.x - f.x) * Math.sign(x) > 20 && (m.x - f.x) * Math.sign(x) < 105) && this.rng() < skill * 0.16) { this.jumpT = 0; this.wantJump(0.3); }
 
     // Scansati se sta per cadere una matita.
     const drop = sim.rain.find((q) => !q.stuck && q.warn < 0.55 && Math.abs(q.x - f.x) < (q.w || 9) + 25);
@@ -143,22 +152,45 @@ export class Bot {
   palla(sim, f, dt, skill) {
     const P = sim.palla, side = f.team ? 1 : -1, foes = sim.fighters.filter((o) => o.alive && sim.foes(f, o)); let x = 0, held = 0, dash = 0;
     const s = sim.shots.find((q) => q.kind === 'palla' && Math.sign(f.x - q.x) === Math.sign(q.vx) && sim.fighters.find((o) => o.slot === q.owner)?.team !== f.team && Math.abs(f.x - q.x) / Math.abs(q.vx || 1) < 0.42);
-    if (s && s.id !== this.seen) { this.seen = s.id; const r = this.rng(); this.react = r < skill * 0.3 * (this.c.guard + 0.4) ? 'presa' : r < 0.45 + skill * 0.5 ? 'salto' : ''; }
+    if (s && s.id !== this.seen) { this.seen = s.id; const r = this.rng(); this.react = r < skill * 0.34 * (this.c.guard + 0.4) ? 'presa' : r < 0.6 + skill * 0.38 ? 'salto' : ''; }
     if (s && this.react === 'presa') { const t = Math.abs(f.x - s.x) / Math.abs(s.vx || 1); f.facing = Math.sign(s.x - f.x) || f.facing; return { x: 0, y: 0, held: t < 0.2 ? BTN.BLOCK : 0 }; }
     if (s && this.react === 'salto') { const t = Math.abs(f.x - s.x) / Math.abs(s.vx || 1); if (t < 0.3) { if (s.y > f.y - 110) { if (f.dashCd <= 0 && this.rng() < 0.45) dash = -Math.sign(s.vx); else { this.jumpT = 0; this.wantJump(0.3); } } this.react = 'fatto'; } }
     if (this.hold > 0) { held |= BTN.JUMP; this.hold -= dt; }
     if (f.weapon) {
       const o = foes.sort((a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x))[0]; if (!o) return { x: 0, y: 0, held };
       const d = Math.hypot(o.x - f.x, o.y - f.y); if (d > 620 + this.slot * 30) { if (f.onGround && Math.abs(f.vx) < 5) this.wantJump(0.3); return { x: -side, y: 0, held, dash }; }
-      const wall = f.x * side > (P.x + side * 620) * side; if (d < 380 && !wall && !(s && this.react)) { x = side; this.wait = Math.max(this.wait ?? 0, 0.25); return { x, y: 0, held, dash }; } // da vicino si è troppo esposti
-      this.wait = (this.wait ?? 0.4) - dt; const fire = this.wait <= 0; if (fire) this.wait = 0.45 + this.rng() * 1.1; const k = fire && this.rng() > skill ? (this.rng() - 0.5) * 0.8 : 0;
+      const wall = f.x * side > (P.x + side * 620) * side; if (!this.presa1) { this.presa1 = true; this.indietro = 0.9; } if (d < 380 && !wall && !(s && this.react) && (this.indietro -= dt) > 0) return { x: side, y: 0, held, dash }; // da vicino si è troppo esposti: un passo indietro, poi si tira
+      this.wait = (this.wait ?? 0.4) - dt; const fire = this.wait <= 0; if (fire) this.wait = 0.8 + this.rng() * 1.4; const k = fire && this.rng() > skill ? (this.rng() - 0.5) * 0.8 : 0;
       return { x: (o.x - f.x) / d, y: (o.y - f.y) / d + k, held: held | (fire ? BTN.ATK : 0), dash };
     }
+    this.presa1 = false;
     const b = sim.pickups.filter((q) => q.kind === 'palla' && (q.x - P.x) * side > -30).sort((p, q) => Math.abs(p.x - f.x) - Math.abs(q.x - f.x))[this.slot % 3 === 2 && sim.pickups.length > 2 ? 1 : 0];
     if (b) { const dx = b.x - f.x; if (Math.abs(dx) > 8) x = Math.sign(dx); if (b.y < f.y - 70 && Math.abs(dx) < 250) this.wantJump(0.4); if (b.y > f.y + 60 && f.plat && Math.abs(dx) < 120) return { x: 0, y: 1, held, dash }; }
     else { const home = P.x + side * 420, dx = home - f.x + Math.sin(sim.time * 2 + this.slot) * 120; x = Math.abs(dx) > 30 ? Math.sign(dx) * 0.8 : 0; }
     if (f.onGround && Math.abs(f.vx) < 5 && Math.abs(x) > 0.5) this.wantJump(0.3); if (f.wall && !f.onGround) this.wantJump(0.25);
     return { x, y: 0, held, dash };
+  }
+
+  // Corsa: va verso il varco del suo piano, salta le matite e aspetta che il compasso sia girato.
+  corsa(sim, f, dt, skill) {
+    const P = sim.piani; let k = 0; while (k < 3 && f.y <= P[k + 1].y + 4) k++;
+    const up = k < 3 && f.y < P[k].y - 60 && Math.abs(f.x - P[k].varco) < 170, to = up ? P[k + 1].da : P[k].varco, dx = to - f.x, dir = Math.sign(dx) || 1; let x = Math.abs(dx) > 14 ? dir : 0, held = 0;
+    this.pigro = (this.pigro ?? 0) - dt; if (this.pigro < -1.5 - skill * 3) this.pigro = this.rng() * (0.75 - skill * 0.6); // ogni tanto si distrae
+    if (up || (k < 3 && Math.abs(dx) < 70)) { this.wantJump(0.28); if (up && f.onGround) x = 0; else if (up && f.y > P[k + 1].y + 60) x *= 0.35; } // sul righello prima salta, poi si sposta
+    else {
+      const edge = (s) => (dir > 0 ? s.x - f.x : f.x - s.x - s.w), over = sim.arena.spikes.find((s) => Math.abs(s.y - P[k].y) < 5 && f.x > s.x - 24 && f.x < s.x + s.w + 24);
+      if (sim.arena.spikes.some((s) => Math.abs(s.y - P[k].y) < 5 && edge(s) > 0 && edge(s) < 40 + this.rng() * 26) && f.onGround) { this.jumpT = 0; this.wantJump(0.2); }
+      if (over && !f.onGround && f.vy > 60 && f.jumps > 0) { this.hold = 0; if (this.up) { this.jumpT = 0; this.wantJump(0.2); this.up = false; } else this.up = true; }
+      const c = sim.spinners.find((s) => Math.abs(s.y - P[k].y + 96) < 5 && (s.x - f.x) * dir > -20 && (s.x - f.x) * dir < 135);
+      if (c && f.onGround) { const d = (c.x - f.x) * dir, a = c.a + c.speed * Math.max(0.1, d / 430), low = Math.sin(a) > -0.55 || Math.sin(a + c.speed * 0.16) > -0.55; if (d > 78 && low && this.rng() < 0.4 + skill * 0.6) x = d < 100 ? -dir * 0.5 : 0; }
+      const h = sim.allPlats.find((p) => (p.flip || p.crumble) && Math.abs(p.y - P[k].y) < 5 && edge(p) > -10 && edge(p) < 60); if (h && (h.gone > 0 || (h.flip && h.wear > 0)) && f.onGround) x = 0;
+      if (f.onGround && x && (Math.abs(f.vx) < 12 || sim.bodyHits(f, f.x + dir * 34, f.y))) { this.jumpT = 0; this.wantJump(0.2); }
+    }
+    if (this.pigro > 0 && f.onGround) x = 0;
+    const o = sim.fighters.find((q) => q.alive && sim.foes(f, q) && (q.x - f.x) * dir > 0 && (q.x - f.x) * dir < 60 && Math.abs(q.y - f.y) < 40); if (o && this.rng() < 0.12 * this.c.aggr) held |= BTN.ATK;
+    if (f.mossa && f.mcd <= 0 && x && f.onGround && ['capriola', 'scivolata'].includes(f.mossa) && Math.abs(dx) > 500 && this.rng() < 0.02) held |= BTN.MOVE;
+    if (this.hold > 0) { held |= BTN.JUMP; this.hold -= dt; }
+    return { x, y: 0, held, dash: 0 };
   }
 
   wantJump(again) { if (this.jumpT > 0) return; this.jumpT = again + this.rng() * 0.25; this.hold = 0.2; this.lastJump = 0.3; }

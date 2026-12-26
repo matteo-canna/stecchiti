@@ -38,10 +38,12 @@ Dal pulsante in alto a destra sul telefono si aprono le **impostazioni**, in tre
 
 - **Botte**: vince il round chi resta in piedi.
 - **Re della cattedra**: conta il tempo passato da soli sopra la cattedra; chi viene steso ritorna. Se lassù ci sono più squadre, comanda chi c'è da più tempo ma i secondi vanno a metà. Ogni tanto la cattedra si sposta. Dopo un minuto il tempo vale doppio, dopo quasi due il triplo.
+- **Contagio** (da 3 giocatori): uno comincia malato, a turno. Chi viene steso si ammala, torna in gioco dall'altra parte e può usare solo le mani. Fa punto l'ultimo sano; dopo un minuto, tutti quelli ancora sani.
+- **Corsa a ostacoli**: quattro piani di compassi, matite e banchi che si ribaltano. Vince il round chi arriva primo alla campanella; chi viene steso riparte dal suo piano.
 - **Ruba lo zaino**: due squadre; si prende lo zaino degli altri e lo si porta dalla propria parte. Se chi ce l'ha viene steso, lo zaino resta a terra per qualche secondo.
 - **Palla avvelenata**: due squadre divise da una linea. Colpisci tira la palla; chi viene colpito esce. Chi la para al momento giusto la prende al volo: esce chi ha tirato e rientra un compagno. Dopo 32 secondi la linea sparisce.
 - **L'anno scolastico**: due anni da dieci mesi, tutte sfide da affrontare insieme: ondate di bulli, cattedre da tenere, zaini da riprendere, fughe dal bidello e professori, nel secondo anno anche due alla volta. Superato un mese si apre il successivo; voti e progressi restano in quel browser. Dopo due bocciature di fila sullo stesso mese si può riprovare con un aiuto: più vite, ma il voto si ferma a 8.
-- **I professori**: gli stessi quattro (matematica, ginnastica, scienze, Preside), da sfidare quando si vuole. Ogni attacco si annuncia; una parata perfetta sul righello, o sulla carica di quello di ginnastica, li stordisce. Chi viene steso torna finché ci sono vite. Con «Lo guida uno di voi» il professore lo fa un giocatore, a turno: levetta per muoversi e quattro mosse sui quattro pulsanti, ognuna con la sua ricarica.
+- **I professori**: gli stessi quattro (matematica, ginnastica, scienze, Preside), da sfidare quando si vuole. Ogni attacco si annuncia; una parata perfetta sul righello, o sulla carica di quello di ginnastica, li stordisce. Chi viene steso torna finché ci sono vite. Con «Lo guida uno di voi» il professore lo fa un giocatore, a turno: levetta per muoversi e quattro mosse sui quattro pulsanti, ognuna con la sua ricarica. Dal telefono si può **creare un professore**: faccia, nome, colore e quattro mosse. Resta nel browser dello schermo grande e con «Condividi» diventa un link.
 - **Sfida del giorno**: ricavata dalla data, quindi uguale per tutti: tipo di sfida, arena, mutatori e professore. Alla fine c'è un punteggio e un risultato da copiare o mandare.
 
 Si gioca fino in otto (dalle regole si possono limitare i posti a 4 o 6): sopra i quattro le arene si allargano da sole. I bot hanno un carattere: c'è chi attacca sempre, chi scappa, chi arraffa le armi e chi para.
@@ -83,13 +85,21 @@ La **classifica** resta salvata in quel browser: un punto per ogni avversario ch
 
 «Copia il riepilogo», nella classifica, copia i numeri delle ultime partite (durata dei round, armi, KO, ritardo dei telefoni; nessun nome): servono a regolare il gioco.
 
+## Campionato
+
+«Altro», «Campionato»: squadre con nome e stemma che restano salvate da una serata all'altra. Ogni telefono sceglie la sua. Quando giocano almeno due squadre, chi vince la partita prende 3 punti e la seconda 1; le partite tutti insieme non contano. Se le squadre presenti sono due, nei giochi a squadre stanno una contro l'altra.
+
+## Album di figurine
+
+Diciotto imprese strane, dal vincere quasi senza vita al farsi stendere mentre si dorme. Le riconosce lo schermo grande e restano sul telefono: Impostazioni, Altro, Album di figurine.
+
 ## Mutatori
 
 Bassa gravità, omini giganti, omini minuscoli, tutto al buio, pavimento bagnato, caffè per tutti, solo mani nude, pugni a molla. «A sorpresa» ne pesca uno diverso a ogni round; «Scelgo io» usa sempre quelli scelti, anche più di uno insieme.
 
 ## Cappelli da sbloccare
 
-Dieci cappelli si sbloccano giocando (partite, KO, schivate, parate, provocazioni, Furia, danni, voto, torneo vinto, Professore battuto). I progressi restano sul telefono; toccando un cappello col lucchetto si legge che cosa manca.
+Tredici cappelli si sbloccano giocando (corse, contagi, danni con le armi disegnate, partite, KO, schivate, parate, provocazioni, Furia, danni, voto, torneo vinto, Professore battuto). I progressi restano sul telefono; toccando un cappello col lucchetto si legge che cosa manca.
 
 ## Da case diverse
 
@@ -110,6 +120,10 @@ Finché l'indirizzo manca, i pulsanti della classifica mondiale restano nascosti
 Ogni inchiostro ha un segno (cerchio, triangolo, stella…) accanto al nome, così ci si riconosce anche senza distinguere i colori. Dalle opzioni si possono avere le **scritte grandi**, per la TV lontana.
 
 Il gioco parla italiano o inglese: sceglie da solo in base al browser, e si cambia dalle opzioni (schermo) o dalle impostazioni (telefono). La telecamera si stringe quando chi lotta è vicino; si spegne dalle opzioni, e si ferma da sola sui computer lenti.
+
+## Aprire più in fretta
+
+Sul sito il gioco resta salvato sul dispositivo (`web/sw.js`), quindi si apre subito anche con una rete lenta. Una versione nuova si scarica in sottofondo e si usa dalla volta dopo. Per collegare i telefoni dal sito serve comunque internet. `web/sw.js` si rigenera con `node strumenti/sw.mjs` a ogni modifica in `web/`; se manca, `npm test` lo dice.
 
 ## Telecronaca e foto ricordo
 
@@ -137,9 +151,9 @@ A ogni push su `main` il workflow `pages.yml` esegue i test e aggiorna il sito.
 
 ## Com'è fatto
 
-- `web/js/sim.js` regole e fisica, senza grafica; `arenas.js` arene; `match.js` round e punteggi; `bot.js` bot; `boss.js` i professori; `anno.js` l'anno scolastico; `diario.js` riepilogo tecnico; `giorno.js` sfida del giorno; `voce.js` urlo; `armi.js` armi disegnate; `video.js`, `spedizione.js` video del KO; `mondiale.js`, `config.js` classifica mondiale; `lingua.js`, `inglese.js` traduzione; `commento.js` frasi della telecronaca; `foto.js` foto ricordo; `replay.js` replay; `pagella.js` voti e titoli; `custom.js` arene disegnate e codici per condividerle; `torneo.js` classifica e tornei; `carriera.js` cappelli da sbloccare
+- `web/js/sim.js` regole e fisica, senza grafica; `arenas.js` arene; `match.js` round e punteggi; `bot.js` bot; `boss.js` i professori; `anno.js` l'anno scolastico; `diario.js` riepilogo tecnico; `giorno.js` sfida del giorno; `voce.js` urlo; `armi.js` armi disegnate; `video.js`, `spedizione.js` video del KO; `mondiale.js`, `config.js` classifica mondiale; `professori.js` professori inventati; `album.js` figurine; `campionato.js` campionato; `aggiorna.js` copia salvata sul dispositivo; `lingua.js`, `inglese.js` traduzione; `commento.js` frasi della telecronaca; `foto.js` foto ricordo; `replay.js` replay; `pagella.js` voti e titoli; `custom.js` arene disegnate e codici per condividerle; `torneo.js` classifica e tornei; `carriera.js` cappelli da sbloccare
 - `web/js/render.js`, `stickman.js`, `audio.js`, `music.js` disegno, suoni e musica; `editor.js` editor di arene
 - `web/js/main.js` schermo grande; `guarda.js` schermo lontano; `pad.js` telefono; `padlayout.js` disposizione dei comandi; `net.js` collegamento (WebSocket o WebRTC)
 - `server.js` server locale, riutilizzabile così com'è dentro l'app Mac
 
-Test: `npm test` (regole), `node test/bilancia.mjs armi|mutatori|arene|prof|anno|cattedra|zaino|caratteri [partite] [seme]` (misura l'equilibrio con i bot), `node test/armi.mjs` (quanto vale ogni arma), `npm run e2e` (browser veri, richiede Playwright). Un testo nuovo va aggiunto anche in `inglese.js`: `npm test` si lamenta se manca il nome di un'arma, di un'arena o di una sfida.
+Test: `npm test` (regole), `node test/bilancia.mjs armi|mutatori|arene|prof|anno|cattedra|zaino|caratteri [partite] [seme]` (misura l'equilibrio con i bot), `node test/armi.mjs` (quanto vale ogni arma), `node test/suoni.cjs` (quanto è forte ogni suono; le correzioni stanno in `audio.js`), `npm run e2e` (browser veri, richiede Playwright). Un testo nuovo va aggiunto anche in `inglese.js`: `npm test` si lamenta se manca il nome di un'arma, di un'arena o di una sfida.

@@ -1,7 +1,7 @@
 // Carriera sul telefono: quello che combini nelle partite sblocca cappelli nuovi.
 import { HATS, VESTI } from './looks.js';
 
-const KEYS = ['partite', 'vinte', 'ko', 'danni', 'furia', 'parate', 'schivate', 'versi', 'bei', 'tornei', 'prof', 'mani', 'zaini', 'mesi'];
+const KEYS = ['partite', 'vinte', 'ko', 'danni', 'furia', 'parate', 'schivate', 'versi', 'bei', 'tornei', 'prof', 'mani', 'zaini', 'mesi', 'prese', 'mosse', 'contagi', 'corse', 'mie'];
 const num = (v) => (Number.isFinite(v) && v > 0 ? Math.min(1e7, Math.round(v)) : 0);
 
 export function cleanCareer(c) {
@@ -23,7 +23,7 @@ export function addMatch(career, f) {
   if (num(f.voto) >= 9) c.bei++;
   c.meglio = Math.max(c.meglio, Math.min(20, num(f.voto * 2))); // in mezzi voti
   for (const k of ['armi', 'vittime']) for (const [n, v] of Object.entries(f[k] && typeof f[k] === 'object' ? f[k] : {})) c[k][n] = num((Object.hasOwn(c[k], n) ? c[k][n] : 0) + num(v));
-  for (const k of ['ko', 'danni', 'furia', 'parate', 'schivate', 'versi', 'mani', 'zaini']) c[k] = num(c[k] + num(f[k]));
+  for (const k of ['ko', 'danni', 'furia', 'parate', 'schivate', 'versi', 'mani', 'zaini', 'prese', 'mosse', 'contagi', 'corse', 'mie']) c[k] = num(c[k] + num(f[k]));
   return { career: cleanCareer(c), news: HATS.map((_, i) => i).filter((i) => !before[i] && unlocked(i, c)), vesti: VESTI.map((_, i) => i).filter((i) => !beforeV[i] && unlocked(i, c, VESTI)) };
 }
 export const unlocked = (i, c, L = HATS) => !!L[i] && (!L[i].k || c[L[i].k] >= L[i].n);

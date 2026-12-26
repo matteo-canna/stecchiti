@@ -83,6 +83,7 @@ export function pose(f, time) {
       h2 = [sx + Math.cos(wAng) * 17, sy + Math.sin(wAng) * 17 + 3];
     }
   }
+  if (f.malato && !a && !f.sp) { h1 = [sx + F * 27, sy - 2 + Math.sin(time * 6) * 3]; h2 = [sx + F * 24, sy + 5 + Math.cos(time * 5) * 3]; } // i contagiati camminano a braccia tese
   if (f.sp?.id === 'scivolata') { f1 = [hx + F * 6, hy + 36]; f2 = [hx - F * 5, hy + 33]; h1 = [sx - F * 16, sy + 18]; h2 = [sx - F * 22, sy + 8]; }
   if (f.sp?.id === 'capriola') { f1 = [hx + F * 17, hy + 8]; f2 = [hx + F * 13, hy + 13]; h1 = [hx + F * 14, hy + 4]; h2 = [hx + F * 10, hy + 9]; }
   if (f.sp?.id === 'piroetta') { h1 = [sx + 31, sy - 3]; h2 = [sx - 31, sy - 3]; f1 = [hx + 5, f.y - 2]; f2 = [hx - 3, f.y]; }
@@ -115,7 +116,7 @@ export function drawBag(ctx, x, y, color, k = 1) {
 }
 
 export function drawPose(ctx, P, { color, paper, hat, art = null, veste = 0, facing, seed = 0, weapon = null, line = 6.2, ko = false, hurt = false, fury = 0 }) {
-  if (veste > 4 && veste !== 7) dressBack(ctx, P, veste, color, facing, seed);
+  if ([5, 6, 8, 10].includes(veste)) dressBack(ctx, P, veste, color, facing, seed);
   const j = (i) => jitter(seed + i * 3.7, 0.8);
   const seg = (ax, ay, bx, by, cx, cy, i) => { ctx.moveTo(ax, ay); ctx.lineTo(bx + j(i), by + j(i + 1)); ctx.lineTo(cx + j(i + 2), cy); };
   ctx.lineCap = ctx.lineJoin = 'round';
@@ -156,7 +157,7 @@ export function drawPose(ctx, P, { color, paper, hat, art = null, veste = 0, fac
   if (weapon && P.wAng !== null && P.hand) drawWeapon(ctx, weapon, P.hand[0], P.hand[1], P.wAng, color, paper);
   ctx.strokeStyle = color; ctx.lineWidth = line;
   ctx.beginPath(); seg(P.sh[0], P.sh[1], ...P.e1, 17); ctx.stroke();
-  if (veste === 4) for (const e of [P.e2, P.e1]) { ctx.beginPath(); ctx.arc(e[2], e[3], 6.8, 0, TAU); ctx.fillStyle = '#e0263a'; ctx.fill(); ctx.lineWidth = 2; ctx.stroke(); }
+  if (veste === 4 || veste === 9) for (const e of [P.e2, P.e1]) { ctx.beginPath(); ctx.arc(e[2], e[3], veste === 9 ? 7.6 : 6.8, 0, TAU); ctx.fillStyle = veste === 9 ? '#ffffff' : '#e0263a'; ctx.fill(); ctx.lineWidth = 2; ctx.stroke(); }
   if (fury) for (const e of [P.e2, P.e1]) { // pugni infuocati
     const r = 9 + Math.sin(fury * 17) * 2; ctx.beginPath();
     for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8 + fury * 3, q = i % 2 ? r : r * 1.75; ctx[i ? 'lineTo' : 'moveTo'](e[2] + Math.cos(a) * q, e[3] + Math.sin(a) * q); }
@@ -169,6 +170,7 @@ function dressBack(ctx, P, v, color, F, seed) {
   const [nx, ny] = P.neck, [hx, hy] = P.hip, wav = Math.sin(seed * 2.1) * 4, drag = clamp(-(P.sp || 0) * 0.055, -26, 26);
   ctx.save(); ctx.lineJoin = ctx.lineCap = 'round'; ctx.strokeStyle = color; ctx.lineWidth = 2.4;
   if (v === 6) { const tx = hx - F * 11 + drag, ty = hy + 20; ctx.fillStyle = '#d3202f'; ctx.beginPath(); ctx.moveTo(nx + F * 5, ny + 1); ctx.lineTo(nx - F * 7, ny + 1); ctx.quadraticCurveTo(nx - F * 15 + drag * 0.4, (ny + ty) / 2, tx - F * 9 + wav, ty); ctx.lineTo(tx + wav * 0.4, ty - 4); ctx.lineTo(tx + F * 10, ty + 1); ctx.quadraticCurveTo(hx, (ny + ty) / 2, nx + F * 5, ny + 1); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  if (v === 10) { const x = (nx + hx) / 2 - F * 11, y = (ny + hy) / 2 + 1; for (const q of [-5, 5]) { ctx.fillStyle = '#c3ccda'; ctx.beginPath(); ctx.roundRect(x + q - 4.5, y - 13, 9, 23, 4); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ff8a1f'; ctx.beginPath(); ctx.moveTo(x + q - 3.5, y + 11); ctx.lineTo(x + q + 3.5, y + 11); ctx.lineTo(x + q, y + 18 + Math.abs(wav) * 1.6); ctx.closePath(); ctx.fill(); } }
   if (v === 5) { const x = (nx + hx) / 2 - F * 10, y = (ny + hy) / 2 + 3; ctx.fillStyle = '#c98a4b'; ctx.beginPath(); ctx.roundRect(x - 9, y - 12, 18, 23, 4); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffd42e'; ctx.fillRect(x - 3, y - 2, 6, 4); ctx.beginPath(); ctx.moveTo(x - 9, y - 1); ctx.lineTo(x + 9, y - 1); ctx.stroke(); }
   if (v === 8) for (const q of [-1, 1]) { const x = nx - F * 3, y = ny + 7, w = 30 + wav; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + q * w * 0.6, y - 26, x + q * w, y - 15 + wav); ctx.lineTo(x + q * w * 0.86, y - 4); ctx.lineTo(x + q * w * 0.7, y - 3); ctx.lineTo(x + q * w * 0.55, y + 7); ctx.lineTo(x + q * w * 0.36, y + 5); ctx.closePath(); ctx.fill(); ctx.stroke(); }
   ctx.restore();
@@ -221,6 +223,9 @@ export function drawHat(ctx, hat, color, paper, facing, seed = 0) {
   if (hat === 15) { poly([[-10, -9], [-10, -17], [10, -17], [10, -9]], '#2b2b36'); poly([[-21, -19], [0, -27], [21, -19], [0, -12]], '#2b2b36'); ctx.strokeStyle = '#ffd42e'; ctx.lineWidth = 2.6; poly([[0, -20], [16, -17], [17, -5 + wav * 0.5]], null, false); }
   if (hat === 16) { ctx.lineWidth = 1.6; ctx.strokeStyle = '#0c5c33'; for (const q of [-1, 1]) for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + q * (0.3 + i * 0.34); ctx.save(); ctx.translate(Math.cos(a) * 16, Math.sin(a) * 16); ctx.rotate(a + q * 0.6 + Math.PI / 2); ctx.beginPath(); ctx.ellipse(0, 0, 6.2, 3.2, 0, 0, TAU); ctx.fillStyle = '#2fa35e'; ctx.fill(); ctx.stroke(); ctx.restore(); } }
   if (hat === 17 || hat === 99) { ctx.lineWidth = 2.6; ctx.fillStyle = hat === 99 ? '#ffffff' : 'rgba(120,200,255,.45)'; for (const q of [-2.5, 8.5]) { ctx.beginPath(); ctx.arc(q, -1.5, 5, 0, TAU); ctx.fill(); ctx.stroke(); } poly([[-7.5, -2], [-14, -4]], null, false); }
+  if (hat === 18) { ctx.beginPath(); ctx.arc(0, -4, 16, Math.PI * 0.98, Math.PI * 2.02); ctx.closePath(); ctx.fillStyle = '#e0263a'; ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; poly([[-6, -19], [-5, -6]], null, false); poly([[5, -19], [6, -6]], null, false); }
+  if (hat === 19) { ctx.lineWidth = 2.4; for (let i = 0; i < 7; i++) { const a = Math.PI + (i * Math.PI) / 6; poly([[Math.cos(a) * 13, -5 + Math.sin(a) * 13], [Math.cos(a) * 24, -5 + Math.sin(a) * 24]], null, false); disc(Math.cos(a) * 25, -5 + Math.sin(a) * 25, 3.6, '#7ddc3f'); ctx.stroke(); } ctx.beginPath(); ctx.arc(0, -5, 14, Math.PI, 0); ctx.closePath(); ctx.fillStyle = '#7ddc3f'; ctx.fill(); ctx.stroke(); }
+  if (hat === 20) { ctx.beginPath(); ctx.ellipse(-3, -14, 19, 8, -0.16, 0, TAU); ctx.fillStyle = '#2b2b36'; ctx.fill(); ctx.stroke(); poly([[-4, -21], [-2, -27]], null, false); }
   if (hat === 99) { // il Professore: pelato, capelli ai lati, baffi e cravatta
     disc(-1.5, -1.5, 1.7, color); disc(9.5, -1.5, 1.7, color);
     ctx.lineWidth = 1.6; for (const [x, y, r] of [[-14, -3, 5], [-15, 4, 4.5], [14, -5, 3.5]]) { disc(x, y, r, '#d9dde6'); ctx.stroke(); }

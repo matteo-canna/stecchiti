@@ -63,6 +63,15 @@
     </div>
   </div>
 </div>
+<div class="foglio" id="p-prof" hidden>
+  <form class="scheda" id="f-prof"><div class="capo"><h1>Crea un professore</h1><button type="button" class="btn" id="pr-no">Lascia stare</button><button class="entra">Mandalo in classe</button></div>
+    <div class="prof"><button type="button" id="pr-faccia" aria-label="Disegna la faccia"><canvas id="pr-cv" width="300" height="300"></canvas><span>Disegna la faccia</span></button>
+      <div><label for="pr-nome">Come si chiama</label><input type="text" id="pr-nome" maxlength="12" autocomplete="off" spellcheck="false" enterkeyhint="done"><div class="scelte" id="pr-inks"></div></div></div>
+    <p>Scegli quattro mosse: <b id="pr-conta">0 di 4</b></p><div class="mosse" id="pr-mosse"></div><p class="nota" id="pr-nota" role="status"></p></form>
+</div>
+<div class="foglio" id="p-album" hidden>
+  <div class="scheda"><div class="capo"><h1>Album</h1><span id="al-n"></span><button class="entra" id="al-ok">Fatto</button></div><p id="al-come" role="status">Tocca una figurina per sapere come si prende.</p><div class="album" id="al-lista"></div></div>
+</div>
 <div class="foglio" id="p-imp" hidden>
   <form class="imp" id="f-imp">
     <div class="capo"><h1>Impostazioni</h1><div class="schede" id="schede" role="group" aria-label="Quali impostazioni"><button type="button" class="linguetta" data-s="comandi">Comandi</button><button type="button" class="linguetta" data-s="suoni">Suoni</button><button type="button" class="linguetta" data-s="altro">Altro</button></div><button class="entra">Fatto</button></div>
@@ -73,7 +82,7 @@
       <label for="i-dist">Distanza tra i pulsanti</label><input type="range" id="i-dist" min="0" max="100" step="5">
     </div>
     <fieldset class="urlo" data-in="suoni"><legend>Il tuo urlo</legend><p id="u-nota">Si sente quando stendi qualcuno.</p><div class="fine"><button type="button" class="btn" id="u-rec">Registra</button><button type="button" class="btn" id="u-play" hidden>Riascolta</button><button type="button" class="btn" id="u-via" hidden>Cancella</button></div></fieldset>
-    <div class="altro" data-in="altro"><button type="button" class="btn" id="b-record">I tuoi record</button><button type="button" class="btn" id="i-icona">Metti l’icona sul telefono</button><button type="button" class="btn" id="i-lang" data-nt>English</button><p id="i-come" role="status"></p></div>
+    <div class="altro" data-in="altro"><button type="button" class="btn" id="b-record">I tuoi record</button><button type="button" class="btn" id="b-album">Album di figurine</button><button type="button" class="btn" id="b-prof">Crea un professore</button><button type="button" class="btn" id="i-icona">Metti l’icona sul telefono</button><button type="button" class="btn" id="i-lang" data-nt>English</button><p id="i-come" role="status"></p></div>
     <div class="prova" data-in="comandi"><canvas id="mini" role="img" aria-label="Anteprima dei comandi"></canvas><p>L’anello è quanto devi spostare il pollice per correre al massimo. <span id="i-rtt"></span></p>
       <div class="fine"><button type="button" class="btn" id="i-reset">Ripristina</button></div></div>
     <div class="spunte" data-in="suoni"><label class="spunta"><input type="checkbox" id="i-suoni"> Suoni sul telefono</label><label class="spunta" id="l-vibe"><input type="checkbox" id="i-vibe"> Vibrazione</label></div>

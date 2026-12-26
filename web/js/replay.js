@@ -29,7 +29,7 @@ export class Replay {
     this.focus = { x: Math.max(0, Math.min(rec.sim.W, rec.ko.x)), y: Math.max(150, Math.min(rec.sim.H - 80, rec.ko.y - 40)) };
     this.view = this.at(0);
   }
-  at(i) { const f = this.frames[i], s = this.sim; return { ...f, arena: s.arena, W: s.W, H: s.H, desk: s.desk, lobby: false, suddenAt: s.suddenAt, plats: f.allPlats.filter((p) => !p.gone), solidAt: (x, y) => s.solidAt(x, y) }; }
+  at(i) { const f = this.frames[i], s = this.sim; return { ...f, arena: s.arena, meta: s.meta, W: s.W, H: s.H, desk: s.desk, lobby: false, suddenAt: s.suddenAt, plats: f.allPlats.filter((p) => !p.gone), solidAt: (x, y) => s.solidAt(x, y) }; }
   // Avanza; `emit` riceve gli eventi dei fotogrammi appena passati. Ritorna false alla fine.
   step(emit) {
     const n = Math.floor(this.t);

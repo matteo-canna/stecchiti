@@ -170,6 +170,41 @@ export const PALLA = {
   ],
 };
 
+// Corsa a ostacoli: quattro piani uno sopra l'altro, collegati da un varco una volta a destra e una a sinistra. In cima c'è la campanella.
+const PIANI = [830, 640, 450, 260], MURI = [{ x: -100, y: -600, w: 140, h: 1700 }, { x: 1560, y: -600, w: 140, h: 1700 }];
+/** ostacoli[piano]: ['punte', x, w] | ['crepa'|'banco', x, w] | ['compasso', x, verso] | ['aria', x, w, verso] | ['blocco', x, h] */
+function percorso(name, theme, hint, ostacoli, more = {}) {
+  const solids = [...MURI], plats = [], spikes = [], spinners = [], fans = [], piani = [];
+  PIANI.forEach((y, k) => {
+    const destra = k % 2 === 0, O = ostacoli[k] || [], buchi = O.filter((o) => ['crepa', 'banco'].includes(o[0])).sort((a, b) => a[1] - b[1]); // da che parte si sale
+    let x = k && !destra ? 40 : k ? 250 : 40; const fine = k && !destra ? 1350 : 1560;
+    for (const [t, bx, bw] of buchi) { solids.push({ x, y, w: bx - x, h: k ? 28 : 300 }); plats.push({ x: bx, y, w: bw, ...(t === 'crepa' ? { crumble: true } : { flip: { every: 4.5, at: 2 + (bx % 5) * 0.5 } }) }); x = bx + bw; }
+    solids.push({ x, y, w: fine - x, h: k ? 28 : 300 });
+    if (k < 3) plats.push({ x: destra ? 1385 : 65, y: y - 92, w: 150 });
+    for (const [t, ox, a, b] of O) {
+      if (t === 'punte') spikes.push({ x: ox, y, w: a }); if (t === 'compasso') spinners.push({ x: ox, y: y - 96, len: 62, speed: a * 2.3 });
+      if (t === 'aria') fans.push({ x: ox, y: y - 150, w: a, h: 150, up: 0, dir: b, on: 1.8, off: 1.8 }); if (t === 'blocco') solids.push({ x: ox, y: y - a, w: 44, h: a });
+    }
+    piani.push({ y, varco: k === 3 ? 130 : destra ? 1455 : 145, da: k === 0 ? 130 : destra ? 170 : 1430 });
+  });
+  piani[1].da = 1310; piani[2].da = 290; piani[3].da = 1310;
+  return { name, theme, hint, solids, plats, spikes, spinners, ...(fans.length && { fans }), inkY: null, closed: { x0: 40, x1: 1560, top: 60 }, piani, meta: { x: 130, y: 260 }, spawns: Array.from({ length: 8 }, (_, i) => [90 + i * 44, 824]), ...more };
+}
+export const CORSA = {
+  facile: [
+    percorso('Scale della scuola', 'quadretti', 'Su fino alla campanella: chi cade riparte dal suo piano', [[['blocco', 620, 44], ['blocco', 1000, 58]], [['punte', 800, 90]], [['crepa', 700, 200]], [['blocco', 760, 50]]]),
+    percorso('Corridoio lungo', 'righe', 'Su fino alla campanella: chi cade riparte dal suo piano', [[['punte', 700, 80]], [['blocco', 500, 50], ['blocco', 950, 50]], [['aria', 600, 400, -1]], [['crepa', 700, 220]]]),
+  ],
+  normale: [
+    percorso('Ultima ora', 'protocollo', 'Occhio ai compassi: passa quando la punta è lontana', [[['blocco', 560, 50], ['punte', 860, 130]], [['compasso', 900, 1], ['crepa', 420, 200]], [['banco', 620, 200], ['punte', 1000, 90]], [['compasso', 800, -1]]]),
+    percorso('Tutti all’uscita', 'millimetrata', 'I banchi si ribaltano: aspetta il momento giusto', [[['aria', 600, 420, -1], ['blocco', 1130, 58]], [['banco', 860, 210], ['punte', 420, 110]], [['compasso', 560, 1], ['compasso', 980, -1]], [['crepa', 620, 260], ['blocco', 1040, 50]]]),
+  ],
+  difficile: [
+    percorso('Percorso di guerra', 'lavagna', 'Compassi, matite e banchi ballerini', [[['punte', 560, 150], ['compasso', 900, 1], ['punte', 1120, 90]], [['banco', 900, 190], ['banco', 520, 190]], [['aria', 420, 520, -1], ['punte', 700, 130], ['compasso', 1080, -1]], [['crepa', 880, 180], ['compasso', 640, 1], ['punte', 380, 90]]]),
+    percorso('Campanella lontana', 'quadretti', 'Il bidello passa al primo piano: tienilo d’occhio', [[['blocco', 640, 58], ['punte', 684, 120], ['compasso', 1080, -1]], [['compasso', 1020, 1], ['crepa', 560, 240]], [['banco', 480, 180], ['banco', 860, 180], ['punte', 1120, 80]], [['aria', 420, 560, 1], ['compasso', 760, -1]]], { wiper: { y: 830, h: 110, w: 80, every: 9, speed: 640 } }),
+  ],
+};
+
 // Modalità difficile: meno appoggi e ostacoli nuovi.
 export const HARD = [
   {

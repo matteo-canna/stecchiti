@@ -38,3 +38,11 @@ export function drawMia(ctx, a, color) {
   for (const t of a.s) { ctx.strokeStyle = ART.colors[t[0]] || color; ctx.beginPath(); ctx.moveTo(t[1], t[2]); if (t.length < 5) ctx.lineTo(t[1] + 0.1, t[2]); for (let i = 3; i < t.length; i += 2) ctx.lineTo(t[i], t[i + 1]); ctx.stroke(); }
   ctx.restore();
 }
+
+// Le armi dei bot, così si vedono cadere anche se nessuno ha ancora disegnato la sua: ombrello, forchetta, pesce, chiave.
+export const ARMI_BOT = [
+  { s: [[1, 26, 60, 170, 60], [5, 150, 60, 158, 30, 185, 18, 215, 30, 228, 60, 150, 60], [1, 26, 60, 14, 72, 24, 82]] },
+  { s: [[1, 26, 60, 175, 60], [1, 175, 60, 178, 34, 226, 34], [1, 175, 60, 228, 60], [1, 175, 60, 178, 86, 226, 86]] },
+  { s: [[7, 40, 60, 90, 36, 160, 32, 205, 60, 160, 88, 90, 84, 40, 60, 16, 40, 18, 80, 40, 60], [1, 180, 52, 182, 54], [7, 110, 45, 120, 60, 110, 75]] },
+  { s: [[4, 26, 60, 190, 60], [4, 150, 60, 150, 84], [4, 176, 60, 176, 90], [4, 190, 60, 196, 40, 216, 36, 230, 52, 226, 74, 208, 82, 194, 74, 190, 60]] },
+];

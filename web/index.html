@@ -19,7 +19,7 @@
         <h2>Che si gioca</h2>
         <div id="gruppi" role="group" aria-label="Come si gioca"></div>
         <div id="giochi" role="group" aria-label="Che si gioca"></div>
-        <div class="dettaglio"><p id="gioco-nota"></p><button class="btn" id="b-mese" hidden></button><div id="profs" role="group" aria-label="Quale professore" hidden></div><button class="btn" id="b-umano" aria-pressed="false" hidden>Lo guida uno di voi, a turno</button></div>
+        <div class="dettaglio"><p id="gioco-nota"></p><button class="btn" id="b-mese" hidden></button><div id="profs" role="group" aria-label="Quale professore" hidden></div><div id="prof-tasti"><button class="btn" id="b-umano" aria-pressed="false" hidden>Lo guida uno di voi, a turno</button><button class="btn" id="b-prof-link" hidden>Condividi</button><button class="btn" id="b-prof-via" hidden>Elimina</button></div></div>
         <fieldset class="modi" id="modi-box"><legend>Difficoltà</legend><div id="modi"></div><p id="modo-nota"></p></fieldset>
       </div>
       <p class="invito" id="invito">Inquadra con il telefono</p>
@@ -33,12 +33,18 @@
         <button class="btn forte" id="b-start">Inizia la partita</button>
       </div>
     </section>
-    <div id="altro" role="group" aria-label="Altro" hidden><button class="btn" id="b-classifica">Classifica</button><button class="btn" id="b-mondo" hidden>Classifica mondiale</button><button class="btn" id="b-arene">Disegna un’arena</button><button class="btn" id="b-lontani" hidden>Giocate da case diverse</button></div>
+    <div id="altro" role="group" aria-label="Altro" hidden><button class="btn" id="b-classifica">Classifica</button><button class="btn" id="b-mondo" hidden>Classifica mondiale</button><button class="btn" id="b-arene">Disegna un’arena</button><button class="btn" id="b-camp">Campionato</button><button class="btn" id="b-lontani" hidden>Giocate da case diverse</button></div>
     <section class="foglietto" id="lontani" role="dialog" aria-label="Giocate da case diverse" hidden>
       <h2>Da case diverse</h2>
       <ol><li>Mandate questo link a chi è lontano: lo apre sul suo computer.</li><li>Vede l’arena in diretta, con i suoni.</li><li>Inquadra il codice con il suo telefono, e gioca con voi.</li></ol>
       <div class="riga"><button class="btn forte" id="lo-copia">Copia il link</button><button class="btn" id="lo-ok">Fatto</button></div>
       <p id="lo-nota" role="status"></p>
+    </section>
+    <section class="foglietto" id="camp" role="dialog" aria-label="Campionato" hidden>
+      <h2>Campionato</h2><p id="ca-testo">Squadre che restano da una serata all’altra. Tre punti a chi vince la partita, uno alla seconda.</p>
+      <div class="colonne"><div><table id="ca-tab"></table><form id="ca-form"><div class="riga"><input type="text" id="ca-nome" maxlength="14" placeholder="Nome della squadra" aria-label="Nome della squadra" autocomplete="off" spellcheck="false"><button class="btn">Aggiungi</button></div></form></div><div><h3>Chi gioca con chi</h3><ul id="ca-chi"></ul></div></div>
+      <p id="ca-nota" role="status"></p>
+      <div class="riga"><button class="btn forte" id="ca-ok">Chiudi</button><button class="btn" id="ca-via">Azzera i punti</button></div>
     </section>
     <section class="foglietto" id="mondo" role="dialog" aria-label="Classifica mondiale" hidden>
       <h2>Classifica mondiale</h2><p id="mo-testo"></p>
@@ -101,6 +107,7 @@
     <section class="foglietto" id="opzioni" role="dialog" aria-label="Opzioni" hidden>
       <h2>Opzioni</h2>
       <div class="due-col"><button class="btn" id="b-mus" aria-pressed="true">Musica sì</button><button class="btn" id="b-snd" aria-pressed="true">Effetti sì</button><button class="btn" id="b-voce" aria-pressed="true">Telecronaca sì</button><button class="btn" id="b-cam" aria-pressed="true">Telecamera sì</button><button class="btn" id="b-grandi" aria-pressed="false">Scritte grandi no</button><button class="btn" id="b-full">Schermo intero</button><button class="btn" id="b-lang" data-nt>English</button></div>
+      <div class="volumi"><label for="v-mus">Volume della musica</label><input type="range" id="v-mus" min="0" max="100" step="5"><label for="v-fx">Volume degli effetti</label><input type="range" id="v-fx" min="0" max="100" step="5"></div>
       <button class="btn forte" id="b-op-ok">Fatto</button>
     </section>
     <section class="foglietto foto" id="foto" role="dialog" aria-label="Foto ricordo" hidden></section>
