@@ -35,7 +35,7 @@ import qrcode from '../vendor/qrcode.mjs';
 
 const $ = (id) => document.getElementById(id);
 watchPage();
-const canvas = $('view'), renderer = new Renderer(canvas), sfx = new Sfx(), music = new Music(sfx);
+const canvas = $('view'), renderer = Object.assign(new Renderer(canvas), { sopra: $('sopra') }), sfx = new Sfx(), music = new Music(sfx);
 const store = { get(k) { try { return localStorage.getItem('stecchiti.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('stecchiti.' + k, v); } catch { /* fa niente */ } } };
 const pads = new Map(); // id connessione -> { slot, seen, last }
 let net = { mode: 'attesa', send() {}, close() {}, call() {} };
@@ -569,5 +569,5 @@ createHost({
   $('codice').textContent = h.code;
   $('indirizzo').textContent = tr(`Oppure scrivi il codice su\n${h.url.replace(/^https?:\/\//, '').replace(/\/(pad\.html)?#.*/, '')}`);
 }).catch(() => { $('indirizzo').textContent = 'Collegamento telefoni non riuscito. Ricarica la pagina.'; });
-avvia(() => match.phase === 'lobby' && !match.players.length && !pads.size && !editor.open);
+avvia(() => match.phase === 'lobby' && !match.players.length && !pads.size && !editor.open, (usa) => { $('b-nuova').hidden = !usa || match.phase !== 'lobby' || editor.open; $('b-nuova').onclick = usa; }); // con qualcuno già dentro si chiede: ricaricando, i telefoni rientrano da soli
 window.__stecchiti = { ritmo, guaio, onMsg, camp, imprese, match, renderer, pads, music, sfx, season, diario, anno, get editor() { return editor; }, get net() { return net; } }; // per i test

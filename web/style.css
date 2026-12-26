@@ -364,3 +364,8 @@ body.corsa .detto { bottom: calc(var(--u) * 8); font-size: calc(var(--u) * 28); 
 .scansione p { position: absolute; top: max(16px, env(safe-area-inset-top)); left: 16px; right: 16px; text-align: center; color: #fff; font: 400 22px/1.2 var(--titolo); } .scansione .btn { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); min-height: 50px; padding: 10px 26px; font-size: 20px; }
 @media (orientation: landscape) { .foglio form.ingresso { max-width: 640px; grid-template-columns: 1fr 1fr; gap: 8px 30px; } .ingresso h1, .ingresso #in-nota, .ingresso .schermo { grid-column: 1 / -1; } .ingresso h1 { font-size: 44px; } .ingresso .inq { align-content: end; } .ingresso .cod { align-self: end; } .scansione p { right: auto; width: 30vw; top: 40%; text-align: left; } .scansione .btn { bottom: auto; right: max(18px, env(safe-area-inset-right)); } }
 .sotto-qr span { white-space: pre-line; line-height: 1.15; }
+/* sopra alla schermata d'attesa: nomi e vita; la nota della difficoltà sta accanto al titolo, così sotto resta posto */
+#sopra { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#b-nuova { position: absolute; left: calc(var(--u) * 84); top: calc(var(--u) * 30); }
+.scelta .modi { position: relative; left: 0; top: 0; } .scelta .modi p { position: absolute; left: calc(var(--u) * 150); top: calc(var(--u) * -30); margin: 0; font-size: calc(var(--u) * 22); white-space: nowrap; }
+.scelta .dettaglio { min-height: calc(var(--u) * 44); }

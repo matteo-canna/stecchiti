@@ -40,7 +40,7 @@ Dal pulsante in alto a destra sul telefono si aprono le **impostazioni**, in tre
 
 ## Prima della partita
 
-Mentre si aspetta ci si può già picchiare: ognuno ha la vita sopra la testa e, a ogni colpo, quanto ha perso. In partita la vita sta solo in alto.
+Mentre si aspetta ci si può già picchiare: ognuno ha la vita sopra il nome e, a ogni colpo, quanto ha perso. In partita la vita sta solo in alto.
 
 ## Che si gioca
 

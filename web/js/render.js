@@ -467,14 +467,13 @@ export class Renderer {
       const bag = sim.bags?.find((b) => b.by === f.slot); if (bag) drawBag(c, g.x - f.facing * 17, g.y - 34, TEAMS[bag.team].color, 0.95);
       c.restore();
       if (f.foe && f.hp < f.hpMax) { const y = g.y - 128 * K; c.fillStyle = th.paper; c.fillRect(g.x - 27, y - 32, 54, 8); c.fillStyle = th.red; c.fillRect(g.x - 27, y - 32, (54 * f.hp) / f.hpMax, 8); c.strokeStyle = th.line; c.lineWidth = 2; c.strokeRect(g.x - 27, y - 32, 54, 8); }
-      if (sim.lobby) this.barraVita(c, f, g.x, g.y - (pl.hat > 7 ? 134 : pl.hat || pl.art ? 126 : 108) * K + 13, dt);
-      const top = (sim.lobby ? -7 : 0) + g.y - (pl.hat > 7 ? 134 : pl.hat || pl.art ? 126 : 108) * K; if (!(f.foe && crowded)) names.push({ t: pl.chi ? pl.chi : f.boss || f.foe ? tr(pl.name) : pl.name, x: g.x, y: top, c: this.ink(pl), s: pl.ink });
+      const top = g.y - (pl.hat > 7 ? 134 : pl.hat || pl.art ? 126 : 108) * K; if (!(f.foe && crowded)) names.push({ t: pl.chi ? pl.chi : f.boss || f.foe ? tr(pl.name) : pl.name, x: g.x, y: top, c: this.ink(pl), s: pl.ink, vita: sim.lobby && !R ? f : null });
       if (match.phase === 'count' && !f.boss && !f.foe && pl.type !== 'bot') this.spots.set(f.slot, 0.35);
       const seen = this.spots.get(f.slot); if (seen > 0) { this.spots.set(f.slot, seen - dt); this.arrow(c, g.x, g.y, top - 34, col); }
       if (g.y < 8) { c.fillStyle = col; c.beginPath(); c.moveTo(g.x, 118); c.lineTo(g.x - 14, 140); c.lineTo(g.x + 14, 140); c.fill(); }
     }
 
-    this.labels(c, names, z);
+    this.labels(this.strato(sim.lobby && !R) || c, names, z, dt);
     if (sim.wetT > 0 && dt && !this.calm) { for (let i = 0; i < 5; i++) this.parts.push({ x: Math.random() * this.W, y: 0, vx: -40, vy: 900, r: 3, color: '#7cc7ff', life: 1.2, g: 300 }); for (const s of sim.arena.solids) if (s.y > 200) { c.fillStyle = '#7cc7ff'; c.globalAlpha = 0.5; c.fillRect(s.x, s.y - 3, s.w, 6); c.globalAlpha = 1; } }
     if ((sim.mut?.has('buio') || sim.darkT > 0) && match.phase !== 'final') this.night(c, sim, match);
     this.paintWiper(c, sim);
@@ -557,15 +556,21 @@ export class Renderer {
   }
 
   // Nomi: se due si pestano, uno sale e una lineetta dice di chi è.
-  labels(c, list, z = 1) {
-    c.nomi = true; const size = ((this.big ? 33 : 25) * Math.min(1.3, this.W / 1600)) / Math.sqrt(z), h = size * 1.02, done = []; c.font = `${size}px ${HAND}`; c.textAlign = 'center';
+  /** Prima della partita nomi e barre della vita stanno su un foglio sopra ai pulsanti, così non li copre niente. */
+  strato(on) {
+    const v = this.sopra; if (!v) return null; if (v.hidden === !!on) v.hidden = !on; if (!on) return null;
+    if (v.width !== this.cv.width || v.height !== this.cv.height) { v.width = this.cv.width; v.height = this.cv.height; } const c = v.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, v.width, v.height); c.setTransform(this.s, 0, 0, this.s, 0, 0); c.lineCap = c.lineJoin = 'round'; return c;
+  }
+
+  labels(c, list, z = 1, dt = 0) {
+    c.nomi = true; const size = ((this.big ? 33 : 25) * Math.min(1.3, this.W / 1600)) / Math.sqrt(z), h = size * 1.02 + (list.some((n) => n.vita) ? 24 : 0), done = []; c.font = `${size}px ${HAND}`; c.textAlign = 'center';
     for (const n of list.sort((a, b) => b.y - a.y)) {
-      n.d = n.s === undefined ? 0 : size * 0.8; n.w = (c.measureText(n.t).width + n.d) / 2 + 5; n.y0 = n.y;
+      n.d = n.s === undefined ? 0 : size * 0.8; n.m = (c.measureText(n.t).width + n.d) / 2 + 5; n.w = Math.max(n.vita ? 58 : 0, n.m); n.y0 = n.y;
       for (let i = 0; i < 12; i++) { const hit = done.find((o) => Math.abs(o.x - n.x) < o.w + n.w && Math.abs(o.y - n.y) < h); if (!hit) break; n.y = hit.y - h; }
       done.push(n);
     }
     for (const n of done) if (n.y0 - n.y > h * 1.2) { c.strokeStyle = n.c; c.lineWidth = 2; c.globalAlpha = 0.6; c.beginPath(); c.moveTo(n.x, n.y + 5); c.lineTo(n.x, n.y0 + 6); c.stroke(); c.globalAlpha = 1; }
-    for (const n of done) { c.globalAlpha = n.a || 1; c.lineWidth = 6; c.strokeStyle = this.th.paper; const x = n.x + n.d / 2; c.strokeText(n.t, x, n.y); c.fillStyle = n.c; c.fillText(n.t, x, n.y); if (n.d) drawSegno(c, n.s, n.x - n.w + 5 + n.d * 0.36, n.y - size * 0.3, size * 0.66, n.c, this.th.paper); c.globalAlpha = 1; }
+    for (const n of done) { c.globalAlpha = n.a || 1; c.lineWidth = 6; c.strokeStyle = this.th.paper; const x = n.x + n.d / 2; c.strokeText(n.t, x, n.y); c.fillStyle = n.c; c.fillText(n.t, x, n.y); if (n.d) drawSegno(c, n.s, n.x - n.m + 5 + n.d * 0.36, n.y - size * 0.3, size * 0.66, n.c, this.th.paper); c.globalAlpha = 1; if (n.vita) this.barraVita(c, n.vita, n.x, n.y - size * 0.86, dt); }
     c.nomi = false;
   }
 
@@ -589,11 +594,11 @@ export class Renderer {
 
   /** Solo prima della partita: la vita sopra la testa. Il pezzo appena perso resta rosso un attimo, con accanto quanto era. */
   barraVita(c, f, x, y, dt) {
-    const th = this.th, w = 82, h = 13, l = x - w / 2, t = y - 12; let v = this.vite.get(f.slot); if (!v) this.vite.set(f.slot, v = { hp: f.hp, scia: f.hp, perso: 0, t: 0 });
+    const th = this.th, w = 100, h = 16, l = x - w / 2, t = y - h - 2; let v = this.vite.get(f.slot); if (!v) this.vite.set(f.slot, v = { hp: f.hp, scia: f.hp, perso: 0, t: 0 });
     if (f.hp > v.hp) Object.assign(v, { scia: f.hp, perso: 0, t: 0 }); else if (f.hp < v.hp - 0.01) { v.perso = (v.t > 0 ? v.perso : 0) + v.hp - f.hp; v.t = 1.3; } v.hp = f.hp; v.t = Math.max(0, v.t - dt); if (v.t < 0.8) v.scia += (f.hp - v.scia) * Math.min(1, dt * 7);
-    const k = (q) => Math.max(0, Math.min(1, q / f.hpMax)) * w; c.save(); c.fillStyle = th.paper; c.fillRect(l, t, w, h); c.fillStyle = th.red; c.fillRect(l, t, k(v.scia), h); c.fillStyle = f.hp > f.hpMax * 0.5 ? '#3fae5a' : f.hp > f.hpMax * 0.25 ? '#ffb01f' : '#ff7a3c'; c.fillRect(l, t, k(f.hp), h);
+    const k = (q) => Math.max(0, Math.min(1, q / f.hpMax)) * w; c.save(); c.fillStyle = th.paper; c.fillRect(l - 5, t - 5, w + 10, h + 9); c.fillStyle = '#d9dfec'; c.fillRect(l, t, w, h); c.fillStyle = th.red; c.fillRect(l, t, k(v.scia), h); c.fillStyle = f.hp > f.hpMax * 0.5 ? '#3fae5a' : f.hp > f.hpMax * 0.25 ? '#ffb01f' : '#ff7a3c'; c.fillRect(l, t, k(f.hp), h);
     c.strokeStyle = th.line; c.lineWidth = 2.4; c.strokeRect(l, t, w, h);
-    if (v.t > 0 && v.perso >= 0.5) { c.globalAlpha = Math.min(1, v.t * 3); c.font = `900 27px ${DISPLAY}`; c.textAlign = 'left'; c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = th.paper; const s = `−${Math.round(v.perso)}`; c.strokeText(s, l + w + 7, t + 15); c.fillStyle = th.red; c.fillText(s, l + w + 7, t + 15); }
+    if (v.t > 0 && v.perso >= 0.5) { c.globalAlpha = Math.min(1, v.t * 3); c.font = `900 27px ${DISPLAY}`; c.textAlign = 'left'; c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = th.paper; const s = `−${Math.round(v.perso)}`; c.strokeText(s, l + w + 9, t + 17); c.fillStyle = th.red; c.fillText(s, l + w + 9, t + 17); }
     c.restore();
   }
 
