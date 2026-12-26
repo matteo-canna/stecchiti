@@ -56,12 +56,25 @@
       <div class="riga"><span id="mo-nome"></span><button class="btn" id="mo-cambia">Cambia nome</button><button class="btn" id="mo-manda">Manda il punteggio</button></div>
       <button class="btn forte" id="mo-ok">Chiudi</button>
     </section>
+    <section class="foglietto" id="armeria" role="dialog" aria-label="Armi e gemme" hidden>
+      <h2>Armi e gemme</h2>
+      <div class="colonne"><div>
+      <fieldset><legend>Quante armi cadono</legend><div data-regola="ritmo"><button class="btn" data-v="0.6">Poche</button><button class="btn" data-v="1">Normali</button><button class="btn" data-v="1.7">Tante</button></div></fieldset>
+      <fieldset><legend>Supereroe per</legend><div data-regola="eroeT"><button class="btn" data-v="5">5 secondi</button><button class="btn" data-v="10">10 secondi</button><button class="btn" data-v="20">20 secondi</button></div></fieldset>
+      <fieldset><legend>Tempo per rompere la gemma</legend><div data-regola="gemmaT"><button class="btn" data-v="10">10 secondi</button><button class="btn" data-v="15">15 secondi</button><button class="btn" data-v="25">25 secondi</button></div></fieldset>
+      <p id="ar-nota"></p>
+      </div><div>
+      <fieldset><legend>Quali armi cadono</legend><div id="ar-armi" role="group" aria-label="Quali armi cadono"></div></fieldset>
+      <button type="button" class="btn" id="ar-tutte">Tutte</button>
+      </div></div>
+      <button class="btn forte" id="ar-ok">Fatto</button>
+    </section>
     <section class="foglietto" id="regole" role="dialog" aria-label="Regole" hidden>
       <h2>Regole</h2>
       <div class="colonne"><div>
       <fieldset id="r-target"><legend>Vince chi arriva a</legend><div data-regola="target"><button class="btn" data-v="3">3 punti</button><button class="btn" data-v="5">5 punti</button><button class="btn" data-v="10">10 punti</button></div></fieldset>
       <fieldset id="r-teams"><legend>Squadre</legend><div data-regola="teams"><button class="btn" data-v="0">Tutti contro tutti</button><button class="btn" data-v="1">Penne contro Matite</button></div></fieldset>
-      <fieldset><legend>Extra</legend><div class="extra"><button type="button" class="btn" data-extra="crazy">Oggetti pazzi</button><button type="button" class="btn" data-extra="eventi">Imprevisti</button><button type="button" class="btn" data-extra="ghosts">Fantasmi</button><button type="button" class="btn" data-extra="gemme">Gemme e supereroi</button><button type="button" class="btn" data-extra="talenti">Talenti</button><button type="button" class="btn" data-extra="speciali">Mosse speciali</button><button type="button" class="btn" data-extra="disegnate">Armi disegnate</button><button type="button" class="btn" data-extra="replays">Replay</button></div></fieldset>
+      <fieldset><legend>Extra</legend><div class="extra"><button type="button" class="btn" data-extra="crazy">Oggetti pazzi</button><button type="button" class="btn" data-extra="eventi">Imprevisti</button><button type="button" class="btn" data-extra="ghosts">Fantasmi</button><button type="button" class="btn" data-extra="gemme">Gemme e supereroi</button><button type="button" class="btn" data-extra="talenti">Talenti</button><button type="button" class="btn" data-extra="speciali">Mosse speciali</button><button type="button" class="btn" data-extra="disegnate">Armi disegnate</button><button type="button" class="btn" data-extra="replays">Replay</button><button type="button" class="btn" data-extra="ripari">Ripari</button><button type="button" class="btn" data-extra="mira">Linea di mira</button><button type="button" class="btn piu" id="b-armeria">Armi e gemme…</button></div></fieldset>
       </div><div>
       <fieldset><legend>Posti in classe</legend><div data-regola="max"><button class="btn" data-v="4">4</button><button class="btn" data-v="6">6</button><button class="btn" data-v="8">8</button></div></fieldset>
       <fieldset id="r-tour"><legend>Torneo</legend><div data-regola="tour"><button class="btn" data-v="0">No</button><button class="btn" data-v="3">3 partite</button><button class="btn" data-v="5">5 partite</button></div></fieldset>

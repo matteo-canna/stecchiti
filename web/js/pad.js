@@ -13,6 +13,8 @@ import { Rimonta, nomeVideo } from './spedizione.js';
 import { FIGURINE, cleanAlbum } from './album.js';
 import { MOSSE_PROF, cleanProf } from './professori.js';
 import { MOSSE_NOMI } from './boss.js';
+import { EROI, EROI_IDS, ARMI_EROI } from './eroi.js';
+import { ABILITA, ARMI_TUE, cleanEroe, setEroe } from './tuoi.js';
 import { drawGemma } from './eroidraw.js';
 import { avvia } from './aggiorna.js';
 import { FOGLIO, cleanArma, colpo, drawMia } from './armi.js';
@@ -28,7 +30,7 @@ try { const s = JSON.parse(store.get('me')); if (s) me = { name: cleanName(s.nam
 
 let net = null, joined = false, wantBack = true, st = null, used = [], linked = false, watching = false, full = false, fresh = [], freshV = []; // watching: nel pubblico; fresh: cappelli appena sbloccati
 let diretto = false, automatico = false, stanza = ''; // diretto: chi ha già il suo omino entra subito; automatico: ultima partita, senza che l'abbia chiesto
-const show = (id) => { for (const p of ['p-codice', 'p-crea', 'p-pubblico', 'p-talento', 'p-record', 'p-disegna', 'p-arma', 'p-prof', 'p-album', 'p-imp', 'p-scan', 'comandi']) $(p).hidden = p !== id; };
+const show = (id) => { for (const p of ['p-codice', 'p-crea', 'p-pubblico', 'p-talento', 'p-record', 'p-disegna', 'p-arma', 'p-prof', 'p-eroi', 'p-mio', 'p-album', 'p-imp', 'p-scan', 'comandi']) $(p).hidden = p !== id; };
 const veil = (t, p = '', b = false) => { $('velo').hidden = !t; $('v-t').textContent = t || ''; $('v-p').textContent = p; $('v-b').hidden = !b; };
 
 // ---------- collegamento
@@ -41,13 +43,13 @@ function connect(code) {
       if (s === 'assente' && automatico) { store.set('ultimo', ''); lascia('L’ultima partita è finita. Entra in una nuova.'); return; }
       if (s === 'assente') veil('Partita non trovata', `Il codice ${code} non risponde. Controlla che il gioco sia aperto sullo schermo grande. Riprovo da solo.`, true);
       if (s === 'errore') veil('Non riesco a collegarmi', 'Metti telefono e computer sulla stessa rete Wi-Fi. Riprovo da solo.', true);
-      if (s === 'dentro') { sentVoice = false; reset(); veil(''); if (watching) net.send({ t: 'guarda' }); else if (joined) rejoin(); else if (wantBack) net.send({ t: 'join', pid, back: true }); else form(); }
+      if (s === 'dentro') { sentVoice = sentEroe = false; reset(); veil(''); if (watching) net.send({ t: 'guarda' }); else if (joined) rejoin(); else if (wantBack) net.send({ t: 'join', pid, back: true }); else form(); }
     },
     onMsg, onRtt: paintSignal,
   });
 }
 const rejoin = () => net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat: me.hat, art: me.art, tal: me.tal, mossa: me.mossa, arma: me.arma, veste: me.veste });
-function form() { if (['p-disegna', 'p-arma', 'p-talento', 'p-prof'].some((k) => !$(k).hidden)) return; joined = false; setOpen = false; show('p-crea'); if (!$('nome').value) $('nome').value = me.name; paintForm(); }
+function form() { if (['p-disegna', 'p-arma', 'p-talento', 'p-prof', 'p-mio'].some((k) => !$(k).hidden)) return; joined = false; setOpen = false; show('p-crea'); if (!$('nome').value) $('nome').value = me.name; paintForm(); }
 
 function onMsg(m) {
   if (m.t === 'ciao' || (m.t === 'stato' && !joined)) { automatico = false; store.set('ultimo', JSON.stringify({ c: stanza, t: Date.now() })); } // lo schermo ha risposto: la stanza c'è davvero
@@ -62,7 +64,7 @@ function onMsg(m) {
     if (setOpen && st?.fase === 'lobby' && m.fase !== 'lobby') closeSettings(); // si comincia!
     st = m; used = (m.used || []).filter((i) => i !== m.ink);
     if (!joined) { joined = true; wantBack = true; if (!editing && !setOpen) { show('comandi'); resizePad(); } }
-    watching = false; sendVoice(); if (m.fase !== 'final' && !$('foto').hidden) { $('foto').hidden = true; $('foto').replaceChildren(); } if (m.fine) endMatch(m.fine);
+    watching = false; sendVoice(); sendEroe(); if (m.fase !== 'final' && !$('foto').hidden) { $('foto').hidden = true; $('foto').replaceChildren(); } if (m.fine) endMatch(m.fine);
     me.ink = m.ink; me.hat = m.hat; me.name = m.nome;
     if (editing && m.fase !== 'lobby') { editing = false; me.art = mine; me.arma = mineArma; me.mossa = mineMossa; me.tal = mineTal; show('comandi'); resizePad(); }
     paintState();
@@ -313,7 +315,7 @@ function paintState() {
   if (!st.mp && mpPrima) usata = performance.now(); mpPrima = st.mp; if (!st.lp && lpPrima) usataL = performance.now(); lpPrima = st.lp; if (!!st.mossa !== !!mossaPrima) { mossaPrima = st.mossa; tasti(); }
   $('t-vita').style.transform = `scaleX(${st.hp / 100})`;
   $('t-vit').textContent = st.vit;
-  $('t-arma').textContent = st.eroe ? `${st.eroe.n} ${st.eroe.t}″` : st.arma ? `${st.armaN} ×${st.colpi}` : 'Mani nude';
+  $('t-arma').textContent = st.eroe ? `${tr(st.eroe.n)}${st.eroe.t ? ` ${st.eroe.t}″` : ''}` : st.arma ? `${st.armaN} ×${st.colpi}` : 'Mani nude';
   $('t-furia').style.transform = `scaleX(${st.furia / 100})`; $('b-furia').classList.toggle('piena', st.furia >= 100);
   $('b-pausa').hidden = !['count', 'fight', 'end', 'replay'].includes(st.fase) || st.pausa !== null;
   $('comandi').classList.toggle('finita', st.fase === 'final');
@@ -322,10 +324,10 @@ function paintState() {
   // Le mosse da provare in classe, finché non le ha fatte tutte una volta.
   const done = st.prova >= LESSONS.length; if (done) store.set('imparato', '1');
   const teach = st.fase === 'lobby' && !st.pronto && (!learned || done), tip = teach ? (done ? 'Le sai tutte!' : `Prova ${st.prova + 1} di ${LESSONS.length}: ${LESSONS[st.prova].text}`)
-    : st.fase === 'fight' && st.mosse ? 'Il professore sei tu! Levetta per muoverti, quattro pulsanti per le mosse' : st.vivo && st.eroe && st.eroe.t > 6 ? `Sei ${st.eroe.n}! ${st.eroe.v ? 'Tieni premuto Salta per volare' : 'Prova i pulsanti nuovi'}` : st.vivo && st.furia >= 100 ? (st.arma ? `Furia: hai ${st.furiaT} secondi! Lancia l’arma e colpisci` : `Furia: hai ${st.furiaT} secondi, colpisci!`) : st.zaino ? 'Hai lo zaino: corri dalla tua parte!' : st.malato ? 'Sei contagiato! Stendi i sani a mani nude' : '';
+    : st.fase === 'fight' && st.mosse ? 'Il professore sei tu! Levetta per muoverti, quattro pulsanti per le mosse' : st.vivo && st.male ? `Maledizione: sei fortissimo ma perdi vita, ancora ${st.male} secondi` : st.vivo && st.eroe?.f ? `Sei ${tr(st.eroe.n)}! ${st.eroe.v ? 'Tieni premuto Salta per volare' : 'Prova i pulsanti nuovi'}` : st.vivo && st.furia >= 100 ? (st.arma ? `Furia: hai ${st.furiaT} secondi! Lancia l’arma e colpisci` : `Furia: hai ${st.furiaT} secondi, colpisci!`) : st.zaino ? 'Hai lo zaino: corri dalla tua parte!' : st.malato ? 'Sei contagiato! Stendi i sani a mani nude' : '';
   const say = st.guida || tip;
   $('prova').hidden = !say || st.pausa !== null; $('prova').textContent = say;
-  const key = JSON.stringify([st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, st.vivo, st.n, st.esito, st.torna, st.spettro, st.aiuto, st.risultato, st.video, filmando, JSON.stringify(st.camp), st.campF, st.gioco, nuove.length, freshV.length, st.servono, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth]); // vuoto e assente sono cose diverse
+  const key = JSON.stringify([st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, !!st.eroe, st.vivo, st.n, st.esito, st.torna, st.spettro, st.aiuto, st.risultato, st.video, filmando, JSON.stringify(st.camp), st.campF, st.gioco, nuove.length, freshV.length, st.servono, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth]); // vuoto e assente sono cose diverse
   if (key === centerKey) return; centerKey = key;
   const box = $('centro'), els = [];
   const btn = (t, f, cl = '') => { const b = Object.assign(document.createElement('button'), { textContent: t, className: cl, onclick: f }); els.push(b); };
@@ -335,7 +337,7 @@ function paintState() {
   else if (st.fase === 'lobby') {
     if (innerHeight > innerWidth) p('Gira il telefono: in orizzontale si gioca più comodi');
     if (st.pronto) { p(st.n < st.servono ? 'Pronto! Serve almeno un altro giocatore' : 'Pronto! Aspetto gli altri'); btn('Aspetta, non ancora', () => net.send({ t: 'pronto', v: false }), 'piano'); }
-    else { btn('Sono pronto', () => net.send({ t: 'pronto', v: true })); btn('Cambia omino', () => { editing = true; $('nome').value = me.name; $('b-entra').textContent = 'Salva'; mine = me.art; mineArma = me.arma; mineMossa = me.mossa; mineTal = me.tal; show('p-crea'); paintForm(); }, 'piano'); team(); if (st.camp === '') btn('Scegli la squadra', () => net.send({ t: 'camp' }), 'piano'); if (st.gioco === 'prof') btn('Crea un professore', apriProf, 'piano'); }
+    else { btn('Sono pronto', () => net.send({ t: 'pronto', v: true })); btn('Cambia omino', () => { editing = true; $('nome').value = me.name; $('b-entra').textContent = 'Salva'; mine = me.art; mineArma = me.arma; mineMossa = me.mossa; mineTal = me.tal; show('p-crea'); paintForm(); }, 'piano'); if (st.eroe) btn('Torna omino', () => net.send({ t: 'prova', v: '' }), 'piano'); else btn('Prova un supereroe', apriEroi, 'piano'); team(); if (st.camp === '') btn('Scegli la squadra', () => net.send({ t: 'camp' }), 'piano'); if (st.gioco === 'prof') btn('Crea un professore', apriProf, 'piano'); }
   } else if (st.fase === 'final') { p(`${st.esito}${st.voto ? ` Il tuo voto: ${st.voto.v}, «${st.voto.t}»` : ''}`); if (fresh.length) p(`${fresh.length > 1 ? 'Nuovi cappelli' : 'Nuovo cappello'}: ${fresh.map((i) => HATS[i].name).join(', ')}. ${fresh.length > 1 ? 'Li' : 'Lo'} trovi in «Cambia omino»`); else if (st.serie) p(st.serie); if (nuove.length) p(`${nuove.length > 1 ? 'Nuove figurine' : 'Nuova figurina'}: ${nuove.map((k) => FIGURINE.find((q) => q.id === k).name).join(', ')}`); if (st.campF) p(`Campionato: ${st.campF}`); if (freshV.length) p(`Nuovo da indossare: ${freshV.map((i) => VESTI[i].name).join(', ')}`); btn(st.ancora || 'Rivincita', () => net.send({ t: 'ancora' })); if (st.aiuto) btn('Riprovate con un aiuto', () => net.send({ t: 'ancora', aiuto: 1 })); if (st.risultato) btn('Manda il risultato', () => share(st.risultato), 'piano'); if (st.video) btn(filmando || 'Video del KO', () => { if (filmando) return; filmando = 'Preparo il video…'; net.send({ t: 'video' }); paintState(); }, 'piano'); btn('Foto ricordo', () => net.send({ t: 'foto' }), 'piano'); btn('Torna in classe', () => net.send({ t: 'classe' }), 'piano'); }
   else if (st.fase === 'replay') { p('Guarda il replay'); btn('Salta il replay', () => net.send({ t: 'salta' }), 'piano'); }
   else if (!st.vivo && st.torna) p('Stecchito! Torni tra un attimo');
@@ -457,6 +459,34 @@ $('f-prof').onsubmit = (e) => {
   $('pr-nome').blur(); store.set('prof', JSON.stringify(prof)); if (st?.fase !== 'lobby') { $('pr-nota').textContent = 'Salvato. Mandalo quando siete in classe.'; return; } net.send({ t: 'prof', d: cleanProf(prof) }); closeSettings();
 };
 $('b-prof').onclick = apriProf;
+
+// ---------- supereroi: provarli in classe e inventarne uno
+let mio = { n: '', i: 7, w: '', q: [], a: null }, sentEroe = false; try { const s = JSON.parse(store.get('eroe')); if (s) mio = { n: cleanName(s.n), i: INKS[s.i] ? s.i : 7, w: ARMI_TUE.includes(s.w) ? s.w : '', q: Array.isArray(s.q) ? s.q.filter((k) => Object.hasOwn(ABILITA, k)).slice(0, 2) : [], a: cleanArt(s.a) }; } catch { /* mai creato */ }
+const mioD = () => cleanEroe({ ...mio, m: mio.q[0], l: mio.q[1] });
+function sendEroe() { if (sentEroe || !linked) return; sentEroe = true; const d = mioD(); if (d) net.send({ t: 'eroe', d }); }
+const ritratto = (cv, id, k = 1.05, y = 132) => { const c = cv.getContext('2d'), a = EROI[id].arma; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); const z = (k * cv.width) / 130; c.setTransform(z, 0, 0, z, cv.width * 0.42, (y * cv.width) / 130); drawPose(c, pose({ ...FERMO, weapon: a || null }, 1), { color: EROI[id].ink, paper: '#fbfdff', hat: 0, facing: 1, seed: 3, weapon: a || null, eroe: id }); };
+function apriEroi() {
+  reset(); sendInput(); setOpen = true; show('p-eroi'); const d = mioD(), box = (id, v, nome, nota) => { const b = Object.assign(document.createElement('button'), { type: 'button', onclick: () => { net.send({ t: 'prova', v }); closeSettings(); } }), cv = Object.assign(document.createElement('canvas'), { width: 220, height: 250 }), t = Object.assign(document.createElement('b'), { textContent: nome }); if (v === 'mio') t.dataset.nt = ''; b.append(cv, t, Object.assign(document.createElement('span'), { textContent: nota })); ritratto(cv, id); return b; };
+  const nuovo = Object.assign(document.createElement('button'), { type: 'button', className: 'nuovo', onclick: apriMio }); nuovo.append(Object.assign(document.createElement('b'), { textContent: d ? 'Cambia il tuo' : 'Crea il tuo' }), Object.assign(document.createElement('span'), { textContent: 'Testa disegnata, arma e due abilità: poi esce dalle gemme' }));
+  $('er-lista').replaceChildren(...(d ? [box(setEroe(99, d), 'mio', d.n, 'Inventato da te')] : []), nuovo, ...EROI_IDS.map((id) => box(id, id, EROI[id].name, EROI[id].note)));
+}
+$('er-ok').onclick = () => closeSettings();
+$('mi-inks').append(...INKS.map((k, i) => { const b = Object.assign(document.createElement('button'), { type: 'button', onclick: () => { mio.i = i; paintMio(); } }); b.setAttribute('aria-label', k.name); b.style.setProperty('--c', k.ink); b.innerHTML = '<span class="macchia"></span>'; return b; }));
+const tasto = (testo, k, f) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: testo, onclick: f }); b.dataset.k = k; return b; };
+$('mi-armi').append(...ARMI_TUE.map((k) => tasto(k ? ARMI_EROI[k].name : 'Pugni forti', k, () => { mio.w = k; paintMio(); })));
+$('mi-mosse').append(...Object.entries(ABILITA).map(([k, [nome]]) => tasto(nome, k, () => { if (mio.q.includes(k)) mio.q = mio.q.filter((q) => q !== k); else if (mio.q.length < 2) mio.q.push(k); else { $('mi-nota').textContent = 'Due bastano: prima togline una.'; return; } paintMio(); })));
+function apriMio() { reset(); sendInput(); setOpen = true; $('mi-nome').value = mio.n; show('p-mio'); paintMio(); }
+function paintMio() {
+  $('mi-nota').textContent = ''; $('mi-conta').textContent = `${mio.q.length} di 2`; for (const b of $('mi-mosse').children) b.setAttribute('aria-pressed', mio.q.includes(b.dataset.k)); for (const b of $('mi-armi').children) b.setAttribute('aria-pressed', mio.w === b.dataset.k); [...$('mi-inks').children].forEach((b, i) => b.setAttribute('aria-pressed', i === mio.i));
+  ritratto($('mi-cv'), setEroe(98, { n: 'x', i: mio.i, w: mio.w, m: 'cosmo.m', l: 'cosmo.l', a: mio.a }), 1, 122);
+}
+const salvaMio = () => { mio.n = cleanName($('mi-nome').value); store.set('eroe', JSON.stringify(mio)); };
+$('mi-faccia').onclick = () => { $('mi-nome').blur(); salvaMio(); apriFaccia({ get: () => mio.a, set: (a) => { mio.a = a; }, ink: () => mio.i, hat: () => 0, back() { show('p-mio'); paintMio(); } }); };
+$('mi-no').onclick = () => { salvaMio(); closeSettings(); }; $('b-mio').onclick = apriMio;
+$('f-mio').onsubmit = (e) => {
+  e.preventDefault(); salvaMio(); if (!mio.n) { $('mi-nota').textContent = 'Scrivi un nome.'; $('mi-nome').focus(); return; } if (mio.q.length < 2) { $('mi-nota').textContent = 'Scegli due abilità.'; return; }
+  $('mi-nome').blur(); sentEroe = false; sendEroe(); closeSettings(); if (st?.fase === 'lobby') net.send({ t: 'prova', v: 'mio' });
+};
 
 // ---------- album di figurine
 function figurina(q, open) {

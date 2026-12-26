@@ -91,12 +91,17 @@ export class Sfx {
       case 'contagio': this.tone('sawtooth', 180, 90, 0.25, 0.2); this.noise(0.22, 1500, 0.8, 0.4, 'bandpass', 500); this.tone('sawtooth', 240, 70, 0.3, 0.16, 0.2); break;
       case 'piano': this.tone('triangle', 520 + (e.k || 1) * 110, 700 + (e.k || 1) * 130, 0.12, 0.16); break;
       case 'arrivo': for (let i = 0; i < (e.pos === 1 ? 7 : 2); i++) this.tone('square', i % 2 ? 1500 : 1750, i % 2 ? 1500 : 1750, 0.07, 0.12, i * 0.08); break;
+      case 'male': this.tone('sawtooth', 90, 45, 0.9, 0.35); this.tone('square', 311, 155, 0.7, 0.12, 0.05); this.noise(0.7, 500, 0.8, 0.5, 'lowpass', 90); break;
+      case 'malefine': [220, 294, 370].forEach((n, i) => this.tone('sine', n, n, 0.2, 0.12, i * 0.08)); break;
+      case 'riparocolpo': this.noise(0.08, 900, 1.2, 0.35, 'bandpass', 350); break;
+      case 'riparorotto': this.noise(0.4, 1500, 0.5, 0.8, 'lowpass', 140); for (let i = 0; i < 4; i++) this.tone('triangle', 260 - i * 40, 120, 0.09, 0.2, i * 0.05); break;
+      case 'porta': this.tone('sine', 300, 1300, 0.22, 0.2); this.tone('sine', 1300, 500, 0.2, 0.14, 0.12); break;
       case 'furyout': this.tone('sawtooth', 500, 90, 0.35, 0.16); break;
       case 'gemma': [880, 1175, 1480, 1760].forEach((n, i) => this.tone('sine', n, n * 1.01, 0.4, 0.14, i * 0.09)); break;
       case 'gemmacolpo': this.tone('triangle', 1500 + Math.random() * 500, 900, 0.12, 0.16); break;
       case 'gemmavia': [1480, 1175, 880].forEach((n, i) => this.tone('sine', n, n * 0.98, 0.25, 0.1, i * 0.1)); break;
       case 'gemmarotta': this.noise(0.5, 5200, 0.8, 0.8, 'highpass', 1500); [2093, 1760, 2637].forEach((n, i) => this.tone('triangle', n, n * 0.5, 0.3, 0.18, i * 0.05)); break;
-      case 'eroe': if (e.secs < 9.9) break; [262, 330, 392, 523, 659, 784].forEach((n, i) => { this.tone('sawtooth', n, n, 0.2, 0.12, i * 0.08); this.tone('square', n * 1.5, n * 1.5, 0.16, 0.06, i * 0.08); }); break;
+      case 'eroe': if (!e.nuovo) break; [262, 330, 392, 523, 659, 784].forEach((n, i) => { this.tone('sawtooth', n, n, 0.2, 0.12, i * 0.08); this.tone('square', n * 1.5, n * 1.5, 0.16, 0.06, i * 0.08); }); break;
       case 'eroefine': [523, 392, 262].forEach((n, i) => this.tone('sawtooth', n, n * 0.96, 0.18, 0.11, i * 0.12)); break;
       case 'potere': this.tone('sawtooth', 220, 660, 0.2, 0.16); this.noise(0.18, 900, 1, 0.25, 'bandpass', 2600); break;
       case 'raggio': if (e.k === 'cometa') { this.noise(0.5, 1800, 0.6, 0.8, 'bandpass', 500); this.tone('sawtooth', 700, 120, 0.45, 0.3); } else this.tone('sawtooth', 1900, 1300, 0.12, 0.14); break;

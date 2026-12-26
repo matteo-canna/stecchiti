@@ -1,6 +1,7 @@
 // Disegno dell'omino: posa procedurale, cappelli, armi. Usato sia dall'arena sia dal telefono.
 import { ART, SEGNI } from './looks.js';
 import { MIE, isMia, drawMia } from './armi.js';
+import { eroeDi } from './eroi.js';
 import { maschera, dietro, davanti, stella, drawPadella, drawCarta } from './eroidraw.js';
 
 const TAU = Math.PI * 2;
@@ -117,6 +118,7 @@ export function drawBag(ctx, x, y, color, k = 1) {
 }
 
 export function drawPose(ctx, P, { color, paper, hat, art = null, veste = 0, facing, seed = 0, weapon = null, line = 6.2, ko = false, hurt = false, fury = 0, eroe = null }) {
+  const tuo = eroe && eroe.startsWith('tuo'); if (tuo) { hat = 0; art = eroeDi(eroe).art || null; }
   if (eroe) { veste = 0; if (eroe === 'montagna') line = 9.5; dietro(ctx, P, eroe, facing, seed); }
   if ([5, 6, 8, 10].includes(veste)) dressBack(ctx, P, veste, color, facing, seed);
   const j = (i) => jitter(seed + i * 3.7, 0.8);
@@ -151,7 +153,7 @@ export function drawPose(ctx, P, { color, paper, hat, art = null, veste = 0, fac
     if (hurt) { ctx.moveTo(ex - 6, -3); ctx.lineTo(ex - 1, -1); ctx.moveTo(ex + 6, -3); ctx.lineTo(ex + 1, -1); ctx.stroke(); }
     else { ctx.arc(ex - 3.6, -1.5, 2.1, 0, TAU); ctx.arc(ex + 4, -1.5, 2.1, 0, TAU); ctx.fill(); }
   }
-  if (eroe) { if (!ko) maschera(ctx, eroe, facing); } else { drawHat(ctx, hat, color, paper, facing, seed); if (art) drawArt(ctx, art, color, facing); }
+  if (eroe && !tuo) { if (!ko) maschera(ctx, eroe, facing); } else { drawHat(ctx, hat, color, paper, facing, seed); if (art) drawArt(ctx, art, color, facing); }
   ctx.restore();
   if (veste) dressFront(ctx, P, veste, color, facing, seed);
   if (eroe) davanti(ctx, P, eroe, color);

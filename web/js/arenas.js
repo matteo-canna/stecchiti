@@ -254,10 +254,20 @@ export const HARD = [
   },
 ];
 
+/** Arene fatte per sparare: più larghe, con torri, passerelle e porte da un lato all'altro. */
+const LARGO = 1.2;
+export const TIRO = {
+  facile: [enlarge({ name: 'Corridoio con le porte', theme: 'millimetrata', hint: 'Entra in una porta: esci dall’altra parte', closed: CLOSED, solids: [...box(780), { x: 500, y: 640, w: 60, h: 140 }, { x: 1040, y: 640, w: 60, h: 140 }], plats: [{ x: 160, y: 620, w: 230 }, { x: 1210, y: 620, w: 230 }, { x: 620, y: 540, w: 360 }, { x: 330, y: 400, w: 220 }, { x: 1050, y: 400, w: 220 }], spikes: [], inkY: null, porte: [[100, 780], [1500, 780]], spawns: [[260, 780], [1340, 780], [680, 780], [920, 780]] }, LARGO)],
+  normale: [
+    enlarge({ name: 'Torri di libri', theme: 'quadretti', hint: 'Dall’alto si mira meglio', solids: [{ x: 90, y: 520, w: 190, h: 480 }, { x: 1320, y: 520, w: 190, h: 480 }, { x: 380, y: 760, w: 840, h: 240 }], plats: [{ x: 300, y: 640, w: 170 }, { x: 1130, y: 640, w: 170 }, { x: 610, y: 600, w: 380 }, { x: 400, y: 450, w: 220 }, { x: 980, y: 450, w: 220 }], spikes: [], inkY: null, spawns: [[180, 520], [1420, 520], [560, 760], [1040, 760]] }, LARGO),
+    enlarge({ name: 'Passerelle', theme: 'righe', hint: 'Entra in una porta: esci dall’altra parte', solids: [{ x: 60, y: 770, w: 620, h: 230 }, { x: 920, y: 770, w: 620, h: 230 }], plats: [{ x: 120, y: 610, w: 460 }, { x: 1020, y: 610, w: 460 }, { x: 460, y: 460, w: 680 }, { x: 140, y: 340, w: 280 }, { x: 1180, y: 340, w: 280 }], spikes: [], inkY: null, porte: [[190, 340], [1410, 340]], spawns: [[220, 770], [1380, 770], [560, 770], [1040, 770]] }, LARGO),
+  ],
+  difficile: [enlarge({ name: 'Due cortili', theme: 'lavagna', hint: 'In mezzo c’è il vuoto: usate le porte', solids: [{ x: 60, y: 700, w: 540, h: 300 }, { x: 1000, y: 700, w: 540, h: 300 }], plats: [{ x: 130, y: 540, w: 230 }, { x: 1240, y: 540, w: 230 }, { x: 700, y: 620, w: 200, move: { dx: 0, dy: 90, period: 5 } }, { x: 620, y: 400, w: 360 }, { x: 400, y: 470, w: 170, crumble: true }, { x: 1030, y: 470, w: 170, crumble: true }], spikes: [], inkY: null, porte: [[120, 700], [1480, 700]], spawns: [[260, 700], [1340, 700], [520, 700], [1080, 700]] }, LARGO)],
+};
 export const MODES = {
-  facile: { name: 'Facile', note: 'Arene chiuse: non si cade fuori', arenas: EASY, suddenAt: 70, skill: 0.35 },
-  normale: { name: 'Normale', note: 'Occhio al vuoto', arenas: ARENAS, suddenAt: 50, skill: 0.6 },
-  difficile: { name: 'Difficile', note: 'Compassi, matite dal cielo, righelli che si spezzano', arenas: HARD, suddenAt: 38, skill: 0.85 },
+  facile: { name: 'Facile', note: 'Arene chiuse: non si cade fuori', arenas: [...EASY, ...TIRO.facile], suddenAt: 70, skill: 0.35 },
+  normale: { name: 'Normale', note: 'Occhio al vuoto', arenas: [...ARENAS, ...TIRO.normale], suddenAt: 50, skill: 0.6 },
+  difficile: { name: 'Difficile', note: 'Compassi, matite dal cielo, righelli che si spezzano', arenas: [...HARD, ...TIRO.difficile], suddenAt: 38, skill: 0.85 },
 };
 
 // Ruba lo zaino: arene simmetriche, gli zaini stanno sulle prime due partenze.
@@ -270,9 +280,9 @@ export function enlarge(a, z) {
   const m = (v) => Math.round(v * z), big = (o) => { const q = { ...o }; for (const k of ['x', 'y', 'w', 'h', 'len']) if (q[k] !== undefined) q[k] = m(q[k]); if (q.spots) q.spots = q.spots.map(m); if (q.move) q.move = { ...q.move, dx: m(q.move.dx), dy: m(q.move.dy) }; return q; };
   const pt = ([x, y]) => [m(x), m(y)];
   return {
-    ...a, size: z, solids: a.solids.map(big), plats: a.plats.map(big), spikes: a.spikes.map(big), spawns: a.spawns.map(pt), inkY: a.inkY === null ? null : m(a.inkY),
+    ...a, size: z * (a.size || 1), solids: a.solids.map(big), plats: a.plats.map(big), spikes: a.spikes.map(big), spawns: a.spawns.map(pt), inkY: a.inkY === null ? null : m(a.inkY),
     ...(a.spinners && { spinners: a.spinners.map(big) }), ...(a.fans && { fans: a.fans.map(big) }), ...(a.wiper && { wiper: big(a.wiper) }), ...(a.prof && { prof: pt(a.prof) }),
-    ...(a.tide && { tide: { ...a.tide, amp: m(a.tide.amp) } }), ...(a.closed && { closed: { x0: m(a.closed.x0), x1: m(a.closed.x1), top: m(a.closed.top) } }),
+    ...(a.porte && { porte: a.porte.map(pt) }), ...(a.tide && { tide: { ...a.tide, amp: m(a.tide.amp) } }), ...(a.closed && { closed: { x0: m(a.closed.x0), x1: m(a.closed.x1), top: m(a.closed.top) } }),
   };
 }
 

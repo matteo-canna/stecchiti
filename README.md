@@ -49,6 +49,7 @@ Mentre si aspetta ci si può già picchiare: ognuno ha la vita sopra il nome e, 
 - **Botte**: vince il round chi resta in piedi.
 - **Re della cattedra**: conta il tempo passato da soli sopra la cattedra; chi viene steso ritorna. Se lassù ci sono più squadre, comanda chi c'è da più tempo ma i secondi vanno a metà. Ogni tanto la cattedra si sposta. Dopo un minuto il tempo vale doppio, dopo quasi due il triplo.
 - **Contagio** (da 3 giocatori): uno comincia malato, a turno. Chi viene steso si ammala, torna in gioco dall'altra parte e può usare solo le mani. Fa punto l'ultimo sano; dopo un minuto, tutti quelli ancora sani.
+- **Caccia all'eroe** (da 3 giocatori): a turno uno è un supereroe per tutto il round, con più vita quanti più sono gli altri, che devono stenderlo insieme. Se resiste 60 secondi o li stende tutti vince lui, e vale due punti. Chi ha inventato un supereroe fa il suo.
 - **Corsa a ostacoli**: quattro piani di compassi, matite e banchi che si ribaltano. Vince il round chi arriva primo alla campanella; chi viene steso riparte dal suo piano.
 - **Ruba lo zaino**: due squadre; si prende lo zaino degli altri e lo si porta dalla propria parte. Se chi ce l'ha viene steso, lo zaino resta a terra per qualche secondo.
 - **Palla avvelenata**: due squadre divise da una linea. Colpisci tira la palla; chi viene colpito esce. Chi la para al momento giusto la prende al volo: esce chi ha tirato e rientra un compagno. Dopo 32 secondi la linea sparisce.
@@ -72,11 +73,19 @@ Per terra arrivano soprattutto armi da lontano: ne cade sempre una almeno ogni d
 
 Ogni giocatore ha una barra che si riempie con il danno che fa (servono 140 punti) e resta carica da un round all'altro. Quando è piena, il primo colpo **a mani nude** che va a segno toglie il 90% della vita e la svuota. Dal momento in cui è piena ci sono **cinque secondi** per usarla: poi svanisce e si ricomincia da zero. Con un'arma in mano non scatta: prima va lanciata. Chi para si salva, ma resta con la guardia rotta.
 
+**Linea di mira**: un tratteggio mostra dove andrà il colpo di chi gioca. **Ripari**: banchi rovesciati e pile di libri fermano i colpi finché reggono; chi ci sta attaccato ci spara sopra. **Porte**: in alcune arene più larghe, fatte per sparare, si entra da una e si esce dall'altra, e ci passano anche i proiettili.
+
+**Armi e gemme**: dalle regole si sceglie quali armi cadono, quante, quanto dura un supereroe e quanto tempo c'è per rompere una gemma.
+
 ## Gemme e supereroi
 
-In Botte, quando si gioca tutti contro tutti, ogni tanto compare una **gemma**, una per volta. Ha una sua vita e sopra c'è scritto quale eroe contiene: chi dà l'ultimo colpo si trasforma in quell'eroe per **10 secondi**. Ci sono **15 secondi** per romperla: poi sparisce e non va a nessuno.
+In Botte ogni tanto compare una **gemma**, una per volta. Ha una sua vita e sopra c'è scritto quale eroe contiene: chi dà l'ultimo colpo si trasforma in quell'eroe per **10 secondi**; a squadre si trasforma uno a caso dei suoi. Ci sono **15 secondi** per romperla: poi sparisce e non va a nessuno.
 
 Gli eroi sono dieci: Cosmo, Temporale, Montagna, Chef Padella, Polpo, Cactus, Drago, Mago Cilindro, Lepre Turbo e Corsara. Ognuno ha vita, colpi e due abilità sue, sui pulsanti Mossa e Lancia; Cosmo e Drago volano tenendo premuto Salta. Si spengono dalle regole, «Gemme e supereroi». Nomi e numeri stanno in `web/js/eroi.js`, le abilità in `web/js/poteri.js`, i costumi in `web/js/eroidraw.js`.
+
+Ogni tanto la gemma è **maledetta**, scura: chi la rompe colpisce più forte e corre di più, ma perde vita finché non passa. Chi stende un supereroe ha subito la Furia piena.
+
+**Provarli e inventarli**: prima della partita, dal telefono, «Prova un supereroe». Con «Crea il tuo» si disegna la testa e si scelgono nome, colore, arma e due abilità: resta sul telefono e in partita esce dalle gemme insieme agli altri (`web/js/tuoi.js`).
 
 ## Oggetti pazzi
 
@@ -115,7 +124,7 @@ Diciotto imprese strane, dal vincere quasi senza vita al farsi stendere mentre s
 
 ## Mutatori
 
-Bassa gravità, omini giganti, omini minuscoli, tutto al buio, pavimento bagnato, caffè per tutti, solo mani nude, pugni a molla. «A sorpresa» ne pesca uno diverso a ogni round; «Scelgo io» usa sempre quelli scelti, anche più di uno insieme.
+Bassa gravità, omini giganti, omini minuscoli, tutto al buio, pavimento bagnato, caffè per tutti, solo mani nude, pugni a molla, solo cecchini, solo esplosivi, un colpo solo. «A sorpresa» ne pesca uno diverso a ogni round; «Scelgo io» usa sempre quelli scelti, anche più di uno insieme.
 
 ## Cappelli da sbloccare
 

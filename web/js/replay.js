@@ -8,7 +8,7 @@ function snap(sim, events) {
     fighters: sim.fighters.map((f) => ({ ...f, input: null, plat: null, ride: null, sp: f.sp && { ...f.sp }, weapon: f.weapon && { ...f.weapon }, atk: f.atk && { ...f.atk } })),
     allPlats: sim.allPlats.map((p) => ({ ...p })),
     shots: sim.shots.map((s) => ({ ...s })), pickups: sim.pickups.map((p) => ({ ...p })),
-    spinners: sim.spinners.map((s) => ({ ...s })), rain: sim.rain.map((r) => ({ ...r })), glue: sim.glue.map((g) => ({ ...g })), mines: sim.mines.map((g) => ({ ...g })), wiper: sim.wiper && { ...sim.wiper }, mop: sim.mop && { ...sim.mop }, darkT: sim.darkT, wetT: sim.wetT, bags: sim.bags && sim.bags.map((b) => ({ ...b })), score: [...sim.score], palla: sim.palla && { ...sim.palla }, gemma: sim.gemma && { ...sim.gemma },
+    spinners: sim.spinners.map((s) => ({ ...s })), rain: sim.rain.map((r) => ({ ...r })), glue: sim.glue.map((g) => ({ ...g })), mines: sim.mines.map((g) => ({ ...g })), wiper: sim.wiper && { ...sim.wiper }, mop: sim.mop && { ...sim.mop }, darkT: sim.darkT, wetT: sim.wetT, bags: sim.bags && sim.bags.map((b) => ({ ...b })), score: [...sim.score], palla: sim.palla && { ...sim.palla }, gemma: sim.gemma && { ...sim.gemma }, ripari: sim.ripari.map((r) => ({ ...r })),
   };
 }
 
@@ -29,7 +29,7 @@ export class Replay {
     this.focus = { x: Math.max(0, Math.min(rec.sim.W, rec.ko.x)), y: Math.max(150, Math.min(rec.sim.H - 80, rec.ko.y - 40)) };
     this.view = this.at(0);
   }
-  at(i) { const f = this.frames[i], s = this.sim; return { ...f, arena: s.arena, meta: s.meta, W: s.W, H: s.H, desk: s.desk, lobby: false, suddenAt: s.suddenAt, plats: f.allPlats.filter((p) => !p.gone), solidAt: (x, y) => s.solidAt(x, y) }; }
+  at(i) { const f = this.frames[i], s = this.sim; return { ...f, arena: s.arena, meta: s.meta, W: s.W, H: s.H, desk: s.desk, porte: s.porte, lobby: false, suddenAt: s.suddenAt, plats: f.allPlats.filter((p) => !p.gone), solidAt: (x, y) => s.solidAt(x, y) }; }
   // Avanza; `emit` riceve gli eventi dei fotogrammi appena passati. Ritorna false alla fine.
   step(emit) {
     const n = Math.floor(this.t);

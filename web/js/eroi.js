@@ -18,6 +18,8 @@ export const EROI = {
   corsara: { name: 'Corsara', ink: '#1f5f7a', chalk: '#9ed8ef', hp: 130, salti: 1, arma: 'sciabola', m: ['Giravolta', 7], l: ['Arpione', 5], bm: [0, 170], bl: [130, 560], note: 'Sciabola, arpione e nessuna paura' },
 };
 export const EROI_IDS = Object.keys(EROI);
+/** Anche per gli eroi disegnati da chi intanto se n'è andato. */
+export const eroeDi = (id) => EROI[id] || { name: 'Eroe', ink: '#5b6b8c', chalk: '#c3cfea', hp: 125, m: ['Mossa', 5], l: ['Lancia', 5], bm: [0, 0], bl: [0, 0] };
 /** Le armi che ogni eroe ha sempre con sé: non finiscono, non si lanciano e non si rubano. */
 export const ARMI_EROI = {
   solare: { name: 'Raggi di sole', gun: { rate: 0.3, speed: 1700, dmg: 10, n: 1, spread: 0.01, kb: 260, recoil: 20, kind: 'solare' } },

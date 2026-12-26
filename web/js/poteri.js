@@ -11,6 +11,7 @@ function raggio(S, f, len, dmg, w, k, kb) {
   const [x0, y0] = S.muzzle(f, 26); let n = 0; while (n < len && !S.solidAt(x0 + f.aimX * n, y0 + f.aimY * n)) n += 12;
   for (const o of vivi(S, f)) { const dx = o.x - x0, dy = petto(o) - y0, t = dx * f.aimX + dy * f.aimY, d = Math.abs(dx * f.aimY - dy * f.aimX); if (t > -20 && t < n + 20 && d < w + o.HW + Math.abs(f.aimX) * 26 * o.K) S.hurt(o, f.slot, dmg, f.aimX * kb, f.aimY * kb - 60, { from: f.x, x: o.x, y: petto(o), unblockable: false }); }
   const G = S.gemma; if (G) { const dx = G.x - x0, dy = G.y - y0, t = dx * f.aimX + dy * f.aimY; if (t > 0 && t < n + 30 && Math.abs(dx * f.aimY - dy * f.aimX) < w + G.r) S.colpisciGemma(dmg, f.slot, G.x, G.y); }
+  const muro = S.solidAt(x0 + f.aimX * n, y0 + f.aimY * n); if (muro?.riparo) S.colpisciRiparo(muro, dmg, x0 + f.aimX * n, y0 + f.aimY * n);
   S.emit('raggio', { slot: f.slot, k, w, x: x0, y: y0, x1: x0 + f.aimX * n, y1: y0 + f.aimY * n });
 }
 /** Spinta davanti a sé. */
@@ -23,7 +24,7 @@ function intorno(S, f, R, dmg, kx, ky, o2 = {}) {
   for (const o of vicini(S, f, R)) if (S.hurt(o, f.slot, dmg, Math.sign(o.x - f.x || 1) * kx, ky, { from: f.x, x: o.x, y: petto(o), unblockable: !!o2.sempre }) === 'colpito' && o2.stun && !o.boss) o.stun = Math.max(o.stun, o2.stun);
   gemmaIn(S, f, R, dmg);
 }
-const gemmaIn = (S, f, R, dmg) => { const G = S.gemma; if (G && Math.hypot(G.x - f.x, G.y - petto(f)) < R + G.r) S.colpisciGemma(dmg, f.slot, G.x, G.y); };
+const gemmaIn = (S, f, R, dmg) => { for (const r of S.ripari) if (Math.hypot(r.x + r.w / 2 - f.x, r.y + r.h / 2 - petto(f)) < R) S.colpisciRiparo(r, dmg, r.x + r.w / 2, r.y + r.h / 2); const G = S.gemma; if (G && Math.hypot(G.x - f.x, G.y - petto(f)) < R + G.r) S.colpisciGemma(dmg, f.slot, G.x, G.y); };
 /** Tira a sé il nemico più in linea. */
 function strappo(S, f, R, dmg, stun) {
   const o = vicini(S, f, R).filter((q) => !q.boss && Math.sign(q.x - f.x) === f.facing && q.invuln <= 0)[0]; S.emit('fune', { slot: f.slot, x: f.x, y: petto(f), x1: o ? o.x : f.x + f.facing * R * 0.7, y1: o ? petto(o) : petto(f) - 40, preso: !!o }); if (!o) return;
@@ -51,7 +52,7 @@ const PRONTE = {
 /** Fa partire l'abilità `k` ('m' o 'l'), se è carica. */
 export function potere(S, f, k) {
   const E = EROI[f.eroe], c = k === 'm' ? 'mcd' : 'lcd'; if (!E || f[c] > 0 || f.sp) return false;
-  f[c] = E[k][1]; f.charge = 0; f.atkBuf = 0; f.atk = null; S.emit('potere', { slot: f.slot, eroe: f.eroe, k, x: f.x, y: f.y - f.BH }); PRONTE[f.eroe][k](S, f); return true;
+  f[c] = E[k][1]; f.charge = 0; f.atkBuf = 0; f.atk = null; S.emit('potere', { slot: f.slot, eroe: f.eroe, k, x: f.x, y: f.y - f.BH }); const [src, q] = E[k][2] ? E[k][2].split('.') : [f.eroe, k]; PRONTE[src][q](S, f); return true; // gli eroi disegnati prendono le abilità dagli altri
 }
 export function passo(S, f) {
   const s = f.sp; s.t += DT;

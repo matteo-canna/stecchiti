@@ -16,7 +16,7 @@ const TIPI = [
 ];
 export function sfidaDelGiorno(d = new Date()) {
   const key = dayKey(d), seed = hash('stecchiti ' + key), r = seeded(seed), T = TIPI[Math.floor(r() * TIPI.length)], M = T.make(r);
-  const pool = Object.keys(MUTATORS).filter((k) => !(k === 'buio' && T.tipo === 'resisti') && !(k === 'minuscoli' && T.tipo === 'boss')), mut = [];
+  const pool = Object.keys(MUTATORS).filter((k) => !['cecchini', 'esplosivi', 'colposolo'].includes(k) && !(k === 'buio' && T.tipo === 'resisti') && !(k === 'minuscoli' && T.tipo === 'boss')), mut = [];
   for (let n = r() < 0.4 ? 2 : 1; mut.length < n;) { const k = pool[Math.floor(r() * pool.length)]; if (!mut.includes(k) && !(mut.includes('giganti') && k === 'minuscoli') && !(mut.includes('minuscoli') && k === 'giganti')) mut.push(k); }
   return { key, seed, tipo: T.tipo, titolo: 'Sfida del giorno', nota: T.nota, mut, ...M };
 }

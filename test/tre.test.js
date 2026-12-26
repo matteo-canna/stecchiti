@@ -41,7 +41,7 @@ test('armi disegnate: la forma decide, i valori restano giusti, i dati strani no
 });
 
 test('armi disegnate: cadono in partita, colpiscono e si rompono; nella sfida del giorno no', () => {
-  const m = new Match({ rng: rng(6) }), art = cleanArma(line([26, 60, 200, 40, 236, 60])); for (let i = 0; i < 2; i++) m.add({ type: 'phone', name: 'g' + i, pid: 'g' + i, ink: i, arma: i ? null : art }); m.start(); assert.deepEqual(m.sim.mie, ['mia0']); assert.equal(WEAPONS.mia0.name, 'L’arma di g0'); assert.ok(!WEAPON_KINDS.includes('mia0'));
+  const m = Object.assign(new Match({ rng: rng(6) }), { ripari: false }), art = cleanArma(line([26, 60, 200, 40, 236, 60])); for (let i = 0; i < 2; i++) m.add({ type: 'phone', name: 'g' + i, pid: 'g' + i, ink: i, arma: i ? null : art }); m.start(); assert.deepEqual(m.sim.mie, ['mia0']); assert.equal(WEAPONS.mia0.name, 'L’arma di g0'); assert.ok(!WEAPON_KINDS.includes('mia0'));
   while (m.phase !== 'fight') m.tick(); m.sim.nextDrop = 1e9; let n = 0; for (let i = 0; i < 400; i++) { m.sim.pickups = []; m.sim.dropWeapon(); n += m.sim.pickups[0]?.kind === 'mia0'; } assert.ok(n > 60 && n < 140, String(n));
   const [a, b] = m.sim.fighters; a.weapon = { kind: 'mia0', ammo: 2 }; b.x = b.px = a.x + 60; b.y = a.y; a.facing = 1; b.invuln = 0; b.facing = 1; m.input(0, 0, 0, BTN.ATK); m.tick(); m.input(0, 0, 0, 0); for (let i = 0; i < 40; i++) m.tick(); assert.ok(b.hp < 90); assert.equal(m.get(0).st.w.mia > 5, true);
   m.toLobby(); m.disegnate = false; m.start(); assert.deepEqual(m.sim.mie, []); m.toLobby(); m.disegnate = true; m.setGioco('giorno'); m.start(); assert.deepEqual(m.sim.mie, []); setMia(0, null); assert.equal(MIE.size, 0); assert.equal(WEAPONS.mia0, undefined);

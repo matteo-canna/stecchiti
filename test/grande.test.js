@@ -20,13 +20,13 @@ test('partenze: otto posti distinti, appoggiati e dentro ogni arena, anche ingra
   for (const A of [...Object.values(MODES).flatMap((m) => m.arenas), ...Object.values(KING).flat(), AULA]) for (const z of [1, 1.35]) {
     const a = z > 1 ? enlarge(A, z) : A, sp = spawnsFor(a); assert.equal(sp.length, 8, a.name);
     for (let i = 0; i < 8; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(sp[i][0] - sp[j][0], sp[i][1] - sp[j][1]) > 40, `${a.name} ${i} ${j}`);
-    const s = new Sim(a, { rng: rng(2) }); s.nextDrop = 1e9; for (let i = 0; i < 8; i++) s.addFighter(i); assert.equal(s.W, W * z); assert.equal(s.H, H * z);
+    const s = new Sim(a, { rng: rng(2) }); s.nextDrop = 1e9; for (let i = 0; i < 8; i++) s.addFighter(i); assert.equal(s.W, W * (a.size || 1)); assert.equal(s.H, H * (a.size || 1));
     run(s, 50); for (const f of s.fighters) assert.ok(f.alive && f.hp === 100 && f.onGround, `${a.name} ×${z} posto ${f.slot}: ${f.x},${f.y}`);
   }
 });
 
 test('ogni gioco e difficoltà arriva in fondo, da 2 a 8 giocatori', () => {
-  for (const gioco of Object.keys(GIOCHI)) for (const mode of Object.keys(MODES)) for (const n of [gioco === 'contagio' ? 3 : 2, 8]) { const m = play({ gioco, mode, seed: n * 31 }, n, 60 * (gioco === 'contagio' ? 900 : 420)); assert.equal(m.phase, 'final', `${gioco} ${mode} ${n}`); assert.equal(m.grades.size, n); }
+  for (const gioco of Object.keys(GIOCHI)) for (const mode of Object.keys(MODES)) for (const n of [['contagio', 'caccia'].includes(gioco) ? 3 : 2, 8]) { const m = play({ gioco, mode, seed: n * 31 }, n, 60 * (gioco === 'contagio' ? 900 : 420)); assert.equal(m.phase, 'final', `${gioco} ${mode} ${n}`); assert.equal(m.grades.size, n); }
 });
 
 test('cattedra: comanda chi è lassù da più tempo, ma se è contesa i secondi vanno a metà; chi viene steso ritorna', () => {

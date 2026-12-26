@@ -133,6 +133,6 @@ test('arene disegnate: si nasce sempre su un appoggio e i bot ci giocano', () =>
     const s = new Sim(buildArena(d), { rng: rng(1) }); for (let i = 0; i < 4; i++) s.addFighter(i); run(s, 40);
     for (const f of s.fighters) assert.ok(f.alive && f.onGround && f.hp === 100, `${drafts.indexOf(d)} ${f.slot} ${f.x},${f.y}`);
   }
-  const m = new Match({ rng: rng(6) }); m.custom = drafts.map(buildArena); m.mode = 'mie'; m.first = 2; m.target = 3; for (let i = 0; i < 4; i++) m.addBot(); m.start();
+  const m = new Match({ rng: rng(6) }); m.custom = drafts.map(buildArena); m.mode = 'mie'; m.first = 2; m.target = 3; m.ripari = false; for (let i = 0; i < 4; i++) m.addBot(); m.start();
   assert.equal(m.sim.arena, m.custom[2]); let n = 0; while (m.phase !== 'final' && n++ < 60 * 60 * 20) m.tick(); assert.equal(m.phase, 'final');
 });

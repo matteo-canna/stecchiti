@@ -36,6 +36,8 @@ export class Bot {
     for (const o of foes) { const d = Math.max(0, Math.hypot(o.x - f.x, (o.y - f.y) * 1.3) - (o.HW - 17)); if (d < fd) { fd = d; foe = o; } }
     // Gemma: vale quanto un avversario, e di più se nessuno è addosso.
     const G = sim.gemma; if (G && !f.eroe) { const d = Math.max(0, Math.hypot(G.x - f.x, (G.y - f.y + 50) * 1.3) - 17); if (sim.desk ? d < 320 && d < fd : d < fd * 1.6 || fd > 260) { fd = d; foe = { x: G.x, y: G.y + 50, HW: G.r, BH: 88, K: 1, alive: true, atk: null, charge: 0, fury: 0, vy: 0, onGround: true, gemma: true }; } }
+    // Un riparo davanti: prima o poi ci si salta sopra.
+    const R = sim.ripari.find((r) => f.y > r.y + 4 && f.y < r.y + r.h + 20 && foe && Math.sign(r.x + r.w / 2 - f.x) === Math.sign(foe.x - f.x) && Math.abs(r.x + r.w / 2 - f.x) < r.w / 2 + 34); if (R && f.onGround && this.jumpT <= 0 && this.rng() < 0.06) this.wantJump(0.5);
     if (f.emo && fd > 240) return { x: 0, y: 0, held: 0 }; // si gode il momento
     let goal = foe, gd = fd, forWeapon = false;
     for (const p of sim.pickups) {
