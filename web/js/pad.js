@@ -1,6 +1,7 @@
 // Telefono: crea l'omino e fa da controller.
 import { createPad, cleanCode, newId } from './net.js';
 import { Invio } from './comandi.js';
+import { leggiQR, haFotocamera, inquadra, daFoto } from './scansiona.js';
 import { encodeVoce, decodeVoce, pezzi, registra, suona } from './voce.js';
 import { tr, lang, setLang, watchPage } from './lingua.js';
 import { INKS, HATS, VESTI, FREE_HATS, TALENTI, cleanTal, SPECIALI, cleanMossa, EMOTES, LESSONS, TEAMS, ART, cleanName, cleanArt } from './looks.js';
@@ -25,19 +26,21 @@ let me = { name: '', ink: Math.floor(Math.random() * INKS.length), hat: 1 + Math
 try { const s = JSON.parse(store.get('me')); if (s) me = { name: cleanName(s.name), ink: INKS[s.ink] ? s.ink : 0, hat: unlocked(s.hat, career) ? s.hat : 0, art: cleanArt(s.art), tal: cleanTal(s.tal), mossa: cleanMossa(s.mossa), arma: cleanArma(s.arma), veste: unlocked(s.veste, career, VESTI) ? s.veste : 0 }; } catch { /* niente di salvato */ }
 
 let net = null, joined = false, wantBack = true, st = null, used = [], linked = false, watching = false, full = false, fresh = [], freshV = []; // watching: nel pubblico; fresh: cappelli appena sbloccati
-const show = (id) => { for (const p of ['p-codice', 'p-crea', 'p-pubblico', 'p-talento', 'p-record', 'p-disegna', 'p-arma', 'p-prof', 'p-album', 'p-imp', 'comandi']) $(p).hidden = p !== id; };
+let diretto = false, automatico = false, stanza = ''; // diretto: chi ha già il suo omino entra subito; automatico: ultima partita, senza che l'abbia chiesto
+const show = (id) => { for (const p of ['p-codice', 'p-crea', 'p-pubblico', 'p-talento', 'p-record', 'p-disegna', 'p-arma', 'p-prof', 'p-album', 'p-imp', 'p-scan', 'comandi']) $(p).hidden = p !== id; };
 const veil = (t, p = '', b = false) => { $('velo').hidden = !t; $('v-t').textContent = t || ''; $('v-p').textContent = p; $('v-b').hidden = !b; };
 
 // ---------- collegamento
 function connect(code) {
-  net?.stop(); joined = false; wantBack = true;
+  net?.stop(); joined = false; wantBack = true; diretto = !!me.name; stanza = code;
   net = createPad(code, {
     onState(s) {
       linked = s === 'dentro';
       if (s === 'collego') veil('Mi collego…');
+      if (s === 'assente' && automatico) { store.set('ultimo', ''); lascia('L’ultima partita è finita. Entra in una nuova.'); return; }
       if (s === 'assente') veil('Partita non trovata', `Il codice ${code} non risponde. Controlla che il gioco sia aperto sullo schermo grande. Riprovo da solo.`, true);
       if (s === 'errore') veil('Non riesco a collegarmi', 'Metti telefono e computer sulla stessa rete Wi-Fi. Riprovo da solo.', true);
-      if (s === 'dentro') { store.set('ultimo', JSON.stringify({ c: code, t: Date.now() })); sentVoice = false; reset(); veil(''); if (watching) net.send({ t: 'guarda' }); else if (joined) rejoin(); else if (wantBack) net.send({ t: 'join', pid, back: true }); else form(); }
+      if (s === 'dentro') { sentVoice = false; reset(); veil(''); if (watching) net.send({ t: 'guarda' }); else if (joined) rejoin(); else if (wantBack) net.send({ t: 'join', pid, back: true }); else form(); }
     },
     onMsg, onRtt: paintSignal,
   });
@@ -46,9 +49,10 @@ const rejoin = () => net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat:
 function form() { if (['p-disegna', 'p-arma', 'p-talento', 'p-prof'].some((k) => !$(k).hidden)) return; joined = false; setOpen = false; show('p-crea'); if (!$('nome').value) $('nome').value = me.name; paintForm(); }
 
 function onMsg(m) {
+  if (m.t === 'ciao' || (m.t === 'stato' && !joined)) { automatico = false; store.set('ultimo', JSON.stringify({ c: stanza, t: Date.now() })); } // lo schermo ha risposto: la stanza c'è davvero
   if (m.t === 'ciao') { used = m.used || []; setFull(m.full); if (watching) { net.send({ t: 'guarda' }); return; } if (joined) rejoin(); /* lo schermo si è ricaricato */ else if (used.includes(me.ink)) me.ink = Math.max(0, INKS.findIndex((_, i) => !used.includes(i))); /* tutti presi: classe piena */ paintForm(); }
-  if (m.t === 'fuori') { wantBack = false; form(); }
-  if (m.t === 'pieno') { setFull(true); }
+  if (m.t === 'fuori') { wantBack = false; if (diretto && !joined) { diretto = false; rejoin(); } else form(); }
+  if (m.t === 'pieno') { setFull(true); if (!joined) form(); }
   if (m.t === 'pubblico' && watching) { crowd = m; paintCrowd(); }
   if (m.t === 'buzz') { buzz(Math.min(400, m.ms | 0)); feel(m.k); }
   if (m.t === 'foto' && m.d) showFoto($('foto'), m.d);
@@ -139,9 +143,11 @@ $('f-crea').onsubmit = (e) => {
   if (!me.name) { $('nota').textContent = 'Scrivi un nome.'; $('nome').focus(); return; }
   unlockSound(); $('nome').blur(); store.set('me', JSON.stringify(me)); editing = false; joined = false;
   rejoin();
-  document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
-  navigator.wakeLock?.request('screen').catch(() => {});
+  tuttoSchermo();
 };
+// Serve un tocco: chi entra diretto lo fa con il primo dito sui comandi.
+function tuttoSchermo() { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); navigator.wakeLock?.request('screen').catch(() => {}); }
+$('comandi').addEventListener('pointerup', tuttoSchermo, { once: true });
 // ---------- talento e record
 for (const [id, L, k] of [['talenti', TALENTI, 'tal'], ['speciali', SPECIALI, 'mossa']]) $(id).append(...L.map((t) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', onclick: () => { me[k] = t.id; paintTal(); } }); b.dataset.t = t.id; b.append(Object.assign(document.createElement('b'), { textContent: t.name }), Object.assign(document.createElement('span'), { textContent: t.note })); return b; }));
 const paintTal = () => { for (const [id, v] of [['talenti', me.tal], ['speciali', me.mossa]]) for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.t === v); };
@@ -492,13 +498,30 @@ $('f-imp').onsubmit = (e) => { e.preventDefault(); closeSettings(); };
 $('b-imp').onclick = openSettings; $('b-pausa').onclick = () => net.send({ t: 'pausa', v: true });
 
 // ---------- avvio
-$('codice').addEventListener('input', () => { $('codice').value = cleanCode($('codice').value); });
-$('f-codice').onsubmit = (e) => { e.preventDefault(); const c = cleanCode($('codice').value); if (c.length >= 4) location.hash = c; };
-$('v-b').onclick = () => { net?.stop(); net = null; boot.done = true; history.replaceState(null, '', location.pathname); boot(); };
+function entra(c) { $('codice').blur(); if (cleanCode(location.hash.slice(1)) === c) connect(c); else location.hash = c; }
+$('codice').addEventListener('input', () => { const c = $('codice').value = cleanCode($('codice').value); if (/^[A-Z]{5}$/.test(c)) entra(c); }); // le stanze hanno cinque lettere: alla quinta si entra
+$('f-codice').onsubmit = (e) => { e.preventDefault(); const c = cleanCode($('codice').value); if (c.length >= 4) entra(c); else { $('in-nota').textContent = 'Il codice ha cinque lettere: lo trovi sotto il QR.'; $('codice').focus(); } };
+/** Torna alla pagina per entrare, senza più nessuna partita. */
+function lascia(nota = '') { net?.stop(); net = null; boot.done = true; joined = watching = false; st = null; setOpen = false; history.replaceState(null, '', location.pathname); $('codice').value = ''; $('in-nota').textContent = nota || 'Apri il gioco su un computer o una TV, poi entra da qui.'; boot(); }
+$('v-b').onclick = () => lascia();
+$('i-esci').onclick = () => { net?.send({ t: 'esci' }); store.set('ultimo', ''); setTimeout(lascia, 150); };
+
+// ---------- inquadrare il QR da qui
+let chiudi = null, detto = false; // detto: c'è già un avviso sullo schermo
+function trovato(testo) { const r = leggiQR(testo); if (!r) { detto = true; $('sc-nota').textContent = 'Questo QR non è di una partita di Stecchiti!'; return false; } buzz(60); show('p-codice'); if (r.url) location.href = r.url; else entra(r.code); return true; }
+function basta() { chiudi?.(); chiudi = null; }
+$('b-inquadra').onclick = async () => {
+  if (!haFotocamera()) { $('in-foto').hidden = false; $('i-foto').click(); return; }
+  $('codice').blur(); $('sc-nota').textContent = 'Apro la fotocamera…'; show('p-scan'); detto = false; let via = false; $('sc-no').onclick = () => { via = true; basta(); show('p-codice'); };
+  try { const f = await inquadra($('scan'), (t) => !via && trovato(t)); if (via) return f(); chiudi = f; if (!detto) $('sc-nota').textContent = 'Inquadra il QR sullo schermo grande'; }
+  catch { show('p-codice'); $('in-foto').hidden = false; $('in-nota').textContent = 'Non posso usare la fotocamera: controlla i permessi, oppure fai una foto o scrivi il codice.'; }
+};
+$('i-foto').onchange = async () => { const f = $('i-foto').files[0]; $('i-foto').value = ''; if (!f) return; $('in-nota').textContent = 'Leggo la foto…'; let t = null; try { t = await daFoto(f); } catch { /* foto illeggibile */ } if (!t) $('in-nota').textContent = 'Nella foto non vedo un QR: avvicinati, oppure scrivi il codice.'; else if (!trovato(t)) $('in-nota').textContent = 'Questo QR non è di una partita di Stecchiti!'; };
+document.addEventListener('visibilitychange', () => { if (document.hidden && chiudi) { basta(); show('p-codice'); } });
 addEventListener('hashchange', boot);
 function boot() { const c = cleanCode(location.hash.slice(1)); if (c.length >= 4) return connect(c);
   // Aperto dall'icona: riprova l'ultima partita, se è di poco fa.
   let u = null; try { u = JSON.parse(store.get('ultimo')); } catch { /* mai entrato */ } const code = cleanCode(u?.c);
-  if (code.length >= 4 && Date.now() - u.t < 4 * 3600e3 && !boot.done) { boot.done = true; return connect(code); }
-  veil(''); show('p-codice'); if (code.length >= 4 && !$('codice').value) $('codice').value = code; }
+  if (code.length >= 4 && Date.now() - u.t < 4 * 3600e3 && !boot.done) { boot.done = automatico = true; return connect(code); }
+  veil(''); basta(); show('p-codice'); }
 boot(); avvia(() => !linked);

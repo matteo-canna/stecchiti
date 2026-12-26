@@ -565,7 +565,7 @@ createHost({
   const n = q.getModuleCount();
   renderer.setQR(Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) => q.isDark(y, x))));
   $('codice').textContent = h.code;
-  $('indirizzo').textContent = h.url.replace(/^https?:\/\//, '').replace(/#.*/, '');
+  $('indirizzo').textContent = tr(`Oppure scrivi il codice su\n${h.url.replace(/^https?:\/\//, '').replace(/\/(pad\.html)?#.*/, '')}`);
 }).catch(() => { $('indirizzo').textContent = 'Collegamento telefoni non riuscito. Ricarica la pagina.'; });
 avvia(() => match.phase === 'lobby' && !match.players.length && !pads.size && !editor.open);
 window.__stecchiti = { ritmo, guaio, onMsg, camp, imprese, match, renderer, pads, music, sfx, season, diario, anno, get editor() { return editor; }, get net() { return net; } }; // per i test

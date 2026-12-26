@@ -7,6 +7,7 @@
 <meta name="description" content="Picchiaduro per 2-4 giocatori: omini scarabocchiati su un quaderno, il telefono è il controller.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d3fc4'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'%3E%3Ccircle cx='16' cy='8' r='4'/%3E%3Cpath d='M16 12v9M16 21l-5 7M16 21l5 7M16 15l8-3M16 15l-7 4'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="manifest" href="schermo.webmanifest"><link rel="apple-touch-icon" href="icone/180.png"><meta name="theme-color" content="#222736">
+<script>/* Da un telefono si va dritti al controller, a meno che non si voglia usarlo come schermo o aprire un'arena ricevuta. */ if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600 && !/schermo/.test(location.search) && !/^#(arena|prof)=/.test(location.hash)) location.replace('pad.html' + (/^#[A-Za-z0-9]{4,8}$/.test(location.hash) ? location.hash : ''));</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="arena">

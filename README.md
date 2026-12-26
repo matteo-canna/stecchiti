@@ -13,6 +13,12 @@ Serve [Node.js](https://nodejs.org) 18 o più recente. Dalla cartella del gioco:
 
 Apri http://localhost:3000 sullo schermo grande. Computer e telefoni devono stare **sulla stessa rete Wi-Fi**; se il Mac chiede di accettare connessioni in entrata, rispondi "Consenti". Le reti "ospiti" spesso bloccano i dispositivi tra loro.
 
+## Entrare in una partita
+
+- **Con la fotocamera del telefono**: inquadra il QR sullo schermo grande e sei dentro. La prima volta crei il tuo omino, dalle volte dopo entri subito.
+- **Dal sito**: apri https://matteo-canna.github.io/stecchiti/ sul telefono. Da lì puoi inquadrare il QR con un pulsante, oppure scrivere le cinque lettere del codice della stanza, che stanno sotto il QR. Se la fotocamera non si può usare (per esempio con il server di casa, che non è in https) basta fare una foto al QR.
+- «Esci dalla partita» è nelle impostazioni del telefono, scheda «Altro». «Usa questo dispositivo come schermo grande» apre il gioco sul telefono stesso.
+
 ## Comandi
 
 | Telefono | Tastiera | Cosa fa |
@@ -160,7 +166,7 @@ A ogni push su `main` il workflow `pages.yml` esegue i test e aggiorna il sito.
 
 - `web/js/sim.js` regole e fisica, senza grafica; `arenas.js` arene; `match.js` round e punteggi; `bot.js` bot; `boss.js` i professori; `anno.js` l'anno scolastico; `diario.js` riepilogo tecnico; `giorno.js` sfida del giorno; `voce.js` urlo; `armi.js` armi disegnate; `video.js`, `spedizione.js` video del KO; `mondiale.js`, `config.js` classifica mondiale; `professori.js` professori inventati; `album.js` figurine; `campionato.js` campionato; `aggiorna.js` copia salvata sul dispositivo; `ritmo.js` qualità sui computer lenti; `comandi.js` comandi sui due canali; `lingua.js`, `inglese.js` traduzione; `commento.js` frasi della telecronaca; `foto.js` foto ricordo; `replay.js` replay; `pagella.js` voti e titoli; `custom.js` arene disegnate e codici per condividerle; `torneo.js` classifica e tornei; `carriera.js` cappelli da sbloccare
 - `web/js/render.js`, `stickman.js`, `audio.js`, `music.js` disegno, suoni e musica; `editor.js` editor di arene
-- `web/js/main.js` schermo grande; `guarda.js` schermo lontano; `pad.js` telefono; `padlayout.js` disposizione dei comandi; `net.js` collegamento (WebSocket o WebRTC)
+- `web/js/main.js` schermo grande; `guarda.js` schermo lontano; `scansiona.js` lettura del QR; `pad.js` telefono; `padlayout.js` disposizione dei comandi; `net.js` collegamento (WebSocket o WebRTC)
 - `server.js` server locale, riutilizzabile così com'è dentro l'app Mac
 
 Test: `npm test` (regole), `node test/bilancia.mjs armi|mutatori|arene|prof|anno|cattedra|zaino|caratteri [partite] [seme]` (misura l'equilibrio con i bot), `node test/armi.mjs` (quanto vale ogni arma), `node test/caos.mjs [seme] [secondi]` (partite impazzite, per trovare errori), `node test/suoni.cjs` (quanto è forte ogni suono; le correzioni stanno in `audio.js`), `npm run e2e` (browser veri, richiede Playwright). Un testo nuovo va aggiunto anche in `inglese.js`: `npm test` si lamenta se manca il nome di un'arma, di un'arena o di una sfida.

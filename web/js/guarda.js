@@ -2,7 +2,7 @@
 import { createPad, cleanCode } from './net.js';
 import { INKS } from './looks.js';
 import { segnoSVG } from './stickman.js';
-import { watchPage } from './lingua.js';
+import { tr, watchPage } from './lingua.js';
 import { avvia } from './aggiorna.js';
 import qrcode from '../vendor/qrcode.mjs';
 
@@ -31,7 +31,7 @@ function say(v) { $('detto').textContent = String(v).slice(0, 120); $('detto').h
 function paint(m) {
   document.body.classList.toggle('lotta', m.fase !== 'lobby' && m.fase !== 'final');
   $('g-lobby').hidden = m.fase !== 'lobby'; $('g-finale').hidden = m.fase !== 'final' || !m.fin; $('g-pausa').hidden = m.pausa === null; $('g-chi').textContent = m.pausa ? `L’ha chiesta ${m.pausa}` : '';
-  $('g-gioco').textContent = m.gioco; $('g-nota').textContent = m.nota; $('g-quanti').textContent = `${m.posti.length} di ${m.max}`; $('g-dove').textContent = String(m.url).replace(/^https?:\/\//, '').replace(/#.*/, '');
+  $('g-gioco').textContent = m.gioco; $('g-nota').textContent = m.nota; $('g-quanti').textContent = `${m.posti.length} di ${m.max}`; $('g-dove').textContent = tr(`Oppure scrivi il codice su\n${String(m.url).replace(/^https?:\/\//, '').replace(/\/(pad\.html)?#.*/, '')}`);
   $('g-posti').replaceChildren(...m.posti.map((p) => { const li = make('li'), n = make('span', { className: 'nome' }); li.style.setProperty('--c', (INKS[p.i] || INKS[0]).ink); n.append(segnoSVG(p.i), String(p.n)); li.append(n, make('span', { className: 'stato', textContent: p.s })); return li; }));
   if (m.fin) { $('g-finale').style.setProperty('--c', /^#[0-9a-f]{6}$/i.test(m.fin.c) ? m.fin.c : '#1d3fc4'); $('g-t').textContent = m.fin.t; $('g-s').textContent = m.fin.s; $('g-r').replaceChildren(...m.fin.g.map((p) => { const tr = make('tr'), b = make('b', { className: 'nome' }), td = make('td'); b.style.color = (INKS[p.i] || INKS[0]).ink; b.append(segnoSVG(p.i), String(p.n)); td.append(b, make('span', { textContent: p.k })); tr.append(make('td', { className: 'voto', textContent: p.v }), td); return tr; })); $('g-finale').classList.toggle('tanti', m.fin.g.length > 5); }
   if (m.url !== qr) { qr = m.url; const q = qrcode(0, 'M'); q.addData(m.url); q.make(); const n = q.getModuleCount(), k = 12, cv = $('g-qr'), x = cv.getContext('2d'); cv.width = cv.height = (n + 6) * k; x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#10131c'; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (q.isDark(i, j)) x.fillRect((j + 3) * k, (i + 3) * k, k, k); }

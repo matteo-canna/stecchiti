@@ -5,8 +5,9 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), '../web'), all = (d) => readdirSync(path.join(WEB, d)).sort().flatMap((n) => { const p = d ? `${d}/${n}` : n; return statSync(path.join(WEB, p)).isDirectory() ? all(p) : [p]; });
+// jsQR pesa e serve solo per inquadrare il QR da dentro la pagina: si scarica quando occorre.
 export function prepara() {
-  const files = all('').filter((f) => f !== 'sw.js' && !f.endsWith('.md')), h = createHash('sha256'); for (const f of files) h.update(f + '\0').update(readFileSync(path.join(WEB, f)));
+  const files = all('').filter((f) => f !== 'sw.js' && f !== 'vendor/jsqr.min.js' && !f.endsWith('.md')), h = createHash('sha256'); for (const f of files) h.update(f + '\0').update(readFileSync(path.join(WEB, f)));
   return `// Generato da strumenti/sw.mjs: non modificare a mano.
 // Il gioco si apre dalla copia salvata sul dispositivo; una versione nuova si scarica tutta insieme e si usa dalla volta dopo.
 const V = 'stecchiti-${h.digest('hex').slice(0, 12)}';
