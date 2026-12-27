@@ -1,4 +1,5 @@
 import { Festa, prove } from './festa.js';
+import { SCUOLA, fondale } from './scuola.js';
 import { tr } from './lingua.js';
 function make(parent,tag,text,click){
   const el=document.createElement(tag); el.textContent=tr(text);
@@ -10,16 +11,38 @@ function foglio(parent,tag){
   el.style.cssText='position:fixed;z-index:5000;background:#fff7c0;color:#172541;border:2px solid #172541;border-radius:6px;box-shadow:4px 4px #172541;padding:8px;font:bold 16px system-ui;text-align:center;max-width:92vw;pointer-events:auto;';
   return el;
 }
-export function regia(m,key){
+export function regia(m,key,selezionaBotte){
   const menu=foglio(document.body,'dialog'), banner=foglio(document.body,'aside');
   banner.hidden=true;banner.style.cssText+='top:9%;left:50%;transform:translateX(-50%);font-size:clamp(12px,1.3vw,20px)';
+  menu.className='festa-menu';
+  const scuola=document.getElementById('b-scuola');
+  scuola.onclick=()=>{
+    menu.oncancel=null;menu.replaceChildren();make(menu,'h2','Arene');
+    make(menu,'p','Scegli una mappa per Botte. Ogni ambiente ha una regola speciale.');
+    const grid=make(menu,'div','');grid.className='mappe';
+    const scegli=id=>{
+      m.scuola=id;
+      if(id)selezionaBotte();
+      scuola.textContent=id?tr(SCUOLA[id].name):tr('Arene');menu.close();
+    };
+    for(const [id,a] of Object.entries(SCUOLA)){
+      const b=make(grid,'button','',()=>scegli(id));b.setAttribute('aria-pressed',String(m.scuola===id));
+      const cv=make(b,'canvas','');cv.width=320;cv.height=180;
+      const c=cv.getContext('2d');c.scale(.2,.2);fondale(c,a);
+      c.fillStyle='#213151';for(const q of [...a.plats,a.solids[0]])c.fillRect(q.x,q.y,q.w,24);
+      make(b,'span',a.name);
+      const hint=prove[id]?.[1]||'Usa i banchi come riparo';
+      make(b,'small',hint);
+    }
+    make(menu,'button','Rotazione normale',()=>scegli(null));make(menu,'button','Annulla',()=>menu.close());menu.showModal();
+  };
   const tempo=make(banner,'span','');
   make(banner,'button','Fine festa',()=>{m.festa.left=0;m.festa.ultima=true;if(m.phase==='final')premia();});
   menu.style.cssText+='margin:auto;max-height:85dvh;overflow:auto;width:540px;padding:20px;';
   document.getElementById('b-festa').onclick=()=>{
     menu.oncancel=null;menu.replaceChildren();make(menu,'h2','Festa');
     make(menu,'p','Scegli la prima prova. Poi votate dal telefono. Ultima prova a punti doppi.');
-    const sel=make(menu,'select','');sel.style.cssText='font:inherit;padding:8px;color:#172541;background:white';
+    const sel=make(menu,'select','');sel.setAttribute('aria-label',tr('Prima prova'));sel.style.cssText='font:inherit;padding:8px;color:#172541;background:white';
     const desc=make(menu,'p','');
     for(const [id,[nome]] of Object.entries(prove)) make(sel,'option',nome).value=id;
     sel.value="botte";sel.onchange=()=>desc.textContent=tr(prove[sel.value][1]);sel.onchange();

@@ -1,0 +1,60 @@
+/* Copertina e ritagli del quaderno */
+#lobby {--penna:#182646;--cobalto:#2448cb;--giallo:#ffda4a;color:var(--penna)}
+#lobby .titolo {top:calc(10 * var(--u));transform:rotate(-2deg)}
+#lobby .titolo h1 {display:inline-block;position:relative;font-size:calc(150 * var(--u));color:var(--cobalto);letter-spacing:-.01em;paint-order:stroke fill;-webkit-text-stroke:.055em white;text-shadow:.024em .05em 0 #152952}
+#lobby .titolo h1::after {content:"";position:absolute;inset:79% -6% 0;z-index:-1;background:var(--giallo);clip-path:polygon(2% 26%,100% 0,97% 48%,100% 70%,0 100%,3% 60%)}
+.titolo::before,.titolo::after {content:"";position:absolute;top:15%;width:13%;height:85%;background:center/contain no-repeat url('js/volo.svg')}
+.titolo::before {left:15%}
+.titolo::after {right:15%;transform:scaleX(-1) rotate(12deg)}
+#lobby .scelta,#lobby .posti {top:calc(184 * var(--u));isolation:isolate}
+#lobby .scelta::before,#lobby .posti::before {content:"";position:absolute;inset:calc(-16 * var(--u)) calc(-18 * var(--u));background:#fffef9;border:calc(3 * var(--u)) solid var(--penna);box-shadow:calc(7 * var(--u)) calc(8 * var(--u)) 0 var(--penna);border-radius:calc(15 * var(--u));z-index:-1}
+#lobby .posti::before {background:repeating-linear-gradient(#edfaf7 0 calc(46 * var(--u)),#c2e6df calc(46 * var(--u)) calc(48 * var(--u)));min-height:calc(260 * var(--u))}
+#lobby .scelta::after,#lobby .posti::after {content:"";position:absolute;width:24%;height:calc(26 * var(--u));background:repeating-linear-gradient(45deg,#ffdf68dc 0 5px,#ffe998d9 5px 10px);top:calc(-30 * var(--u));left:38%;transform:rotate(-4deg);pointer-events:none}
+#lobby .posti::after {transform:rotate(5deg)}
+#lobby .btn {border-color:var(--penna);border-radius:calc(10 * var(--u))}
+#lobby #gruppi button[aria-pressed=true]{background:var(--penna)}
+#lobby #giochi button[aria-pressed=true],#lobby #modi button[aria-pressed=true]{background:var(--cobalto);color:white}
+#lobby .invito {color:var(--cobalto);transform:rotate(-1deg)}
+#lobby .sotto-qr b {background:#fff1b7;border-radius:.2em;color:#a52e32;padding:0 .22em;display:inline-block;transform:rotate(-2deg)}
+#lobby .barra {gap:calc(13 * var(--u));left:4%;right:4%}
+#lobby .barra .btn,.capo-posti .btn {box-shadow:0 calc(5 * var(--u)) var(--penna)}
+#lobby #b-festa {background:var(--giallo);font-weight:bold;transform:rotate(-3deg)}
+#lobby .barra .subito {background:#fffbe8}
+#lobby .barra .forte:not(:disabled) {background:#2145cb;color:white}
+#lobby .barra .btn:hover:not(:disabled),.mappe button:hover {translate:0 -2px}
+.festa-menu {width:min(610px,92vw)!important;border:3px solid #182646!important;border-radius:16px!important;background-color:#fffcf0!important;padding:clamp(12px,3vh,28px)!important;font:20px/1.18 "Patrick Hand",sans-serif!important;box-shadow:7px 8px #13203a!important}
+.festa-menu h2 {font:900 clamp(34px,6vh,60px)/1 "Londrina Solid",sans-serif;color:#2344c5;transform:rotate(-2deg);margin:0 auto 12px;text-decoration:underline #ffda4a 6px}
+.festa-menu p {margin:10px auto;max-width:45ch}
+.festa-menu select,.festa-menu button.btn {font:400 22px/1.1 "Londrina Solid",sans-serif!important;border:2px solid #182646;border-radius:9px;box-shadow:0 3px #182646;color:#182646;background:white}
+.festa-menu select {width:min(95%,370px);text-align:center}
+.festa-menu label {margin:8px}
+.festa-menu>button.btn:not(:last-child) {background:#ffdf56}
+.festa-menu::backdrop {background:#0f203ec9}
+.festa-menu:has(.mappe){width:min(970px,94vw)!important}
+.mappe {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:8px 0 14px}
+.mappe button.btn {display:grid;gap:6px;align-content:start;margin:0;padding:6px;min-width:0;font-size:clamp(14px,1.6vw,22px)!important}
+.mappe button[aria-pressed=true]{background:#ffe588}
+.mappe canvas {width:100%;height:auto;background:#faf9ef;border-radius:5px}
+@media(max-width:680px){.mappe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.foglio {background-color:#f5f8ff;background-image:linear-gradient(#427bc418 1px,transparent 1px),linear-gradient(90deg,#427bc418 1px,transparent 1px);background-size:22px 22px}
+.foglio form {background:#fffef9;border:2px solid #182646;border-radius:16px;box-shadow:4px 5px #182646;padding:clamp(8px,2vw,20px)}
+.foglio h1,.scheda h1 {text-decoration:underline #ffda4a 5px;text-underline-offset:2px}
+.foglio .entra,.scheda .entra {background:#2448cb;box-shadow:0 3px #17284e;border-radius:10px}
+.foglio input[type=text]{background:#fff4bb;color:#182646;border-bottom:3px solid #182646}
+@media(prefers-reduced-motion:no-preference){
+  #lobby:not([hidden]) .titolo h1{animation:timbro .35s ease-out}
+  .mappe .btn,.barra .btn{transition:translate .12s}
+  @keyframes timbro{0%{scale:1.13;opacity:.2}65%{scale:.98}}
+}
+.mappe small {font:16px/1.05 "Patrick Hand",sans-serif}
+#lobby .scelta {transform-origin:top left;transform:scale(.91);width:calc(538 * var(--u))}
+#lobby .scelta::before {bottom:calc(-8 * var(--u))}
+#lobby .titolo h1 {letter-spacing:.015em;-webkit-text-stroke:.025em white}
+#lobby .barra .forte:disabled {background:#d2ddfa;color:#3f486a;opacity:1}
+@media (max-height:570px){.mappe small{display:none}}
+.mappe .btn {white-space:normal;overflow-wrap:anywhere;align-content:start}
+.mappe small {font-size:clamp(13px,1.18vw,16px);line-height:1.04}
+.festa-menu:has(.mappe){max-height:96dvh!important;padding:clamp(8px,1.6vh,18px)!important}
+.festa-menu:has(.mappe) h2 {margin-bottom:4px;font-size:clamp(27px,5vh,46px)}
+.festa-menu:has(.mappe) p {margin:5px auto;max-width:none}
+.mappe canvas {max-height:13vh;object-fit:contain}

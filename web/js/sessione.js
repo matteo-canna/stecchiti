@@ -70,7 +70,7 @@ export function sospendi(match, t = Date.now()) {
   const caccia = gioco === 'caccia' ? match.prede.map(({ slot, id }) => ({
     idGiocatore: chiave(match.get(slot)), idEroe: id,
   })) : undefined;
-  return { v: 1, t, gioco, mode, target, round, teams, posti, caccia,
+  return { v: 1, scuola:match.scuola, t, gioco, mode, target, round, teams, posti, caccia,
     turni: gioco === 'caccia' ? players.filter((q) => match.cacce.has(chiave(q))).map((q) => [chiave(q), match.cacce.get(chiave(q))]) : undefined,
     punti: Object.fromEntries(players.map((q) => [chiave(q), q.wins])),
     nomi: players.filter((q) => q.wins).map((q) => q.name + ' ' + q.wins).slice(0, 4) };
@@ -97,6 +97,7 @@ export function pronti(match, s) {
 }
 export function ripristina(match, s) {
   if (!pronti(match, s)) return false;
+  match.scuola=typeof s.scuola==='string' ? s.scuola : null;
   match.setGioco(s.gioco);
   if (typeof s.teams === 'boolean' && !match.teamGame) match.setTeams(s.teams);
   for (const q of composizione(s)) {

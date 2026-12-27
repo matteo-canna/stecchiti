@@ -3,6 +3,8 @@ import { DUELLO, DUELLO_CHIUSO, MODES, LOBBY, KING, ZAINO, PALLA, CORSA, AULA, E
 import { Boss, PROF, PROFS, BOSS_SLOT, BOSS_SLOT2, EXTRA, bossHp } from './boss.js';
 import { ANNO, arenaOf, waveSize, votoAnno, viteAiuto, AIUTO_VOTO } from './anno.js';
 import { sfidaDelGiorno, seeded, punteggio } from './giorno.js';
+import { Ambiente } from './ambiente.js';
+import { SCUOLA } from './scuola.js';
 import { Sim, WEAPONS, DT, WEAPON_KINDS, MUTATORS, setMia } from './sim.js';
 import { Bot } from './bot.js';
 import { ARMI_BOT } from './armi.js';
@@ -237,6 +239,10 @@ export class Match {
     this.D = D; this.rngNow = rng;
     const vicini = this.players.filter((p) => p.wins >= this.goal - 1); this.duello = this.gioco === 'botte' && !this.guida && this.round > 1 && (this.teams ? new Set(vicini.map((p) => p.team)).size > 1 : vicini.length > 1); // l'ultimo round si gioca in un'arena speciale
     let A = this.duello ? { ...(this.mode === 'facile' ? DUELLO_CHIUSO : DUELLO), nomi: true, hint: this.teams ? 'Le due squadre sono a un punto dalla vittoria' : vicini.length > 2 ? `In ${vicini.length} sono a un punto dalla vittoria` : `${vicini[0].name} e ${vicini[1].name} sono a un punto dalla vittoria` } : R.arenas[this.last] || R.arenas[0]; if (G) A = { ...A, hint: G.note }; if (M?.titolo) A = { ...A, name: M.titolo, hint: M.nota };
+    if(this.festa){
+      const luogo=this.festa.id==='botte'?'aula':this.festa.id;
+      if(Object.hasOwn(SCUOLA,luogo)) A=SCUOLA[luogo];
+    }else if(!G&&!this.duello&&this.gioco==='botte'&&Object.hasOwn(SCUOLA,this.scuola)) A=SCUOLA[this.scuola];
     const palla = this.gioco === 'palla', contagio = this.gioco === 'contagio', corsa = this.gioco === 'corsa', caccia = this.gioco === 'caccia', scorta = this.gioco === 'scorta', plain = !this.coop && !scorta && !king && !bags && !palla && !contagio && !corsa && !caccia; if (corsa) { const k = this.round % 8; A = { ...A, spawns: [...A.spawns.slice(k), ...A.spawns.slice(0, k)] }; } // a turno davanti e dietro this.extra.clear();
     const gemme = this.gemme && this.gioco === 'botte' && !this.duello && (!G || G.gemme) ? this.scorta : null; if (G?.gemme) this.scorta.t = Math.min(this.scorta.t, 3);
     this.scorta.tuoi = this.players.map((p) => setEroe(p.slot, p.eroeMio)).filter(Boolean); this.prede = caccia ? this.turnoEroe(n > 6 ? 2 : 1, cacciaSalvata) : []; this.preda = this.prede[0] || null; const preda = (s) => this.prede.find((q) => q.slot === s);
@@ -244,6 +250,7 @@ export class Match {
     const mie = this.players.map((p) => setMia(p.slot, p.arma, p.name)).filter((k) => k && this.disegnate && (!G || G.mie) && !palla && !corsa && this.gioco !== 'giorno');
     this.sim = new Sim(n > 4 && !corsa ? enlarge(A, A.size ? (n > 6 ? 1.12 : 1.05) : n > 6 ? 1.35 : 1.22) : A, {
       ...(king && { king }), ...((king || bags || contagio || scorta) && { respawn: 2.2 }), ...(corsa && { respawn: 1.1 }), contagio, ...(G?.mie && { mieK: 0.6 }), ...(this.coop && { respawn: 3, lives: n + D.lives + (help ? viteAiuto(n) : 0) }), bags, tesoro: scorta, oggetti: this.oggetti && !G && (plain || contagio || caccia || scorta) ? (n > 4 ? 4 : 3) : 0, mie, gemme, ripari: this.ripari && !G && (plain || contagio || caccia) ? (n > 4 ? 4 : 3) : 0, vietate: G ? [] : this.vietate, ritmo: G ? 1 : this.ritmo, palla: palla ? Math.min(7, Math.max(3, Math.ceil(n * 0.8) + 1)) : 0, ghosts: this.ghosts && plain, eventi: this.eventi && !this.duello && !this.coop && !palla && !corsa && !(G && this.round < 4), kinds: G?.kinds, rng, suddenAt: R.suddenAt, crazy: G ? G.crazy : this.crazy, mut: this.duello ? [] : G ? G.mut || [] : M ? M.mut || [] : this.roundMuts().filter((k) => !(corsa && k === 'giganti') && !(caccia && k === 'colposolo')) }); // da giganti nei corridoi non si salta
+    this.ambiente=A.idScuola?new Ambiente(A.idScuola,rng):null;
     this.lives0 = this.sim.lives; this.ballot = null; this.ballotT = BALLOT.first;
     this.rec = new Recorder(this.sim);
     for (const p of this.players) if (p.slot !== this.umano) { const f = this.sim.addFighter(p.slot, { team: this.coop || contagio || caccia ? +(caccia && !!preda(p.slot)) : p.team, tal: this.talenti && !G ? p.tal : null, mossa: this.speciali && (!G || G.speciali) ? p.mossa : null }); f.fury = p.fury; f.furyT = p.furyT || 0; if (gemme && p.eroe) this.sim.trasforma(f, p.eroe.id, p.eroe.t, false); if (caccia && f.team) this.sim.capo(f, preda(p.slot).id, (n - this.prede.length) / this.prede.length); }
@@ -502,6 +509,7 @@ export class Match {
     if (this.phase === 'fight') for (const b of [this.boss, this.boss2]) { if (b?.human && !this.get(this.umano)?.connected) b.human.x = 0; b?.think(this.sim, DT); }
     for (const q of this.extra.values()) if (q.bot) { const i = this.phase === 'fight' ? q.bot.think(this.sim, DT, this.rules.skill * 0.8) : { x: 0, y: 0, held: 0 }; this.sim.setInput(q.slot, i.x, i.y, i.held, true); if (i.dash) this.sim.fighters.find((f) => f.slot === q.slot).wantDash = i.dash; }
     this.sim.step();
+    if(this.phase==='fight')this.ambiente?.step(this.sim,DT);
     const events = this.sim.drain();
     if (this.festa && this.phase === 'fight') {
       this.festa.step(this.sim,events,DT);

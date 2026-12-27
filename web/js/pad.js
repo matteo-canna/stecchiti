@@ -33,6 +33,7 @@ try{sfide=obiettivi(JSON.parse(store.get('sfide')));}catch{}
 let me = { name: '', ink: Math.floor(Math.random() * INKS.length), hat: 1 + Math.floor(Math.random() * (FREE_HATS - 1)), art: null, tal: TALENTI[0].id, mossa: SPECIALI[0].id, arma: null, veste: 0 };
 try { const s = JSON.parse(store.get('me')); if (s) me = { name: cleanName(s.name), ink: INKS[s.ink] ? s.ink : 0, hat: unlocked(s.hat, career) ? s.hat : 0, art: cleanArt(s.art), tal: cleanTal(s.tal), mossa: cleanMossa(s.mossa), arma: cleanArma(s.arma), veste: unlocked(s.veste, career, VESTI) ? s.veste : 0 }; } catch { /* niente di salvato */ }
 
+let gyro=false, zero=null, tilt=0;
 let net = null, joined = false, wantBack = true, st = null, used = [], linked = false, watching = false, full = false, fresh = [], freshV = []; // watching: nel pubblico; fresh: cappelli appena sbloccati
 let diretto = false, automatico = false, stanza = ''; // diretto: chi ha già il suo omino entra subito; automatico: ultima partita, senza che l'abbia chiesto
 const show = (id) => { for (const p of ['p-codice', 'p-crea', 'p-pubblico', 'p-talento', 'p-record', 'p-disegna', 'p-arma', 'p-prof', 'p-eroi', 'p-mio', 'p-album', 'p-imp', 'p-scan', 'comandi']) $(p).hidden = p !== id; };
@@ -254,16 +255,16 @@ const lift = (e) => { if (e.pointerId === stick.id) { stick.id = null; stick.x =
 cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift); cv.addEventListener('lostpointercapture', lift);
 for (const ev of ['touchstart', 'touchmove']) cv.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 for (const ev of ['contextmenu', 'gesturestart', 'dblclick']) $('comandi').addEventListener(ev, (e) => e.preventDefault());
-function reset() { stick.id = null; stick.x = stick.y = 0; fingers.clear(); lastSent = ''; }
+function reset() { zero=null;tilt=0;stick.id = null; stick.x = stick.y = 0; fingers.clear(); lastSent = ''; }
 addEventListener('blur', () => { reset(); sendInput(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { reset(); sendInput(); } else if (joined) navigator.wakeLock?.request('screen').catch(() => {}); });
 
 const held = () => { let b = 0; for (const v of fingers.values()) b |= v || 0; return b; };
 let later = 0, lastB = 0; const invio = new Invio();
 // I pulsanti partono subito; la levetta al massimo 60 volte al secondo.
-let gyro=false, zero=null, tilt=0;
+addEventListener('orientationchange',()=>{zero=null;tilt=0;sendInput();});
 function orienta(e){
-  if(!gyro||document.hidden||e.beta===null)return;
+  if(!gyro||setOpen||document.hidden||e.beta===null)return;
   const ang=screen.orientation?.angle??window.orientation??0;
   const value=ang===0||ang===180?e.gamma:e.beta;
   if(!Number.isFinite(value))return;
@@ -363,8 +364,10 @@ function paintState() {
   // Le mosse da provare in classe, finché non le ha fatte tutte una volta.
   const done = st.prova >= LESSONS.length; if (done) store.set('imparato', '1');
   const teach = st.fase === 'lobby' && !st.pronto && (!learned || done), tip = teach ? (done ? 'Le sai tutte!' : `Prova ${st.prova + 1} di ${LESSONS.length}: ${LESSONS[st.prova].text}`)
-    : st.fase === 'fight' && st.mosse ? 'Il professore sei tu! Levetta per muoverti, quattro pulsanti per le mosse' : st.vivo && st.male ? `Maledizione: sei fortissimo ma perdi vita, ancora ${st.male} secondi` : st.vivo && st.eroe?.f ? `Sei ${tr(st.eroe.n)}! ${st.eroe.v ? 'Tieni premuto Salta per volare' : 'Prova i pulsanti nuovi'}` : st.vivo && st.furia >= 100 ? (st.arma ? `Furia: hai ${st.furiaT} secondi! Lancia l’arma e colpisci` : `Furia: hai ${st.furiaT} secondi, colpisci!`) : st.zaino === 2 ? 'Hai la gemma: corri alla tua base! Con Lancia la lasci a terra' : st.zaino ? 'Hai lo zaino: corri dalla tua parte!' : st.malato ? 'Sei contagiato! Stendi i sani a mani nude' : '';
-  const say = st.guida || tip;
+    : st.fase === 'fight' && st.mosse ? 'Il professore sei tu! Levetta per muoverti, quattro pulsanti per le mosse' : st.vivo && st.male ? `Maledizione: sei fortissimo ma perdi vita, ancora ${st.male} secondi` : st.vivo && st.eroe?.f ? `Sei ${tr(st.eroe.n)}! ${st.eroe.v ? 'Tieni premuto Salta per volare' : 'Prova i pulsanti nuovi'}` : st.vivo && st.furia >= 100 ? (st.arma ? `Furia: hai ${st.furiaT} secondi! Lancia l’arma e colpisci` : `Furia: hai ${st.furiaT} secondi, colpisci!`) : st.zaino ? 'Hai lo zaino: corri dalla tua parte!' : st.malato ? 'Sei contagiato! Stendi i sani a mani nude' : '';
+  const say = st.fase==='fight' && st.vivo && st.zaino===2
+    ? 'Hai la gemma: corri alla tua base! Con Lancia la lasci a terra'
+    : st.guida || tip;
   $('prova').hidden = !say || st.pausa !== null; $('prova').textContent = say;
   const key = JSON.stringify([st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, !!st.eroe, st.vivo, st.n, st.esito, st.torna, st.spettro, st.aiuto, st.risultato, st.video, filmando, erroreVideo, JSON.stringify(st.camp), st.campF, st.gioco, nuove.length, freshV.length, st.servono, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth]); // vuoto e assente sono cose diverse
   if (key === centerKey) return; centerKey = key;
@@ -569,11 +572,11 @@ let scheda = 'comandi';
 function paintSchede() { for (const b of $('schede').children) b.setAttribute('aria-pressed', b.dataset.s === scheda); for (const e of $('f-imp').querySelectorAll('[data-in]')) e.hidden = e.dataset.in !== scheda; }
 for (const b of $('schede').children) b.onclick = () => { scheda = b.dataset.s; paintSchede(); paintSettings(); };
 function openSettings() {
-  reset(); sendInput(); setOpen = true;
+  tilt=0;zero=null;reset(); sendInput(); setOpen = true;
   $('i-sens').value = cfg.sens; $('i-size').value = cfg.size; $('i-dist').value = cfg.dist; $('i-vibe').checked = cfg.vibe; paintVoice(); $('i-come').textContent = ''; $('i-suoni').checked = cfg.suoni;
   $('l-vibe').hidden = !navigator.vibrate; show('p-imp'); paintSchede(); paintSettings();
 }
-function closeSettings() { setOpen = false; show('comandi'); resizePad(); }
+function closeSettings() { zero=null;tilt=0;setOpen = false; show('comandi'); resizePad(); }
 function setCfg(c) { cfg = cleanCfg({ ...cfg, ...c }); store.set('comandi', JSON.stringify(cfg)); paintSettings(); }
 function paintSettings() {
   $('o-sens').textContent = cfg.sens < 35 ? 'morbida' : cfg.sens > 65 ? 'scattante' : 'media';

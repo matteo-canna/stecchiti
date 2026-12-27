@@ -299,6 +299,7 @@ function refresh() {
     ul.append(li);
   }
   const n = match.active().length, gc = match.gioco;
+  $('b-scuola').textContent=gc==='botte'&&Object.hasOwn(SCUOLA,match.scuola)?tr(SCUOLA[match.scuola].name):tr('Arene');
   const gr = gruppoDi(gc); for (const b of $('gruppi').children) b.setAttribute('aria-pressed', b.dataset.k === gr.id); for (const b of $('giochi').children) { b.setAttribute('aria-pressed', b.dataset.g === gc); b.hidden = !gr.giochi.includes(b.dataset.g); }
   $('b-lontani').hidden = net.mode !== 'p2p' || !canvas.captureStream; $('b-mondo').hidden = !mondo.on; $('lo-nota').textContent = lontani().length ? `Schermi collegati: ${lontani().length}` : '';
   $('r-teams').hidden = $('r-target').hidden = $('r-tour').hidden = match.coop; $('r-teams').hidden ||= match.teamGame || ['contagio', 'caccia'].includes(gc); $('r-target').firstElementChild.textContent = gc === 'cattedra' ? 'Vince chi comanda per' : gc === 'scorta' ? 'Vince chi porta alla base' : gc === 'zaino' ? 'Vince chi porta a casa' : 'Vince chi arriva a';
@@ -724,6 +725,7 @@ createHost({
   $('indirizzo').textContent = tr(`Oppure scrivi il codice su\n${h.url.replace(/^https?:\/\//, '').replace(/\/(pad\.html)?#.*/, '')}`);
 }).catch(() => { $('indirizzo').textContent = 'Collegamento telefoni non riuscito. Ricarica la pagina.'; });
 avvia(() => match.phase === 'lobby' && !match.players.length && !pads.size && !editor.open, (usa) => { $('b-nuova').hidden = !usa || match.phase !== 'lobby' || editor.open; $('b-nuova').onclick = usa; }); // con qualcuno già dentro si chiede: ricaricando, i telefoni rientrano da soli
+import { SCUOLA } from './scuola.js';
 import { regia } from './festa-ui.js';
-regia(match,$('b-key'));
+regia(match,$('b-key'),()=>setGioco('botte'));
 window.__stecchiti = { ritmo, guaio, onMsg, camp, imprese, match, renderer, pads, music, sfx, season, diario, anno, get editor() { return editor; }, get net() { return net; } }; // per i test

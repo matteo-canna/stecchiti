@@ -234,7 +234,7 @@ Dalla schermata principale scegli **Festa**, una prima prova e 10, 20 o 40 minut
 
 Una vittoria vale tre punti, sei nell’ultima prova. Chi recupera da almeno sei punti di svantaggio ottiene un punto extra per la vittoria. Una missione riuscita vale un punto. La Festa ha una classifica separata. Il pulsante Fine festa chiude la sessione dopo la prova in corso.
 
-Le varianti ambientali modificano le arene esistenti. Per Disegna e combatti prepara prima l’arma sul telefono. Ruoli e quiz si leggono sul telefono. In Impostazioni puoi provare l’inclinazione sui dispositivi compatibili. Da I tuoi record puoi esportare la carriera. A fine partita Video 9:16 registra il KO in verticale quando il browser supporta la registrazione.
+Le prove ambientali usano le dieci arene scolastiche dedicate. Per Disegna e combatti prepara prima l’arma sul telefono. Ruoli e quiz si leggono sul telefono. In Impostazioni puoi provare l’inclinazione sui dispositivi compatibili. Da I tuoi record puoi esportare la carriera. A fine partita Video 9:16 registra il KO in verticale quando il browser supporta la registrazione.
 
 Prove riproducibili con `node --test test/festa.test.js` e `node test/festa.cjs lan`.
 
@@ -243,3 +243,15 @@ Nel profilo, tre partite al giorno danno 50 XP e 15 KO a settimana ne danno 150.
 In Ruba lo zaino e Scorta la gemma, dopo 90 secondi vince la squadra in vantaggio. In parità si continua fino al punto decisivo. Dal secondo 120 conta anche il danno totale come spareggio.
 
 Video 9:16 monta fino a tre KO in un solo filmato. Prova il flusso con `node test/montaggio.cjs lan`. Il test `node --test test/matrice.test.js` misura il tempo della simulazione e controlla che i valori fisici restino finiti combinando armi, eroi, mutatori e ritardi diversi.
+
+## Arene scolastiche
+
+Premi **Arene** nella barra della schermata iniziale per scegliere una delle dieci mappe di Botte. **Rotazione normale** ripristina la selezione automatica. Il duello finale conserva la sua arena. La partita sospesa ricorda la mappa scelta.
+
+- Nell’Aula magna puoi distruggere i banchi. In Biblioteca cadono libri.
+- In Palestra il tappeto centrale fa rimbalzare. In Mensa si scivola e arrivano merende.
+- In Laboratorio il conto alla rovescia indica dove avverrà la prossima esplosione. Nel Bagno sale l’acqua.
+- Sul tetto soffiano raffiche alternate. Le frecce sullo Scuolabus preannunciano la frenata.
+- Nel Corridoio salta per evitare gli studenti. Sul Quaderno resta a destra della gomma.
+
+In Scorta la gemma il possesso ha la precedenza sugli altri suggerimenti. Le partenze e i rientri evitano il punto di raccolta della gemma. I test in `test/scuola.test.js` coprono il passaggio al compagno, le dieci arene con 2 e 8 bot e le traduzioni. Il test `node test/arene.cjs lan` verifica il selettore nel browser.

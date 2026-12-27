@@ -11,6 +11,20 @@ const mode = process.argv[2] || 'lan', ok = (t) => console.log(`  ok  [${mode.re
     const phone=await open({...devices['iPhone 13 landscape'],locale:'it-IT'},'telefono');
     await phone.goto(base+'pad.html#'+await host.evaluate(()=>__stecchiti.net.url.split('#')[1]));
     await phone.fill('#nome','Ada');await phone.click('#b-entra');await phone.waitForSelector('#comandi:visible');
+    await phone.click('#b-imp');
+    // Chromium senza sensori. Simuliamo entrambe le risposte del sistema operativo.
+    const autorizza=stato=>phone.evaluate(r=>Object.defineProperty(DeviceOrientationEvent,'requestPermission',{configurable:true,value:async()=>r}),stato);
+    await autorizza('denied');await phone.click('#inclina');
+    await phone.waitForFunction(()=>document.querySelector('#inclina').textContent==='Sensore non disponibile');
+    await autorizza('granted');await phone.click('#inclina');
+    await phone.waitForFunction(()=>document.querySelector('#inclina').textContent==='Usa la levetta');
+    await phone.evaluate(()=>document.querySelector('#f-imp').requestSubmit());
+    const inclina=angle=>phone.evaluate(a=>dispatchEvent(new DeviceOrientationEvent('deviceorientation',{beta:a,gamma:a})),angle);
+    await phone.waitForSelector('#comandi:visible');
+    await inclina(0);await phone.waitForTimeout(100);await inclina(20);
+    await host.waitForFunction(()=>Math.abs(__stecchiti.match.players[0].inp[0])>.5);
+    await inclina(0);await host.waitForFunction(()=>__stecchiti.match.players[0].inp[0]===0);
+    ok('Inclinazione simulata e ritorno al centro');
     await host.click('#b-festa');await host.selectOption('dialog[open] select','bomba');
     await host.getByText('10 min',{exact:true}).click();
     await phone.locator('aside button').filter({hasText:'Scudo'}).click();

@@ -44,7 +44,7 @@ export class Festa {
     this.risposte = new Set(); this.mine = new Map(); this.bomba = null;
     this.a = 2+Math.floor(this.rng()*8); this.b = 2+Math.floor(this.rng()*8);
     this.sol = Math.floor(this.rng()*3);
-    this.libri=[]; this.pulse=0; this.ombra=0; this.moto=new Map(); this.svelato=false;
+    this.pulse=0;this.svelato=false;
     const pool=m.players.filter(p=>p.type==='phone'), possibili=pool.length?pool:m.players;
     this.ruolo=possibili[Math.floor(this.rng()*possibili.length)].slot;
     this.bersaglio=m.players.find(p=>p.slot!==this.ruolo).slot;
@@ -146,39 +146,15 @@ export class Festa {
       if(['parry','ko','hit'][this.mine.get(k)]===e.type && (e.type!=='hit'||e.dealt>=15)) this.bonus.add(k);
     }
     const t=s.time, vivi=s.alive();
-    const tick=Math.floor(t/(this.id==='bus'?5:3)), scatta=tick!==this.pulse;this.pulse=tick;
+    const tick=Math.floor(t/3),scatta=tick!==this.pulse;this.pulse=tick;
     if(this.id==='traditore'&&events.some(e=>e.type==='ko'&&e.by===this.ruolo&&e.slot===this.bersaglio))this.svelato=true;
-    if(this.id==='mensa'&&scatta)s.pickups.push(s.pickup('merenda',1,s.W*this.rng(),-30));
-    this.onda=(t%5)/5*s.W;
-    this.limite=Math.min(s.W-100,t*27);
-    this.zona=s.W*(0.2+0.3*(tick%3));
-    for(const f of vivi){
-      if(this.id==='bus'&&scatta)f.vx+=(tick%2?1:-1)*980;
-      if(this.id==='palestra'&&f.onGround&&Math.abs(f.x-s.W/2)<185)f.vy=-1150;
-      if(this.id==='mensa'&&f.onGround)f.vx=this.moto.has(f.slot)?this.moto.get(f.slot)*.90+f.vx*.12:f.vx;
-      if(this.id==='mensa')this.moto.set(f.slot,Math.max(-600,Math.min(600,f.vx)));
-      if(this.id==='laboratorio'&&scatta&&Math.abs(f.x-s.W*(.2+.3*((tick-1)%3)))<135)s.hurt(f,null,22,150,-780);
-      if(this.id==='corridoio'&&Math.abs(f.x-this.onda)<42&&f.onGround&&f.stun<=0)s.hurt(f,null,12,550,-350);
-      if(this.id==='quaderno'&&f.x<this.limite&&f.stun<=0)s.hurt(f,null,15,650,-260);
-      if(this.id==='bagno'&&f.y>s.H-Math.min(s.H*.75,t*18))f.vy=Math.min(f.vy,-220);
-      if(this.id==='biblioteca'&&scatta)this.libri.push({x:f.x,y:-30});
-      if(this.id==='infiltrato'&&scatta&&+(!f.onGround)!==this.regola)s.hurt(f,null,12,0,-200);
-    }
-    if(this.id==='biblioteca'){
-      this.libri=this.libri.filter(b=>{
-        b.y+=dt*490;
-        const colpito=vivi.find(f=>Math.abs(f.x-b.x)<32&&b.y>f.y-f.BH&&b.y<f.y);
-        if(colpito)s.hurt(colpito,null,10,70,-220);
-        return !colpito&&b.y<s.H;
-      });
-    }
+      if(this.id==='infiltrato'&&scatta)for(const f of vivi)if(+(!f.onGround)!==this.regola)s.hurt(f,null,12,0,-200);
     if(this.id==='bomba'&&vivi.length>1){
       if(!vivi.includes(this.bomba)){this.bomba=vivi[Math.floor(this.rng()*vivi.length)];this.scoppio=t+10;}
       for(const e of events) if(e.type==='hit'&&e.by===this.bomba.slot) this.bomba=vivi.find(f=>f.slot===e.slot)||this.bomba;
       if(t>=this.scoppio) s.kill(this.bomba,'bomba');
     }
     if(this.id==='lava'&&t>4) s.inkY=Math.min(s.inkY??s.H,Math.max(180,s.H-(t-4)*24));
-    if(this.id==='vento') for(const f of vivi) f.vx+=Math.sin(t*1.3)*dt*1100;
     if(this.id==='royal'){
       this.bordo=Math.min(s.W*.46,Math.max(0,t-3)*14);
       for(const f of vivi) if((f.x<this.bordo||f.x>s.W-this.bordo)&&f.stun<=0) s.hurt(f,null,6,f.x<s.W/2?280:-280,-130,{unblockable:true});
@@ -186,15 +162,6 @@ export class Festa {
   }
   disegna(c,s) {
     c.save();
-    for(const b of this.libri){
-      c.fillStyle='#a32835';c.fillRect(b.x-22,b.y,44,22);c.fillStyle='#fff9dc';c.fillRect(b.x-16,b.y+4,38,14);
-    }
-    c.fillStyle='#ff494436';
-    if(this.id==='laboratorio')c.fillRect(this.zona-135,0,270,s.H);
-    if(this.id==='quaderno')c.fillRect(0,0,this.limite,s.H);
-    if(this.id==='corridoio')c.fillRect(this.onda-42,0,84,s.H);
-    if(this.id==='bagno'){c.fillStyle='#248bed50';c.fillRect(0,s.H-Math.min(s.H*.75,s.time*18),s.W,s.H);}
-    if(this.id==='palestra'){c.fillStyle='#14bd722b';c.fillRect(s.W/2-185,0,370,s.H);}
     if(this.id==='proteggi'||this.id==='nascondino'){
       const f=s.fighters.find(x=>x.slot===(this.id==='proteggi'?this.bersaglio:this.ruolo));
       if(f){c.fillStyle='#e99c00';c.font='bold 44px sans-serif';c.fillText('★',f.x-20,f.y-f.BH-70);}

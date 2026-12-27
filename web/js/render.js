@@ -1,4 +1,5 @@
 // Tutto ciò che si vede nell'arena: carta, piattaforme, omini, inchiostro, punteggi.
+import {fondale} from './scuola.js';
 import { W, H, fanOn } from './arenas.js';
 
 import { WEAPONS, ITEMS, CHARGE, MUTATORS } from './sim.js';
@@ -75,6 +76,7 @@ export class Renderer {
     const bs = this.s * this.bk; c.setTransform(bs, 0, 0, bs, 0, 0);
     c.fillStyle = th.paper; c.fillRect(0, 0, this.W, this.H);
     this.paintPaper(c, A.theme, rnd);
+    fondale(c,A);
     c.lineCap = c.lineJoin = 'round';
     for (const s of A.solids) this.paintSolid(c, s, rnd);
     for (const s of A.spikes) this.paintPencils(c, s);
@@ -446,7 +448,7 @@ export class Renderer {
     for (const p of sim.allPlats) if (p.flip) this.paintFlip(c, p); else if (p.gone) this.paintGone(c, p); else if (p.crumble) this.paintCracked(c, p); else if (p.move) this.paintPencil(c, p); else this.paintRuler(c, p);
     for (const f of sim.arena.fans || []) this.paintFan(c, f, sim.time);
     if (sim.porte) sim.porte.forEach((p, i) => this.paintPorta(c, p, i));
-    if(match.phase==='fight') match.festa?.disegna(c,sim);
+    if(match.phase==='fight'){match.ambiente?.disegna(c,sim);match.festa?.disegna(c,sim);}
     for (const r of sim.ripari || []) this.paintRiparo(c, r, sim);
     if (sim.meta) this.paintBell(c, sim.meta, dt);
     if (sim.desk) this.paintDesk(c, sim.desk, mulberry(5));

@@ -237,8 +237,14 @@ export class Sim {
   resetFighter(f) {
     let [x, y] = f.boss ? this.arena.prof : this.spawns[f.slot % this.spawns.length];
     const mine = (this.bags || this.palla || this.tesoro) && f.team !== null ? this.spawns.filter((s) => (f.team ? s[0] > this.W / 2 : s[0] < this.W / 2)) : this.spawns;
+    // I posti aggiunti per otto giocatori possono cadere sulla gemma.
+    // Escludi sia il centro iniziale sia la posizione di una gemma lasciata a terra.
+    const liberi=this.tesoro?mine.filter(([x,y])=>{
+      const t=this.tesoro;
+      return Math.hypot(x-t.hx,y-t.hy)>110 && (t.by!==null||Math.hypot(x-t.x,y-t.y)>110);
+    }):mine;
     if (((this.backIn && this.time > 0) || this.bags || this.palla || this.tesoro) && !f.boss) { // si rientra lontano dai guai
-      let bd = -1e9; for (const s of mine) { if (this.desk && this.bodyHits(f, s[0], s[1])) continue; const d = Math.min(2000, ...this.fighters.filter((o) => o.alive && o !== f && this.foes(f, o)).map((o) => Math.hypot(o.x - s[0], o.y - s[1]))) + this.rng() * 80 - (this.fighters.some((o) => o !== f && o.alive && Math.hypot(o.x - s[0], o.y - s[1]) < 70) ? 1500 : 0); if (d > bd) { bd = d; [x, y] = s; } }
+      let bd = -1e9; for (const s of (liberi.length?liberi:mine)) { if (this.desk && this.bodyHits(f, s[0], s[1])) continue; const d = Math.min(2000, ...this.fighters.filter((o) => o.alive && o !== f && this.foes(f, o)).map((o) => Math.hypot(o.x - s[0], o.y - s[1]))) + this.rng() * 80 - (this.fighters.some((o) => o !== f && o.alive && Math.hypot(o.x - s[0], o.y - s[1]) < 70) ? 1500 : 0); if (d > bd) { bd = d; [x, y] = s; } }
     }
     if (this.piani && f.piano > 0) { const P = this.piani[f.piano]; x = P.da; y = P.y - 6; }
     Object.assign(f, {
