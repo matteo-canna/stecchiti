@@ -256,9 +256,31 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { res
 const held = () => { let b = 0; for (const v of fingers.values()) b |= v || 0; return b; };
 let later = 0, lastB = 0; const invio = new Invio();
 // I pulsanti partono subito; la levetta al massimo 60 volte al secondo.
+let gyro=false, zero=null, tilt=0;
+function orienta(e){
+  if(!gyro||document.hidden||e.beta===null)return;
+  const ang=screen.orientation?.angle??window.orientation??0;
+  const value=ang===0||ang===180?e.gamma:e.beta;
+  if(!Number.isFinite(value))return;
+  zero??=value;
+  const d=(value-zero)*(ang===270||ang===-90?-1:1);
+  tilt=Math.abs(d)<4?0:Math.max(-1,Math.min(1,d/25));
+  sendInput();
+}
+$('inclina').onclick=async()=>{
+  try{
+    if(!gyro){
+      if(!window.DeviceOrientationEvent||DeviceOrientationEvent.requestPermission&&await DeviceOrientationEvent.requestPermission()!=='granted')throw Error();
+      addEventListener('deviceorientation',orienta);
+    }else removeEventListener('deviceorientation',orienta);
+    gyro=!gyro;zero=null;tilt=0;sendInput();
+    $('inclina').textContent=gyro?'Usa la levetta':'Inclina per muoverti';
+  }catch{$('inclina').textContent='Sensore non disponibile';}
+};
+addEventListener('blur',()=>{zero=null;tilt=0;sendInput();});
 function sendInput() {
   if (!linked || !joined) return;
-  const b = held(), x = Math.round(stick.x * 100) / 100, y = Math.round(stick.y * 100) / 100, s = `${x},${y},${b}`, now = performance.now();
+  const b = held(), x = Math.round((stick.id===null?tilt:stick.x) * 100) / 100, y = Math.round(stick.y * 100) / 100, s = `${x},${y},${b}`, now = performance.now();
   if (s === lastSent) return;
   if (b === lastB && now - lastT < 16) { later ||= setTimeout(() => { later = 0; sendInput(); }, 16); return; }
   lastSent = s; lastT = now; lastB = b; net.svelto(invio.stato(x, y, b));

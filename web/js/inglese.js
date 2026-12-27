@@ -1,5 +1,7 @@
 // Testi in inglese. FORME: frasi con pezzi variabili; `t` traduce un pezzo, se lo conosce.
 export const EN = {
+  'Bot adattivi':'Adaptive bots','Inclina per muoverti':'Tilt to move','Usa la levetta':'Use joystick','Sensore non disponibile':'Sensor unavailable',
+  'Il traditore':'Traitor','Nascondino':'Hide and seek','Infiltrato':'Undercover','Proteggi il secchione':'Protect the nerd','Disegna e combatti':'Draw and fight','Sopravvivenza':'Survival','Scuolabus':'School bus','Palestra elastica':'Trampoline gym','Mensa':'Cafeteria','Laboratorio':'Laboratory','Biblioteca':'Library','Corridoio':'Hallway','Bagno':'Bathroom','Quaderno':'Notebook',
   'Esporta carriera':'Export career','Livello':'Level','Titolo':'Title','Capoclasse':'Class leader','Veterano':'Veteran','Matricola':'Rookie','Preside':'Principal','OLÉ!':'OLÉ!',
   'Festa':'Party','Fine festa':'End party','Podio della festa':'Party winners','Classifica della festa':'Party standings','Mostra pagella':'Show results','Vota la prossima prova':'Vote for the next game','Passa la bomba':'Pass the bomb','Pavimento di lava':'The floor is lava','Ultimo banco':'Last desk standing','Verifica a sorpresa':'Pop quiz','Sul tetto':'Rooftop','Scegli la prima prova. Poi votate dal telefono. Ultima prova a punti doppi.':'Pick the first game, then vote by phone. Double points in the final game.',
   'Para alla perfezione':'Perfect parry','Fai un KO':'Score a KO','Infliggi 15 danni in un colpo':'Deal 15 damage in one hit','Missione riuscita +1':'Mission complete +1','Scudo':'Shield','Cura':'Heal',

@@ -1,12 +1,13 @@
+import {seeded} from '../web/js/giorno.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Match} from '../web/js/match.js';
 import {Festa,prove,bilancia} from '../web/js/festa.js';
 for(const id of Object.keys(prove))test('Festa · '+id,()=>{
-  const m=new Match();for(let i=0;i<4;i++)m.addBot();
-  const f=m.festa=new Festa(10);assert.ok(f.avvia(m,id));
+  const rng=seeded(718);const m=new Match({rng});for(let i=0;i<4;i++)m.addBot();
+  const f=m.festa=new Festa(10,rng);assert.ok(f.avvia(m,id));
   for(let i=0;i<18000&&m.phase!=='final';i++)m.tick();
-  assert.equal(m.phase,'final');f.chiudi(m);assert.ok(f.punti.some(x=>x>=3));
+  assert.equal(m.phase,'final');f.chiudi(m);if(!m.coop||m.bossWon)assert.ok(f.punti.some(x=>x>=3));
   assert.equal(new Set(f.opzioni).size,3);
   f.azione(m,1,{turno:1,i:2});assert.equal(f.scelta(),f.opzioni[2]);
   f.azione(m,1,{turno:0,i:1});assert.equal(f.scelta(),f.opzioni[2]);

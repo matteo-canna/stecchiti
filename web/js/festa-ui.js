@@ -22,11 +22,13 @@ export function regia(m,key){
     const sel=make(menu,'select','');sel.style.cssText='font:inherit;padding:8px;color:#172541;background:white';
     const desc=make(menu,'p','');
     for(const [id,[nome]] of Object.entries(prove)) make(sel,'option',nome).value=id;
-    sel.onchange=()=>desc.textContent=tr(prove[sel.value][1]);sel.onchange();
+    sel.value="botte";sel.onchange=()=>desc.textContent=tr(prove[sel.value][1]);sel.onchange();
+    const label=make(menu,'label','Bot adattivi');label.style.display='block';
+    const auto=make(label,'input','');auto.type='checkbox';auto.style.cssText='width:20px;height:20px;vertical-align:middle;margin:8px';
     for(const min of [10,20,40])make(menu,'button',min+' min',()=>{
       menu.close(); if(!m.players.length)key.click();
       while(m.active().length<3&&m.addBot());
-      m.festa=new Festa(min); via(sel.value);
+      m.festa=new Festa(min);m.festa.adatta=auto.checked; via(sel.value);
     });
     make(menu,'button','Annulla',()=>menu.close()); menu.showModal();
   };
@@ -40,7 +42,7 @@ export function regia(m,key){
     banner.hidden=false;
     const aggiorna=()=>{
       const f=m.festa,t=Math.ceil(f.left);
-      tempo.textContent=(f.ultima?'×2 · ':'')+tr(prove[id][0])+' · '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')+'  ';
+      tempo.textContent=(f.ultima?'×2 · ':'')+tr(prove[id][m.phase==='count'?1:0])+' · '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')+'  ';
       banner.hidden=!!m.paused||m.phase==='replay'||m.phase==='end';
     };aggiorna();timer=setInterval(aggiorna,300);
   }
@@ -75,8 +77,8 @@ export function telefono(s,send){
   if(last===j)return;last=j;
   if(!f){box?.remove();box=null;return;}
   box??=foglio(document.body,'aside');box.replaceChildren();
-  box.style.cssText+='top:12%;left:50%;transform:translateX(-50%);font-size:12px;padding:4px;max-width:52vw';
-  make(box,'div',f.v?'Vota la prossima prova':f.msg);
+  if(!box.dataset.ready)box.style.cssText+='top:12%;left:50%;transform:translateX(-50%);font-size:12px;padding:4px;max-width:52vw';
+  box.dataset.ready='1';make(box,'div',f.v?'Vota la prossima prova':f.msg);
   if(f.q)make(box,'span',f.q);
   const items=f.v||f.r||(f.carta?['Scudo','Cura','Furia']:[]);
   items.forEach((x,i)=>{

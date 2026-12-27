@@ -1,4 +1,4 @@
-// Gemme, supereroi e Furia a tempo, con lo schermo e due telefoni veri (di Playwright). `node test/e2e7.cjs lan` oppure un indirizzo. FOTO=cartella salva le schermate.
+// Festa con schermo e telefono. Accetta lan oppure un URL pubblico.
 const { chromium, devices } = require('playwright'), assert = require('assert');
 const mode = process.argv[2] || 'lan', ok = (t) => console.log(`  ok  [${mode.replace(/^https?:\/\//, '')}] ${t}`);
 (async () => {

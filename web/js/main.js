@@ -44,7 +44,7 @@ let net = { mode: 'attesa', send() {}, close() {}, call() {} };
 
 const season = new Season(store.get('classifica'));
 const diario = new Diario(store.get('diario'), store.get('guai')), anno = cleanAnno(store.get('anno'));
-const sciolta = () => match.coop || match.guida; // partite che non toccano classifica e tornei
+const sciolta = () => !!match.festa || match.coop || match.guida; // partite che non toccano classifica e tornei
 let fotogramma = 16;
 const imprese = new Imprese(), camp = new Campionato(store.get('campionato')); let campF = null; const saveCamp = () => store.set('campionato', JSON.stringify(camp));
 const saveSeason = () => store.set('classifica', JSON.stringify(season));
@@ -56,7 +56,7 @@ function closeMatch() {
   finale = pagellaFinale(match);
   gains = sciolta() ? new Map() : season.close(match.players.map((p) => ({ id: idOf(p), name: p.name, ink: p.ink, bot: p.type === 'bot', team: p.team, champ: match.isChamp(p), wins: p.wins, kos: p.kos, dmg: p.st.dmg })));
   saveSeason(); campF = null; if (!sciolta() && camp.on) { const r = camp.close(match.players.filter((p) => p.type === 'phone').map((p) => ({ pid: p.pid, gain: gains.get(idOf(p)) ?? 0, champ: match.isChamp(p) })), dayKey()); if (r) { campF = camp.table.map((q) => `${q.n} ${q.pt}`).join(', '); saveCamp(); } }
-  if (match.gioco === 'anno') { const i = match.mese; if (match.bossWon) { anno.voti[i] = Math.max(anno.voti[i], match.votoMese); anno.persi[i] = 0; } else anno.persi[i]++; store.set('anno', JSON.stringify(anno)); }
+  if (!match.festa && match.gioco === 'anno') { const i = match.mese; if (match.bossWon) { anno.voti[i] = Math.max(anno.voti[i], match.votoMese); anno.persi[i] = 0; } else anno.persi[i]++; store.set('anno', JSON.stringify(anno)); }
   if (match.gioco === 'giorno') { const g = oggi(); g.record = match.punti > g.best; if (match.punti >= g.best) g.n = Math.max(1, Math.min(8, match.players.length)); g.best = Math.max(g.best, match.punti); g.tries++; store.set('giorno', JSON.stringify(g)); }
   diario.endMatch(match, [...pads.values()].filter((p) => p.slot !== null && p.rs?.length).map((p) => ({ avg: p.rs.reduce((a, b) => a + b, 0) / p.rs.length, max: Math.max(...p.rs) })), fotogramma); store.set('diario', JSON.stringify(diario.list));
   ends = risultati(match, imprese, season, sciolta());

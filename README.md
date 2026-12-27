@@ -227,3 +227,13 @@ Le prove in browser aprono server temporanei e profili isolati. La suite Chromiu
 - `server.js` server locale, riutilizzabile così com'è dentro l'app Mac
 
 Test: `npm test` (regole), `node test/bilancia.mjs armi|mutatori|arene|prof|anno|cattedra|zaino|caratteri [partite] [seme]` (misura l'equilibrio con i bot), `node test/armi.mjs` (quanto vale ogni arma), `node test/caos.mjs [seme] [secondi]` (partite impazzite, per trovare errori), `node test/suoni.cjs` (quanto è forte ogni suono; le correzioni stanno in `audio.js`), `npm run e2e` (browser veri, richiede Playwright). Un testo nuovo va aggiunto anche in `inglese.js`: `npm test` si lamenta se manca il nome di un'arma, di un'arena o di una sfida.
+
+## Festa
+
+Dalla schermata principale scegli **Festa**, una prima prova e 10, 20 o 40 minuti di gioco attivo. I tempi di voto, pausa e replay si aggiungono alla durata. Ogni telefono può usare una carta per prova e votare la successiva entro 12 secondi. Anche lo schermo ha un voto. I bot riempiono la stanza fino a tre giocatori. Puoi attivare la difficoltà adattiva.
+
+Una vittoria vale tre punti, sei nell’ultima prova. Chi recupera da almeno sei punti di svantaggio ottiene un punto extra per la vittoria. Una missione riuscita vale un punto. La Festa ha una classifica separata. Il pulsante Fine festa chiude la sessione dopo la prova in corso.
+
+Le varianti ambientali modificano le arene esistenti. Per Disegna e combatti prepara prima l’arma sul telefono. Ruoli e quiz si leggono sul telefono. In Impostazioni puoi provare l’inclinazione sui dispositivi compatibili. Da I tuoi record puoi esportare la carriera. A fine partita Video 9:16 registra il KO in verticale quando il browser supporta la registrazione.
+
+Prove riproducibili con `node --test test/festa.test.js` e `node test/festa.cjs lan`.

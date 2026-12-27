@@ -393,3 +393,21 @@ body.corsa .detto { bottom: calc(var(--u) * 8); font-size: calc(var(--u) * 28); 
 #import-prof #ip-cambia { color: var(--rosso); }
 #import-prof button:disabled { opacity: .5; }
 #codice-errore, #g-errore { color: var(--rosso); }
+
+/* Quaderno: i righelli restano dietro al testo e fuori dal campo di gioco. */
+.finale, .foglietto, .scheda, dialog:has(select) {
+  background-image:linear-gradient(90deg,transparent 4%,#e553601f 4% 4.3%,transparent 4.3%),
+    linear-gradient(#387ab015 1px,transparent 1px),linear-gradient(90deg,#387ab015 1px,transparent 1px);
+  background-size:100% 100%,24px 24px,24px 24px;
+}
+.finale .riga {flex-wrap:wrap;justify-content:center}
+.finale h2 {text-decoration:underline #e8bc39 0.06em;text-underline-offset:.05em}
+#b-festa {color:#21273d;transform:rotate(-2deg);box-shadow:2px 3px #202331}
+dialog:has(select)::backdrop {background:#121c3ac9}
+dialog:has(select) .btn, dialog:has(h2) .btn {margin:5px;font:inherit;padding:8px 14px}
+:is(button,select):focus-visible {outline:3px solid #ec6a25;outline-offset:3px}
+@media (prefers-reduced-motion:no-preference) {
+  .finale:not([hidden]),dialog[open]:has(select) {animation:pagina .24s ease-out}
+  .btn:active:not(:disabled), .entra:active:not(:disabled) {scale:.97}
+  @keyframes pagina {from{opacity:0;transform:translateY(12px) rotate(-1deg)}}
+}
