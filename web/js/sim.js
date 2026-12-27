@@ -920,7 +920,7 @@ export class Sim {
     o.flash = o.boss ? 0.075 : 0.12; o.charge = 0; o.dash = 0; o.dashDir = 0;
     if (bySlot !== null && bySlot !== o.slot) { o.lastHit = bySlot; o.lastHitT = 0; }
     if (melee || dmg > 15) this.stop(fury ? 15 : Math.ceil((dmg >= 18 ? 5 : dmg > 10 ? 3 : 2) * (this.fighters.length > 5 ? 0.5 : 1)), fury);
-    this.emit('hit', { slot: o.slot, by: bySlot, x, y, dmg, dealt, kx, ky, bare, fury });
+    this.emit('hit', { residuo:o.hp, slot: o.slot, by: bySlot, x, y, dmg, dealt, kx, ky, bare, fury });
     if (o.hp <= 0) this.kill(o, 'colpo');
     return 'colpito';
   }
@@ -1171,7 +1171,7 @@ export class Sim {
       const left = f.x < s.x + s.w / 2;
       f.x = left ? s.x - f.HW : s.x + s.w + f.HW;
       if (Math.abs(f.vx) > 700 && f.stun > 0) { if(s.riparo) this.colpisciRiparo(s,Math.min(60,Math.round(Math.abs(f.vx)/22)),f.x,f.y-45);
-        f.vx *= -0.5; this.emit('thud', { x: f.x, y: f.y - 45 }); } else f.vx = 0;
+        f.vx *= -0.5; this.emit('thud', { slot:f.slot, x: f.x, y: f.y - 45 }); } else f.vx = 0;
       if (!f.onGround && s.h > 60 && Math.sign(f.input.x) === (left ? 1 : -1) && Math.abs(f.input.x) > 0.3) f.wall = left ? 1 : -1;
     }
     const oy = f.y;

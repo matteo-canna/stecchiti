@@ -16,3 +16,12 @@ test('Squadre e punti',()=>{
  const ps=[0,1,2,3].map(slot=>({slot}));bilancia(ps,[9,8,7,6]);
  assert.deepEqual(ps.map(p=>p.team),[0,1,1,0]);
 });
+import {obiettivi} from '../web/js/profilo.js';
+test('Obiettivi giornalieri e settimanali senza duplicati al rientro',()=>{
+ let r;const d=new Date(2026,1,2);
+ for(let i=1;i<=3;i++)r=obiettivi(r,{id:i,ko:5},d);
+ assert.equal(r.premi,200);
+ assert.deepEqual(obiettivi(r,{id:3,ko:5},d),r);
+ assert.equal(obiettivi(r,null,new Date(2026,1,3)).oggi,0);
+ assert.equal(obiettivi(r,null,new Date(2026,1,9)).settimana,0);
+});

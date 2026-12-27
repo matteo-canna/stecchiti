@@ -13,7 +13,7 @@
     "e2e:lan": "node test/e2e.cjs lan && node test/e2e2.cjs lan && node test/e2e4.cjs lan",
     "e2e:p2p": "node test/e2e.cjs p2p && node test/e2e3.cjs p2p && node test/e2e5.cjs p2p",
     "e2e:ingresso": "node test/e2e6.cjs lan && node test/e2e7.cjs lan && node test/festa.cjs lan",
-    "e2e:eroi": "node test/e2e8.cjs lan && node test/e2e9.cjs lan",
+    "e2e:eroi": "node test/e2e8.cjs lan && node test/e2e9.cjs lan && node test/montaggio.cjs lan",
     "e2e:regressioni": "node test/regressioni.cjs"
   },
   "engines": {

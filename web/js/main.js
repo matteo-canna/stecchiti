@@ -76,6 +76,8 @@ const match = new Match({
   onEvent(e) {
     renderer.onEvent(e, match); sfx.play(e);
     if (e.replay) return;
+    if(e.type==='perfetta') racconta({text:tr('Neanche un graffio!'),pri:3});
+    if(e.type==='riparorotto') racconta({text:tr('E il banco chi lo ripaga?'),pri:2});
     racconta(cronaca.on(e, match)); spiegazioni(e); diario.on(e, match); imprese.on(e, match);
     if (e.type === 'furyfull') buzz(e.slot, 180, 'furia');
     if (e.type === 'eroe') buzz(e.slot, 300, 'furia'); if (e.type === 'eroefine' || e.type === 'furyout') buzz(e.slot, 60, 'carica');
@@ -153,6 +155,7 @@ function ricevi(c, m) {
         if (error) net.send(c, { t: error });
         return;
       }
+      if(Number.isInteger(m.livello))p.stile=Math.min(3,Math.max(0,Math.floor(m.livello/2)));
       const old = padOf(p.slot);
       if (old !== null && old !== c) { pads.get(old).slot = null; net.close(old); }
       if (nuovo) sfx.play({ type: 'join' });
@@ -430,7 +433,7 @@ $('b-diario').onclick = async () => { const t = diario.text(); if (!t) { $('cl-n
 $('b-verticale').onclick=async()=>{
   const b=$('b-verticale'),id=match.id;
   b.disabled=true;b.textContent='Preparo il video…';
-  const v=await filmaKO(match.best,sfx,true).catch(()=>null);
+  const v=await filmaKO(match.best,sfx,true,match.highlights.slice(1)).catch(()=>null);
   b.disabled=false;b.textContent=v?'Video 9:16':'Il video non è riuscito';
   if(v&&match.id===id&&match.phase==='final')showVideo($('foto'),v,nomeVideo(v.type));
 };

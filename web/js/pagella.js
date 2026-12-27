@@ -1,7 +1,7 @@
 // Pagella di fine partita: voti e titoli ricavati da quello che ognuno ha combinato.
 import { isMia } from './armi.js';
 import { DA_LONTANO, OGGETTI } from './sim.js';
-export const newStats = () => ({ dmg: 0, bare: 0, taken: 0, parry: 0, falls: 0, alone: 0, dash: 0, jumps: 0, shots: 0, throws: 0, picks: 0, fury: 0, best: 0, heavy: 0, emo: 0, zaini: 0, prese: 0, mosse: 0, contagi: 0, corse: 0, lontano: 0, eroi: 0, gemme: 0, sedie: 0, porte: 0, w: {}, v: {}, arma: 'mani' });
+export const newStats = () => ({ perfette:0, muri:0, miracoli:0, dmg: 0, bare: 0, taken: 0, parry: 0, falls: 0, alone: 0, dash: 0, jumps: 0, shots: 0, throws: 0, picks: 0, fury: 0, best: 0, heavy: 0, emo: 0, zaini: 0, prese: 0, mosse: 0, contagi: 0, corse: 0, lontano: 0, eroi: 0, gemme: 0, sedie: 0, porte: 0, w: {}, v: {}, arma: 'mani' });
 
 /** Aggiorna le statistiche con un evento della lotta. `of(slot)` ritorna le statistiche del giocatore. */
 export function record(e, of) {
@@ -10,6 +10,9 @@ export function record(e, of) {
   const me = e.slot !== undefined ? of(e.slot) : null, by = e.by !== undefined && e.by !== null && e.by !== e.slot ? of(e.by) : null;
   if (e.type === 'hit') { if (me) me.taken += e.dealt; if (by) { const k = e.bare ? 'mani' : by.arma; by.w[k] = (by.w[k] || 0) + e.dealt; by.dmg += e.dealt; by.best = Math.max(by.best, e.dealt); if (e.bare) by.bare += e.dealt; else if (DA_LONTANO.includes(by.arma)) by.lontano += e.dealt; } }
   if (!me) return;
+  if(e.type==='perfetta')me.perfette++;
+  if(e.type==='thud')me.muri++;
+  if(e.type==='hit'&&e.residuo>0&&e.residuo<=1)me.miracoli++;
   if ((e.type === 'shoot' || e.type === 'swing') && e.weapon) me.arma = isMia(e.weapon) ? 'mia' : e.weapon;
   if (e.type === 'parry' || e.type === 'presa') me.parry++;
   if (e.type === 'ko' && e.cause === 'vuoto') { me.falls++; if (e.by === null) me.alone++; }
@@ -50,6 +53,9 @@ const TITLES = [
 
 // Premi di fine partita: tre titoli scherzosi, di solito a tre persone diverse.
 const PREMI = [
+  { t:'Intoccabile', k:'perfette', min:2, unit:2, n:()=> 'Schivate perfette' },
+  { t:'Il muratore', k:'muri', min:2, unit:2, n:()=> 'Rimbalzato contro le pareti' },
+  { t:'Il miracolato', k:'miracoli', min:1, unit:.5, n:()=> 'Sopravvissuto con un punto vita' },
   { t: 'Miglior cecchino', k: 'lontano', min: 60, unit: 220, n: (v) => `${v} danni da lontano` },
   { t: 'Più volte nel vuoto', k: 'falls', min: 1, unit: 2.5, n: (v) => (v === 1 ? 'Una caduta' : `${v} cadute`) },
   { t: 'Cacciatore di eroi', k: 'eroi', min: 1, unit: 1.2, n: (v) => (v === 1 ? 'Un supereroe steso' : `${v} supereroi stesi`) },

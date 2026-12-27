@@ -33,7 +33,11 @@ export function regia(m,key){
     make(menu,'button','Annulla',()=>menu.close()); menu.showModal();
   };
   let timer,passaggio=false;
-  function reset(){clearInterval(timer);menu.close();banner.hidden=true;m.festa=null;}
+  function reset(){
+    clearInterval(timer);menu.close();banner.hidden=true;
+    const ondate=m.festa?.id==='ondate';m.festa=null;
+    if(ondate&&m.phase==='final'){m.toLobby();m.setGioco('botte');}
+  }
   function via(id){
     clearInterval(timer);menu.close();
     if(m.phase==='final'){passaggio=true;m.toLobby();passaggio=false;}
@@ -42,7 +46,7 @@ export function regia(m,key){
     banner.hidden=false;
     const aggiorna=()=>{
       const f=m.festa,t=Math.ceil(f.left);
-      tempo.textContent=(f.ultima?'×2 · ':'')+tr(prove[id][m.phase==='count'?1:0])+' · '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')+'  ';
+      tempo.textContent=(f.sorpresa?tr('Pavimento bagnato')+' · ':'')+(f.ultima?'×2 · ':'')+tr(prove[id][m.phase==='count'?1:0])+' · '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')+'  ';
       banner.hidden=!!m.paused||m.phase==='replay'||m.phase==='end';
     };aggiorna();timer=setInterval(aggiorna,300);
   }
@@ -51,7 +55,7 @@ export function regia(m,key){
     const f=m.festa,ordine=[...m.players].sort((a,b)=>f.punti[b.slot]-f.punti[a.slot]);
     make(menu,'h2',f.ultima?'Podio della festa':'Classifica della festa');
     for(const p of ordine)make(menu,'div',(f.punti[p.slot]===f.punti[ordine[0].slot]?'★ ':'')+p.name+' · '+f.punti[p.slot]);
-    if(f.ultima) make(menu,'button','Mostra pagella',reset);
+    if(f.ultima) make(menu,'button',f.id==='ondate'?'Torna in classe':'Mostra pagella',reset);
     else {
       const t=make(menu,'p','');let sec=12;
       const buttons=f.opzioni.map((x,i)=>make(menu,'button',prove[x][0],()=>f.voti.set(-1,i)));
@@ -78,7 +82,12 @@ export function telefono(s,send){
   if(!f){box?.remove();box=null;return;}
   box??=foglio(document.body,'aside');box.replaceChildren();
   if(!box.dataset.ready)box.style.cssText+='top:12%;left:50%;transform:translateX(-50%);font-size:12px;padding:4px;max-width:52vw';
-  box.dataset.ready='1';make(box,'div',f.v?'Vota la prossima prova':f.msg);
+  box.dataset.ready='1';  if(f.lato!==undefined){
+    const posizione=make(box,'span','');
+    posizione.textContent='['+'·'.repeat(f.lato)+'●'+'·'.repeat(4-f.lato)+']'+(f.amici==null?'':'  +'+f.amici);
+    posizione.setAttribute('aria-label','Posizione '+(f.lato+1)+'/5');
+  }
+  make(box,'div',f.v?'Vota la prossima prova':f.msg);
   if(f.q)make(box,'span',f.q);
   const items=f.v||f.r||(f.carta?['Scudo','Cura','Furia']:[]);
   items.forEach((x,i)=>{

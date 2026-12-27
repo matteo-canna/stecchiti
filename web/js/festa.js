@@ -59,6 +59,9 @@ export class Festa {
     m.guida = false;
     for (const p of m.players) this.mine.set(p.slot, (p.slot + this.turno)%3);
     if(!m.start())return false;
+    m.sim.obiettivo={id,ruolo:this.ruolo,bersaglio:this.bersaglio};
+    this.sorpresa=this.turno%4===0&&id==='botte';
+    if(this.sorpresa)m.sim.mut.add('bagnato');
     if(id==='biblioteca'&&!m.sim.ripari.length)m.sim.mettiRipari(4);
     if(id==='proteggi'){
       const f=m.sim.fighters.find(x=>x.slot===this.ruolo);f.hp=f.hpMax*=2;
@@ -93,7 +96,10 @@ export class Festa {
     const privato=this.id==='traditore'?(k===this.ruolo?'Stendi '+m.get(this.bersaglio)?.name:'Ferma il traditore'):
       this.id==='infiltrato'?(k===this.ruolo?'Scopri la regola':this.regola?'Salta ogni 3 secondi':'Resta a terra ogni 3 secondi'):
       this.id==='nascondino'?(k===this.ruolo?'Trova gli altri':'Fermati per mimetizzarti'):null;
-    return {msg:privato||(this.bonus.has(k)?'Missione riuscita +1':['Para alla perfezione','Fai un KO','Infliggi 15 danni in un colpo'][this.mine.get(k)]),
+    const io=m.sim.fighters.find(f=>f.slot===k);
+    const lato=io?Math.min(4,Math.max(0,Math.floor(5*io.x/m.sim.W))):2;
+    const amici=io?.team!=null?m.sim.alive().filter(f=>f.team===io.team&&f.slot!==k).length:null;
+    return {lato,amici,msg:privato||(this.bonus.has(k)?'Missione riuscita +1':['Para alla perfezione','Fai un KO','Infliggi 15 danni in un colpo'][this.mine.get(k)]),
       q:quiz?this.a+' × '+this.b+' = ?':null, r:quiz?[0,1,2].map(i=>this.a*this.b+i-this.sol):null,
       carta:!quiz&&!this.usate.has(k)&&m.phase==='fight', turno:this.turno};
   }
@@ -117,7 +123,10 @@ export class Festa {
     const ok={slot:this.ruolo,team:ruolo?.team??null};
     const resto={slot:altri[0]?.slot??this.bersaglio,team:altri[0]?.team??null};
     if(this.id==='traditore'){
-      if(this.svelato||!altri.length)return ok;
+      if(this.svelato)return ok;
+      if(!s.fighters.find(f=>f.slot===this.bersaglio)?.alive){
+        m.vincitori=new Set(m.players.filter(p=>p.slot!==this.ruolo).map(p=>p.slot));return resto;
+      }
       if(!ruolo?.alive||s.time>=35){
         m.vincitori=new Set(m.players.filter(p=>p.slot!==this.ruolo).map(p=>p.slot));return resto;
       }
@@ -125,7 +134,7 @@ export class Festa {
     if(this.id==='nascondino'&&s.time>=30&&altri.length)return resto;
     if(this.id==='proteggi'){
       const sec=s.fighters.find(f=>f.slot===this.bersaglio);
-      if(!sec?.alive)return ok;
+      if(!sec?.alive&&ruolo?.alive)return ok;
       if(s.time>=30)return resto;
     }
     return null;
@@ -172,7 +181,7 @@ export class Festa {
     if(this.id==='vento') for(const f of vivi) f.vx+=Math.sin(t*1.3)*dt*1100;
     if(this.id==='royal'){
       this.bordo=Math.min(s.W*.46,Math.max(0,t-3)*14);
-      for(const f of vivi) if(f.x<this.bordo||f.x>s.W-this.bordo) s.hurt(f,null,6,f.x<s.W/2?280:-280,-130,{unblockable:true});
+      for(const f of vivi) if((f.x<this.bordo||f.x>s.W-this.bordo)&&f.stun<=0) s.hurt(f,null,6,f.x<s.W/2?280:-280,-130,{unblockable:true});
     }
   }
   disegna(c,s) {

@@ -65,6 +65,14 @@ export class Bot {
     // Lontano dal bersaglio, con le porte si fa prima.
     if (sim.porte && goal && !f.inPorta) for (const [a, b] of [sim.porte, [...sim.porte].reverse()]) { const giro = Math.hypot(a[0] - f.x, a[1] - f.y) + Math.hypot(b[0] - goal.x, b[1] - goal.y); if (giro < Math.hypot(goal.x - f.x, goal.y - f.y) * 0.6) { goal = { x: a[0], y: a[1] }; forWeapon = false; break; } }
     // Una sedia a portata di mano: la prende (con Lancia) e la tira.
+    const missione=sim.obiettivo;
+    if(missione?.id==='proteggi'||missione?.id==='traditore'&&f.slot===missione.ruolo){
+      const capo=sim.fighters.find(x=>x.slot===missione.bersaglio&&x.alive);
+      if(capo&&f.slot===missione.ruolo){goal=foe=capo;fd=Math.hypot(f.x-capo.x,f.y-capo.y);forWeapon=false;}
+      else if(capo&&capo!==f&&foe&&fd>170){
+        goal={x:capo.x+Math.sign(foe.x-capo.x)*95,y:capo.y};forWeapon=false;
+      }
+    }
     if (!f.weapon && !f.eroe && !f.malato && !furious && !(T && T.by === f.slot) && fd > 130 && fd < 520 && this.rng() < skill * 0.2 && sim.pickups.some((p) => WEAPONS[p.kind]?.oggetto && Math.abs(p.x - f.x) < 44 && Math.abs(p.y - f.y) < 40)) return { x: 0, y: 0, held: BTN.THROW, dash };
     const range = f.weapon && RANGE[f.weapon.kind];
     if (this.t <= 0) { this.t = 0.25 + this.rng() * 0.4; this.strafe = this.rng() < 0.5 ? -1 : 1; this.fire = this.rng() < skill * C.aggr; }

@@ -237,3 +237,9 @@ Una vittoria vale tre punti, sei nell’ultima prova. Chi recupera da almeno sei
 Le varianti ambientali modificano le arene esistenti. Per Disegna e combatti prepara prima l’arma sul telefono. Ruoli e quiz si leggono sul telefono. In Impostazioni puoi provare l’inclinazione sui dispositivi compatibili. Da I tuoi record puoi esportare la carriera. A fine partita Video 9:16 registra il KO in verticale quando il browser supporta la registrazione.
 
 Prove riproducibili con `node --test test/festa.test.js` e `node test/festa.cjs lan`.
+
+Nel profilo, tre partite al giorno danno 50 XP e 15 KO a settimana ne danno 150. La settimana riparte il lunedì. Salendo di livello cambiano il titolo e gli effetti cosmetici. La posizione sul telefono durante la Festa va da sinistra a destra, il numero accanto mostra i compagni rimasti in piedi.
+
+In Ruba lo zaino e Scorta la gemma, dopo 90 secondi vince la squadra in vantaggio. In parità si continua fino al punto decisivo. Dal secondo 120 conta anche il danno totale come spareggio.
+
+Video 9:16 monta fino a tre KO in un solo filmato. Prova il flusso con `node test/montaggio.cjs lan`. Il test `node --test test/matrice.test.js` misura il tempo della simulazione e controlla che i valori fisici restino finiti combinando armi, eroi, mutatori e ritardi diversi.

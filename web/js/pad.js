@@ -8,6 +8,7 @@ import { tr, cambioLingua, watchPage } from './lingua.js';
 import { INKS, HATS, VESTI, FREE_HATS, TALENTI, cleanTal, SPECIALI, cleanMossa, EMOTES, LESSONS, TEAMS, ART, cleanName, cleanArt } from './looks.js';
 import { pose, drawPose, drawHat, drawArt, drawIcon, drawLock, segnoSVG } from './stickman.js';
 import { BTN, WEAPONS, ITEMS } from './sim.js';
+import {obiettivi,profilo} from './profilo.js';
 import { cleanCareer, addMatch, unlocked, progress, top } from './carriera.js';
 import { showFoto, showVideo } from './foto.js';
 import { Rimonta, nomeVideo } from './spedizione.js';
@@ -27,6 +28,8 @@ watchPage();
 const store = { get(k) { try { return localStorage.getItem('stecchiti.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('stecchiti.' + k, v); } catch { /* navigazione privata */ } } };
 let pid = store.get('pid'); if (!pid) { pid = newId(); store.set('pid', pid); }
 let career = cleanCareer(null); try { career = cleanCareer(JSON.parse(store.get('carriera'))); } catch { /* prima partita */ }
+let sfide=obiettivi();
+try{sfide=obiettivi(JSON.parse(store.get('sfide')));}catch{}
 let me = { name: '', ink: Math.floor(Math.random() * INKS.length), hat: 1 + Math.floor(Math.random() * (FREE_HATS - 1)), art: null, tal: TALENTI[0].id, mossa: SPECIALI[0].id, arma: null, veste: 0 };
 try { const s = JSON.parse(store.get('me')); if (s) me = { name: cleanName(s.name), ink: INKS[s.ink] ? s.ink : 0, hat: unlocked(s.hat, career) ? s.hat : 0, art: cleanArt(s.art), tal: cleanTal(s.tal), mossa: cleanMossa(s.mossa), arma: cleanArma(s.arma), veste: unlocked(s.veste, career, VESTI) ? s.veste : 0 }; } catch { /* niente di salvato */ }
 
@@ -50,13 +53,13 @@ function connect(code) {
     onMsg, onRtt: paintSignal,
   });
 }
-const rejoin = () => net.send({ t: 'join', pid, name: me.name, ink: me.ink, hat: me.hat, art: me.art, tal: me.tal, mossa: me.mossa, arma: me.arma, veste: me.veste });
+const rejoin = () => net.send({ t: 'join', pid, livello:profilo(career,sfide).lv, name: me.name, ink: me.ink, hat: me.hat, art: me.art, tal: me.tal, mossa: me.mossa, arma: me.arma, veste: me.veste });
 function form() { if (['p-disegna', 'p-arma', 'p-talento', 'p-prof', 'p-mio'].some((k) => !$(k).hidden)) return; joined = false; setOpen = false; show('p-crea'); if (!$('nome').value) $('nome').value = me.name; paintForm(); }
 
 function onMsg(m) {
   if (m.t === 'ciao' || (m.t === 'stato' && !joined)) { automatico = false; store.set('ultimo', JSON.stringify({ c: stanza, t: Date.now() })); } // lo schermo ha risposto: la stanza c'è davvero
   if (m.t === 'ciao') { used = m.used || []; setFull(m.full, m.attesa); if (watching) { net.send({ t: 'guarda' }); return; } if (joined) rejoin(); /* lo schermo si è ricaricato */ else if (used.includes(me.ink)) me.ink = Math.max(0, INKS.findIndex((_, i) => !used.includes(i))); /* tutti presi: classe piena */ paintForm(); }
-  if (m.t === 'fuori') { wantBack = false; if (diretto && !joined) { diretto = false; rejoin(); } else form(); }
+  if (m.t === 'fuori') { telefono({},()=>{}); wantBack = false; if (diretto && !joined) { diretto = false; rejoin(); } else form(); }
   if (m.t === 'pieno') { setFull(true); watch(); }
   if (m.t === 'pubblico' && watching) { crowd = m; paintCrowd(); }
   if (m.t === 'buzz') { buzz(Math.min(400, m.ms | 0)); feel(m.k); }
@@ -80,7 +83,7 @@ let album = [], nuove = []; try { album = cleanAlbum(JSON.parse(store.get('album
 function endMatch(f) {
   const r = addMatch(career, f); if (r.career.ultima === career.ultima) return;
   const got = cleanAlbum(f.imprese).filter((k) => !album.includes(k)); if (got.length) { album = [...album, ...got]; nuove = got; store.set('album', JSON.stringify(album)); }
-  career = r.career; fresh = r.news; freshV = r.vesti; store.set('carriera', JSON.stringify(career)); if (fresh.length || freshV.length) buzz([60, 60, 60, 60, 200]);
+  sfide=obiettivi(sfide,f);store.set("sfide",JSON.stringify(sfide));career = r.career; fresh = r.news; freshV = r.vesti; store.set('carriera', JSON.stringify(career)); if (fresh.length || freshV.length) buzz([60, 60, 60, 60, 200]);
 }
 function setFull(v, attesa = false) {
   full = !!v; if (joined) return;
@@ -163,13 +166,15 @@ const armaName = (k) => (k === 'mani' ? 'Mani nude' : k === 'mia' ? 'Arma disegn
 $('esporta').onclick=()=>{
   const a=document.createElement('a');
   a.download='stecchiti-carriera.json';
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,career,album},null,2)],{type:'application/json'}));
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,career,album,sfide},null,2)],{type:'application/json'}));
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 };
 $('b-record').onclick = () => {
   const c = career, a = top(c.armi), v = top(c.vittime), rows = [['Partite', c.partite], ['Vinte', c.partite ? `${c.vinte} (${Math.round((c.vinte * 100) / c.partite)}%)` : 0], ['Avversari stesi', c.ko], ['Danni fatti', c.danni], ['Arma preferita', a ? `${armaName(a[0])}, ${a[1]} danni` : 'Ancora nessuna'], ['Vittima preferita', v ? `${v[0]}, ${v[1]} volte` : 'Ancora nessuna'], ['Voto più alto', c.meglio ? `${Math.floor(c.meglio / 2)}${c.meglio % 2 ? '½' : ''}` : '-'], ['Colpi della Furia', c.furia], ['Tornei vinti', c.tornei], ['Professori battuti', c.prof], ['Cappelli', `${HATS.filter((_, i) => unlocked(i, c)).length} di ${HATS.length}`]];
-  const xp=c.partite*20+c.vinte*30+c.ko*5+10*c.parate, lv=1+Math.floor(xp/250);
-  rows.unshift(['Livello',lv],['XP',xp],['Titolo',lv>=20?'Preside':lv>=10?'Capoclasse':lv>=4?'Veterano':'Matricola']);
+  sfide=obiettivi(sfide);
+  const {xp,lv,titolo}=profilo(c,sfide);
+  rows.unshift(['Livello',lv],['XP',xp],['Titolo',titolo],['Partite oggi',Math.min(3,sfide.oggi)+'/3 · +50 XP'],['KO settimanali',Math.min(15,sfide.settimana)+'/15 · +150 XP']);
+  for(const [nome,num] of Object.entries(c.vittime).sort((a,b)=>b[1]-a[1]).slice(0,3))rows.push(['Rivalità',nome+' · '+num+' KO']);
   $('record').replaceChildren(...rows.flatMap(([k, x]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: String(x) })])); show('p-record');
 };
 $('b-rec-ok').onclick = () => { show('p-imp'); paintSettings(); };

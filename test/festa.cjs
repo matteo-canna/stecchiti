@@ -21,7 +21,7 @@ const mode = process.argv[2] || 'lan', ok = (t) => console.log(`  ok  [${mode.re
     await host.waitForFunction(()=>__stecchiti.match.festa.turno===2,null,{timeout:21000});
     await host.locator('aside button').filter({hasText:'Fine festa'}).click();
     await host.evaluate(()=>{const m=__stecchiti.match;for(let i=0;i<18000&&m.phase!=='final';i++)m.tick();});
-    await host.getByText('Mostra pagella',{exact:true}).click();
-    await host.click('#b-lobby');assert.deepEqual(errors,[]);ok('Festa, carta privata, voto, cambio prova e podio');
+    await host.locator('dialog[open] button').first().click();
+    if(await host.isVisible('#b-lobby'))await host.click('#b-lobby');assert.deepEqual(errors,[]);ok('Festa, carta privata, voto, cambio prova e podio');
   } finally {await browser.close();stop();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

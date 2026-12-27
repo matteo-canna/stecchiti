@@ -321,6 +321,8 @@ export class Renderer {
         break;
       }
       case 'ko': {
+        const stile=match.get(e.by)?.stile;
+        if(stile&&!this.calm)burst(12*stile,e.x,e.y-40,this.ink(match.get(e.by)),620,270,9,1);
         const f = (match.view || this.sim).fighters.find((g) => g.slot === e.slot);
         if (e.cause === 'vuoto') {
           const x = Math.max(40, Math.min(this.W - 40, e.x)), y = Math.min(this.H - 10, e.y);
@@ -473,10 +475,20 @@ export class Renderer {
       if (f.ghost && pl && pl.type !== 'bot') names.push({ t: pl.name, x: f.x, y: f.y - 92, c: this.ink(pl), a: 0.6, s: pl.ink });
       if (f.ghost && pl) { const x = f.px + (f.x - f.px) * alpha, y = f.py + (f.y - f.py) * alpha; c.globalAlpha = 0.62; drawGhost(c, x, y, { color: this.ink(pl), paper: th.paper, hat: pl.hat, art: pl.art, facing: f.facing, time: this.time + f.slot, boo: f.boo > 3.4 }); c.globalAlpha = 1; continue; }
       if (!f.alive || !pl) continue;
+      if(!this.calm && f.dash>0 && pl.stile){
+        c.save();c.strokeStyle=this.ink(pl);c.lineWidth=4;c.globalAlpha=.6;
+        for(let i=0;i<pl.stile;i++){c.beginPath();c.moveTo(f.x,f.y-25-i*12);c.lineTo(f.x-f.dashDir*(55+15*i),f.y-25-i*12);c.stroke();}
+        c.restore();
+      }
       if(match.festa?.id==='nascondino'&&match.phase==='fight'&&f.slot!==match.festa.ruolo&&f.onGround&&Math.abs(f.vx)<8&&!f.atk&&!f.stun){
         c.fillStyle='#d5ad76';c.strokeStyle=th.line;c.fillRect(f.x-32,f.y-60,64,60);c.strokeRect(f.x-32,f.y-60,64,60);continue;
       }
       const K = f.K, g = { ...f, weapon: f.weapon?.kind, x: f.px + (f.x - f.px) * alpha, y: f.py + (f.y - f.py) * alpha, cheer: match.phase === 'final' || (match.phase === 'end' && match.isWinner(f.slot) && f.onGround) };
+      if(!this.calm&&match.phase==='count'&&match.el<.7){
+        const k=Math.max(0,1-match.el/.7);
+        g.y-=Math.abs(Math.sin(k*Math.PI))*(24+(pl.ink%4)*8);
+      }
+      if(g.cheer&&!this.calm&&pl.stile)g.y-=Math.abs(Math.sin(this.time*(3+pl.stile)))*pl.stile*7;
       if (f.malato && dt && !this.calm && Math.random() < 0.12) this.parts.push({ x: g.x + (Math.random() - 0.5) * 30, y: g.y - 60 - Math.random() * 40, vx: 0, vy: -50, r: 4 + Math.random() * 3, color: '#7ddc3f', life: 0.6, g: -60 });
       const col = f.eroe ? coloreEroe(f.eroe, th.chalk) : f.malato ? (th.chalk ? '#a8ea74' : '#4a8f1c') : this.ink(pl), P = pose(g, this.time), rage = f.fury >= 100;
       if (f.charge > 0.12) { const k = Math.min(1, f.charge / CHARGE), j = k >= 1 && !this.calm ? (Math.random() - 0.5) * 4 : 0; for (const q of [P.head, P.neck, P.hip, P.sh]) q[0] += j - f.facing * 5 * k; }

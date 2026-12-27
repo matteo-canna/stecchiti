@@ -1,5 +1,8 @@
 // Testi in inglese. FORME: frasi con pezzi variabili; `t` traduce un pezzo, se lo conosce.
 export const EN = {
+  'Neanche un graffio!':'Not a scratch!','E il banco chi lo ripaga?':'Who is paying for that desk?',
+  'Rivalità':'Rivalry','Partite oggi':'Games today','KO settimanali':'Weekly KOs',
+  'Intoccabile':'Untouchable','Il muratore':'Bricklayer','Il miracolato':'Miracle kid','Schivate perfette':'Perfect dodges','Rimbalzato contro le pareti':'Bounced off the walls','Sopravvissuto con un punto vita':'Survived with one hit point',
   'Bot adattivi':'Adaptive bots','Inclina per muoverti':'Tilt to move','Usa la levetta':'Use joystick','Sensore non disponibile':'Sensor unavailable',
   'Il traditore':'Traitor','Nascondino':'Hide and seek','Infiltrato':'Undercover','Proteggi il secchione':'Protect the nerd','Disegna e combatti':'Draw and fight','Sopravvivenza':'Survival','Scuolabus':'School bus','Palestra elastica':'Trampoline gym','Mensa':'Cafeteria','Laboratorio':'Laboratory','Biblioteca':'Library','Corridoio':'Hallway','Bagno':'Bathroom','Quaderno':'Notebook',
   'Esporta carriera':'Export career','Livello':'Level','Titolo':'Title','Capoclasse':'Class leader','Veterano':'Veteran','Matricola':'Rookie','Preside':'Principal','OLÉ!':'OLÉ!',

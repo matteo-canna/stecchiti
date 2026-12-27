@@ -9,9 +9,12 @@ export const tipoVideo = () => (typeof MediaRecorder === 'undefined' || !HTMLCan
 export function didascalia(best) { const { a, b, rec } = best; return a ? tr(rec.ko.cause === 'presa' ? `${a} prende al volo ${b}` : `${a} stende ${b}`) : tr(`${b} fa tutto da sé`); }
 
 /** Rigira il replay su un foglio a parte e lo registra: dura circa cinque secondi. Ritorna un Blob. */
-export async function filmaKO(best, sfx = null, verticale = false) {
+export async function filmaKO(best, sfx = null, verticale = false, altri = []) {
   const mime = tipoVideo(); if (!mime) return null; await document.fonts?.ready;
-  const cv = document.createElement('canvas'), r = new Renderer(cv), replay = new Replay(best.rec), get = (s) => best.people.get(s) ?? null;
+  const cv = document.createElement('canvas'), r = new Renderer(cv);
+  let replay = new Replay(best.rec);
+  const coda=altri.slice(0,2);
+  const get = (s) => best.people.get(s) ?? null;
   const match = { phase: 'replay', replay, view: replay.view, sim: best.rec.sim, players: [...best.people.values()].filter((p) => p.slot < 90), get, isWinner: () => false, coop: best.coop, gioco: 'botte', sfida: null, paused: null, ballot: null, wait: 0, umano: null, didascalia: didascalia(best) };
   r.resize(1280, 720, 1); r.setSim(best.rec.sim); r.calm = false;
   const out=verticale?document.createElement('canvas'):cv;
@@ -24,7 +27,7 @@ export async function filmaKO(best, sfx = null, verticale = false) {
     c.textAlign='center';c.fillStyle='#2044ac';c.font='900 96px "Londrina Solid",sans-serif';
     c.fillText('Stecchiti!',360,195);
     c.fillStyle='#20253b';c.font='bold 34px sans-serif';c.fillText(didascalia(best),360,280,680);
-    const x=Math.min(640,Math.max(0,best.rec.ko.x*1280/best.rec.sim.W-320));
+    const x=Math.min(640,Math.max(0,((replay.view.fighters.find(f=>f.slot===best.rec.ko.slot)?.x??best.rec.ko.x)*1280/best.rec.sim.W-320)));
     c.drawImage(cv,x,0,640,720,0,324,720,810);
     c.fillText('matteo-canna.github.io/stecchiti',360,1210,680);
   }
@@ -48,6 +51,11 @@ export async function filmaKO(best, sfx = null, verticale = false) {
       const step = () => {
         const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; acc += dt;
         while (acc >= DT) { acc -= DT; if (!over && !replay.step((e) => { r.onEvent(e, match); s?.play(e); })) over = 1e-6; }
+        if(over>0.14&&coda.length){
+          best=coda.shift();replay=new Replay(best.rec);
+          Object.assign(match,{replay,sim:best.rec.sim,players:[...best.people.values()].filter(p=>p.slot<90),didascalia:didascalia(best)});
+          r.clearFx();r.setSim(match.sim);over=0;
+        }
         match.view = replay.view; if (over) { over += dt; replay.frac = 0; }
         r.draw(match, dt, over ? 1 : replay.frac); if (!verticale && over > 0.35) card(over - 0.35); monta();
         if (over > 1.9) { clearInterval(t); ok(); }
@@ -55,7 +63,7 @@ export async function filmaKO(best, sfx = null, verticale = false) {
       t = setInterval(() => {
         try { step(); } catch (e) { no(e); }
       }, 1000 / 30);
-      timeout = setTimeout(() => no(new Error('video')), 18000);
+      timeout = setTimeout(() => no(new Error('video')), 18000 + altri.length*6000);
     });
     clearTimeout(timeout);
     if (rec.state !== 'inactive') rec.stop();
