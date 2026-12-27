@@ -18,7 +18,11 @@ const mode = process.argv[2] || 'lan', ok = (t) => console.log(`  ok  [${mode.re
     await a.click('#tab-addosso'); await a.locator('#vesti button').nth(1).click(); await a.locator('#vesti button').nth(8).click(); assert.match(await a.textContent('#cappello'), /Ali: batti 5 professori/); await a.click('#b-entra'); await b.click('#b-entra');
     await until(() => __stecchiti.match.players.length === 2); assert.equal(await S(() => __stecchiti.match.players.find((p) => p.name === 'Anna').veste), 1); ok('vestito scelto, quelli col lucchetto no');
 
-    await a.click('#b-imp'); await a.click('#schede [data-s=suoni]'); await a.click('#u-rec'); await until(() => __stecchiti.match.players.find((p) => p.name === 'Anna').urlo?.length > 2000); await a.click('#u-via'); await until(() => !__stecchiti.match.players.find((p) => p.name === 'Anna').urlo); await a.click('#f-imp .entra'); ok('urlo registrato, arrivato allo schermo e cancellato');
+    await a.click('#b-imp'); await a.click('#schede [data-s=suoni]'); await a.click('#u-rec'); await until(() => __stecchiti.match.players.find((p) => p.name === 'Anna').urlo?.length > 2000); await a.uncheck('#u-invia');
+    await until(() => !__stecchiti.match.players.find((p) => p.name === 'Anna').urlo);
+    await a.check('#u-invia');
+    await until(() => __stecchiti.match.players.find((p) => p.name === 'Anna').urlo?.length > 2000);
+    await a.click('#u-via'); await until(() => !__stecchiti.match.players.find((p) => p.name === 'Anna').urlo); await a.click('#f-imp .entra'); ok('urlo registrato, arrivato allo schermo e cancellato');
     await a.click('#t-nome'); await until(() => [...__stecchiti.renderer.spots.values()].some((t) => t > 0)); ok('tocco il mio nome e lo schermo mi indica');
 
     await gioco('prof', 'insieme'); await host.click('#b-umano'); await a.click('text=Sono pronto'); await b.click('text=I’m ready'); await until(() => __stecchiti.match.phase === 'fight');

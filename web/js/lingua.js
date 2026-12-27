@@ -31,19 +31,43 @@ export function tr(s) {
 
 const ATTR = ['aria-label', 'placeholder', 'title', 'alt'];
 const SKIP = '[data-nt], .nome, .arena-nome, script, style, #codice, #indirizzo, #detto';
-function node(n) { if (n.parentElement?.closest(SKIP)) return; const t = tr(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; }
+// Conserva l'originale solo finché il gioco non riscrive il testo. I nodi rimossi sono liberabili.
+const originali = new WeakMap();
+function traduci(n, a) {
+  const v = a ? n.getAttribute(a) : n.nodeValue;
+  if (v === null) return;
+  const dict = originali.get(n) || {}, old = dict[a];
+  const base = old?.testo === v ? old.base : v, testo = tr(base);
+  if (v === testo) return;
+  dict[a] = { base, testo }; originali.set(n, dict);
+  if (a) n.setAttribute(a, testo); else n.nodeValue = testo;
+}
+function node(n) { if (!n.parentElement?.closest(SKIP)) traduci(n, ''); }
 function tree(el) {
   if (el.nodeType === 3) return node(el);
   if (el.nodeType !== 1) return;
-  for (const e of [el, ...el.querySelectorAll('*')]) for (const a of ATTR) if (e.hasAttribute(a)) { const v = e.getAttribute(a), t = tr(v); if (t !== v) e.setAttribute(a, t); }
+  for (const e of [el, ...el.querySelectorAll('*')]) for (const a of ATTR) if (e.hasAttribute(a)) traduci(e, a);
   const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); while (w.nextNode()) node(w.currentNode);
 }
-/** Traduce la pagina e continua a farlo mentre cambia. */
+let observer;
 export function watchPage() {
-  document.documentElement.lang = L; if (L !== 'en') return;
+  observer?.disconnect();
+  document.documentElement.lang = L;
   tree(document.body);
-  new MutationObserver((list) => { for (const m of list) { if (m.type === 'childList') for (const n of m.addedNodes) tree(n); else if (m.type === 'characterData') node(m.target); else { const v = m.target.getAttribute(m.attributeName), t = tr(v); if (v !== null && t !== v) m.target.setAttribute(m.attributeName, t); } } })
-    .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR });
+  if (L !== 'en') return;
+  observer = new MutationObserver((list) => {
+    for (const m of list) {
+      if (m.type === 'childList') for (const n of m.addedNodes) tree(n);
+      else if (m.type === 'characterData') node(m.target);
+      else traduci(m.target, m.attributeName);
+    }
+  });
+  observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR });
+}
+export function cambioLingua(button, aggiorna) {
+  const label = () => { button.textContent = lang() === 'en' ? 'Italiano' : 'English'; };
+  label();
+  button.onclick = () => { setLang(lang() === 'en' ? 'it' : 'en'); watchPage(); label(); aggiorna(); };
 }
 /** Fa passare dalla traduzione anche quello che si scrive sui canvas; `ctx.nomi = true` lascia stare i nomi delle persone. */
 export function trCanvas(ctx) { for (const k of ['fillText', 'strokeText', 'measureText']) { const f = ctx[k].bind(ctx); ctx[k] = (s, ...a) => f(ctx.nomi ? s : tr(s), ...a); } return ctx; }

@@ -27,7 +27,7 @@ function loadPeer() {
     const s = document.createElement('script');
     s.src = 'vendor/peerjs.min.js'; s.onload = () => (window.Peer ? ok(window.Peer) : no(new Error('peerjs'))); s.onerror = () => no(new Error('peerjs'));
     document.head.append(s);
-  });
+  }).catch((e) => { peerLib = null; throw e; });
   return peerLib;
 }
 
@@ -42,7 +42,9 @@ async function serverInfo() {
 }
 export async function detectMode() {
   if (document.querySelector('meta[name="stecchiti-net"][content="off"]')) return { mode: 'off' };
-  const info = await serverInfo();
+  const statico = window.STECCHITI_PEER || location.hostname.endsWith('.github.io') ||
+    document.querySelector('meta[name="stecchiti-net"][content="p2p"]');
+  const info = statico ? null : await serverInfo();
   if (info) return { mode: 'lan', info };
   return { mode: typeof RTCPeerConnection === 'undefined' ? 'off' : 'p2p' };
 }
@@ -154,4 +156,15 @@ export function createPad(code, cb) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !link && !stop) { clearTimeout(timer); wait = 500; open(); } });
   cb.onState('collego'); open();
   return { send: (d) => link?.send(d), /** Comandi: su tutti e due i canali, vale il primo che arriva. */ svelto(d) { if (!link) return; try { link.fast?.(d); } catch { /* resta quello sicuro */ } link.send(d); }, get up() { return !!link; }, stop() { stop = true; gen++; clearInterval(beat); clearTimeout(timer); link?.close(); peer?.destroy(); } };
+}
+
+export function codicePartita(form, campo, errore, collega) {
+  const reset = () => { campo.value = cleanCode(campo.value); campo.removeAttribute('aria-invalid'); errore.textContent = ''; };
+  campo.oninput = reset;
+  form.onsubmit = (e) => {
+    e.preventDefault(); reset();
+    if (campo.value.length >= 4) return collega(campo.value);
+    errore.textContent = 'Scrivi da 4 a 8 caratteri, per esempio BCDFG.';
+    campo.setAttribute('aria-invalid', 'true'); campo.focus();
+  };
 }

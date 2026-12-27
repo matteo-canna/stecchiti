@@ -4,13 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stecchiti!</title>
-<meta name="description" content="Picchiaduro per 2-4 giocatori: omini scarabocchiati su un quaderno, il telefono è il controller.">
+<meta name="description" content="Picchiaduro per 1-8 giocatori. Il minimo dipende dalla modalità. Usa il telefono come controller.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d3fc4'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'%3E%3Ccircle cx='16' cy='8' r='4'/%3E%3Cpath d='M16 12v9M16 21l-5 7M16 21l5 7M16 15l8-3M16 15l-7 4'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="manifest" href="schermo.webmanifest"><link rel="apple-touch-icon" href="icone/180.png"><meta name="theme-color" content="#222736">
 <script>/* Da un telefono si va dritti al controller, a meno che non si voglia usarlo come schermo o aprire un'arena ricevuta. */ if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600 && !/schermo/.test(location.search) && !/^#(arena|prof)=/.test(location.hash)) location.replace('pad.html' + (/^#[A-Za-z0-9]{4,8}$/.test(location.hash) ? location.hash : ''));</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="arena">
+<a id="usa-pad" href="pad.html">Usa questo telefono come controller</a>
+<dialog id="import-prof" aria-labelledby="ip-titolo">
+  <h2 id="ip-titolo">Importa professore</h2>
+  <canvas id="ip-faccia" width="160" height="160" aria-hidden="true"></canvas>
+  <strong id="ip-nome" data-nt></strong>
+  <p id="ip-mosse" data-nt></p>
+  <p id="ip-nota"></p>
+  <button id="ip-copia" type="button" data-nt></button>
+  <label for="ip-quale">Quale professore vuoi sostituire?</label>
+  <select id="ip-quale" data-nt></select>
+  <button id="ip-cambia" type="button" disabled>Sostituisci il selezionato</button>
+  <button id="ip-no" type="button" autofocus>Annulla</button>
+</dialog>
 <main id="stage">
   <canvas id="view" aria-label="Arena di gioco"></canvas>
   <div id="ui">

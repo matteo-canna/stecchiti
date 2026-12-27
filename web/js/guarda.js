@@ -1,5 +1,5 @@
 // Schermo lontano: riceve in diretta l'arena da chi ospita. Si gioca comunque con il proprio telefono.
-import { createPad, cleanCode } from './net.js';
+import { createPad, cleanCode, codicePartita } from './net.js';
 import { INKS } from './looks.js';
 import { segnoSVG } from './stickman.js';
 import { tr, watchPage } from './lingua.js';
@@ -39,8 +39,9 @@ function paint(m) {
 
 $('g-suono').onclick = () => { film.muted = !film.muted; film.play().catch(() => {}); $('g-suono').textContent = film.muted ? 'Accendi l’audio' : 'Spegni l’audio'; };
 $('g-full').hidden = !document.fullscreenEnabled; $('g-full').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); };
-$('g-cod').oninput = () => { $('g-cod').value = cleanCode($('g-cod').value); };
-$('g-form').onsubmit = (e) => { e.preventDefault(); const c = cleanCode($('g-cod').value); if (c.length >= 4) location.hash = c; };
+codicePartita($('g-form'), $('g-cod'), $('g-errore'), (c) => {
+  if (location.hash === '#' + c) connect(c); else location.hash = c;
+});
 let mouseT; addEventListener('pointermove', () => { document.body.classList.add('mouse'); clearTimeout(mouseT); mouseT = setTimeout(() => document.body.classList.remove('mouse'), 2000); });
 function boot() { const c = cleanCode(location.hash.slice(1)); if (c.length >= 4) connect(c); else entra('Guarda da lontano', 'Scrivi il codice che vede chi ospita la partita.', true); }
 addEventListener('hashchange', boot); boot();

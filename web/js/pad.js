@@ -3,7 +3,7 @@ import { createPad, cleanCode, newId } from './net.js';
 import { Invio } from './comandi.js';
 import { leggiQR, haFotocamera, inquadra, daFoto } from './scansiona.js';
 import { encodeVoce, decodeVoce, pezzi, registra, suona } from './voce.js';
-import { tr, lang, setLang, watchPage } from './lingua.js';
+import { tr, cambioLingua, watchPage } from './lingua.js';
 import { INKS, HATS, VESTI, FREE_HATS, TALENTI, cleanTal, SPECIALI, cleanMossa, EMOTES, LESSONS, TEAMS, ART, cleanName, cleanArt } from './looks.js';
 import { pose, drawPose, drawHat, drawArt, drawIcon, drawLock, segnoSVG } from './stickman.js';
 import { BTN, WEAPONS, ITEMS } from './sim.js';
@@ -36,7 +36,7 @@ const veil = (t, p = '', b = false) => { $('velo').hidden = !t; $('v-t').textCon
 
 // ---------- collegamento
 function connect(code) {
-  net?.stop(); joined = false; wantBack = true; diretto = !!me.name; stanza = code;
+  resetVoice(); net?.stop(); joined = false; wantBack = true; diretto = !!me.name; stanza = code;
   net = createPad(code, {
     onState(s) {
       linked = s === 'dentro';
@@ -54,15 +54,16 @@ function form() { if (['p-disegna', 'p-arma', 'p-talento', 'p-prof', 'p-mio'].so
 
 function onMsg(m) {
   if (m.t === 'ciao' || (m.t === 'stato' && !joined)) { automatico = false; store.set('ultimo', JSON.stringify({ c: stanza, t: Date.now() })); } // lo schermo ha risposto: la stanza c'è davvero
-  if (m.t === 'ciao') { used = m.used || []; setFull(m.full); if (watching) { net.send({ t: 'guarda' }); return; } if (joined) rejoin(); /* lo schermo si è ricaricato */ else if (used.includes(me.ink)) me.ink = Math.max(0, INKS.findIndex((_, i) => !used.includes(i))); /* tutti presi: classe piena */ paintForm(); }
+  if (m.t === 'ciao') { used = m.used || []; setFull(m.full, m.attesa); if (watching) { net.send({ t: 'guarda' }); return; } if (joined) rejoin(); /* lo schermo si è ricaricato */ else if (used.includes(me.ink)) me.ink = Math.max(0, INKS.findIndex((_, i) => !used.includes(i))); /* tutti presi: classe piena */ paintForm(); }
   if (m.t === 'fuori') { wantBack = false; if (diretto && !joined) { diretto = false; rejoin(); } else form(); }
-  if (m.t === 'pieno') { setFull(true); if (!joined) form(); }
+  if (m.t === 'pieno') { setFull(true); watch(); }
   if (m.t === 'pubblico' && watching) { crowd = m; paintCrowd(); }
   if (m.t === 'buzz') { buzz(Math.min(400, m.ms | 0)); feel(m.k); }
   if (m.t === 'foto' && m.d) showFoto($('foto'), m.d);
   if (m.t === 'video') film(m);
   if (m.t === 'stato') {
     if (setOpen && st?.fase === 'lobby' && m.fase !== 'lobby') closeSettings(); // si comincia!
+    if ((m.fase === 'final' && st?.fase !== 'final') || (st?.partita && st.partita !== m.partita)) resetVoice();
     st = m; used = (m.used || []).filter((i) => i !== m.ink);
     if (!joined) { joined = true; wantBack = true; if (!editing && !setOpen) { show('comandi'); resizePad(); } }
     watching = false; sendVoice(); sendEroe(); if (m.fase !== 'final' && !$('foto').hidden) { $('foto').hidden = true; $('foto').replaceChildren(); } if (m.fine) endMatch(m.fine);
@@ -79,10 +80,10 @@ function endMatch(f) {
   const got = cleanAlbum(f.imprese).filter((k) => !album.includes(k)); if (got.length) { album = [...album, ...got]; nuove = got; store.set('album', JSON.stringify(album)); }
   career = r.career; fresh = r.news; freshV = r.vesti; store.set('carriera', JSON.stringify(career)); if (fresh.length || freshV.length) buzz([60, 60, 60, 60, 200]);
 }
-function setFull(v) {
+function setFull(v, attesa = false) {
   full = !!v; if (joined) return;
   $('b-entra').textContent = full ? 'Entra nel pubblico' : 'Entra in classe'; $('b-guarda').hidden = full;
-  $('nota').textContent = full ? 'La classe è piena. Intanto puoi votare dal pubblico.' : '';
+  $('nota').textContent = attesa ? 'Puoi giocare al ritorno in classe. Intanto entra nel pubblico.' : full ? 'La classe è piena. Intanto puoi votare dal pubblico.' : '';
 }
 
 // ---------- pubblico
@@ -105,7 +106,7 @@ let crowdKey = '';
 function paintCrowd() {
   const u = crowd?.urna, key = JSON.stringify(crowd); if (key === crowdKey) return; crowdKey = key;
   $('pu-t').textContent = u ? (u.m === null ? 'Vota: cosa facciamo cadere?' : 'Votato! Puoi ancora cambiare idea') : crowd?.fase === 'fight' ? 'Tra poco si vota: decidi tu cosa cade nell’arena' : 'Quando inizia la lotta voti cosa far cadere nell’arena';
-  $('pu-urna').replaceChildren(...(u ? ballotButtons(u) : [])); $('pu-gioca').disabled = !crowd?.posto; $('pu-gioca').textContent = crowd && !crowd.posto ? 'Posti finiti' : 'Voglio giocare';
+  $('pu-urna').replaceChildren(...(u ? ballotButtons(u) : [])); $('pu-gioca').disabled = !crowd?.posto; $('pu-gioca').textContent = crowd && !crowd.posto ? (crowd.fase === 'lobby' ? 'Posti finiti' : 'Aspetta il ritorno in classe') : 'Voglio giocare';
 }
 
 // ---------- crea l'omino
@@ -237,7 +238,7 @@ cv.addEventListener('pointermove', (e) => {
 const lift = (e) => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; } fingers.delete(e.pointerId); sendInput(); };
 cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift); cv.addEventListener('lostpointercapture', lift);
 for (const ev of ['touchstart', 'touchmove']) cv.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
-for (const ev of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault());
+for (const ev of ['contextmenu', 'gesturestart', 'dblclick']) $('comandi').addEventListener(ev, (e) => e.preventDefault());
 function reset() { stick.id = null; stick.x = stick.y = 0; fingers.clear(); lastSent = ''; }
 addEventListener('blur', () => { reset(); sendInput(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { reset(); sendInput(); } else if (joined) navigator.wakeLock?.request('screen').catch(() => {}); });
@@ -321,14 +322,14 @@ function paintState() {
   $('b-pausa').hidden = !['count', 'fight', 'end', 'replay'].includes(st.fase) || st.pausa !== null;
   $('comandi').classList.toggle('finita', st.fase === 'final');
   const canEmo = !st.mosse && st.pausa === null && st.vivo && ['lobby', 'fight', 'end', 'final'].includes(st.fase); $('emo').hidden = !canEmo; if (!canEmo) emoMenu(false);
-  if (st.fase !== 'final' && st.fase !== 'lobby') { fresh = []; nuove = []; } if (st.fase !== 'final') filmando = '';
+  if (st.fase !== 'final' && st.fase !== 'lobby') { fresh = []; nuove = []; } if (st.fase !== 'final') resetVideo();
   // Le mosse da provare in classe, finché non le ha fatte tutte una volta.
   const done = st.prova >= LESSONS.length; if (done) store.set('imparato', '1');
   const teach = st.fase === 'lobby' && !st.pronto && (!learned || done), tip = teach ? (done ? 'Le sai tutte!' : `Prova ${st.prova + 1} di ${LESSONS.length}: ${LESSONS[st.prova].text}`)
     : st.fase === 'fight' && st.mosse ? 'Il professore sei tu! Levetta per muoverti, quattro pulsanti per le mosse' : st.vivo && st.male ? `Maledizione: sei fortissimo ma perdi vita, ancora ${st.male} secondi` : st.vivo && st.eroe?.f ? `Sei ${tr(st.eroe.n)}! ${st.eroe.v ? 'Tieni premuto Salta per volare' : 'Prova i pulsanti nuovi'}` : st.vivo && st.furia >= 100 ? (st.arma ? `Furia: hai ${st.furiaT} secondi! Lancia l’arma e colpisci` : `Furia: hai ${st.furiaT} secondi, colpisci!`) : st.zaino === 2 ? 'Hai la gemma: corri alla tua base! Con Lancia la lasci a terra' : st.zaino ? 'Hai lo zaino: corri dalla tua parte!' : st.malato ? 'Sei contagiato! Stendi i sani a mani nude' : '';
   const say = st.guida || tip;
   $('prova').hidden = !say || st.pausa !== null; $('prova').textContent = say;
-  const key = JSON.stringify([st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, !!st.eroe, st.vivo, st.n, st.esito, st.torna, st.spettro, st.aiuto, st.risultato, st.video, filmando, JSON.stringify(st.camp), st.campF, st.gioco, nuove.length, freshV.length, st.servono, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth]); // vuoto e assente sono cose diverse
+  const key = JSON.stringify([st.pausa, st.squadra, st.voto?.t, st.fase, st.pronto, !!st.eroe, st.vivo, st.n, st.esito, st.torna, st.spettro, st.aiuto, st.risultato, st.video, filmando, erroreVideo, JSON.stringify(st.camp), st.campF, st.gioco, nuove.length, freshV.length, st.servono, st.serie, st.ancora, fresh.length, JSON.stringify(st.urna), innerHeight > innerWidth]); // vuoto e assente sono cose diverse
   if (key === centerKey) return; centerKey = key;
   const box = $('centro'), els = [];
   const btn = (t, f, cl = '') => { const b = Object.assign(document.createElement('button'), { textContent: t, className: cl, onclick: f }); els.push(b); };
@@ -337,9 +338,9 @@ function paintState() {
   if (st.pausa !== null) { p(st.pausa ? `Pausa chiesta da ${st.pausa}` : 'Pausa'); btn('Riprendi', () => net.send({ t: 'pausa', v: false })); btn('Torna in classe', () => net.send({ t: 'classe' }), 'piano'); }
   else if (st.fase === 'lobby') {
     if (innerHeight > innerWidth) p('Gira il telefono: in orizzontale si gioca più comodi');
-    if (st.pronto) { p(st.n < st.servono ? 'Pronto! Serve almeno un altro giocatore' : 'Pronto! Aspetto gli altri'); btn('Aspetta, non ancora', () => net.send({ t: 'pronto', v: false }), 'piano'); }
-    else { btn('Sono pronto', () => net.send({ t: 'pronto', v: true })); btn('Cambia omino', () => { editing = true; $('nome').value = me.name; $('b-entra').textContent = 'Salva'; mine = me.art; mineArma = me.arma; mineMossa = me.mossa; mineTal = me.tal; show('p-crea'); paintForm(); }, 'piano'); if (st.eroe) btn('Torna omino', () => net.send({ t: 'prova', v: '' }), 'piano'); else btn('Prova un supereroe', apriEroi, 'piano'); team(); if (st.camp === '') btn('Scegli la squadra', () => net.send({ t: 'camp' }), 'piano'); if (st.gioco === 'prof') btn('Crea un professore', apriProf, 'piano'); }
-  } else if (st.fase === 'final') { p(`${st.esito}${st.voto ? ` Il tuo voto: ${st.voto.v}, «${st.voto.t}»` : ''}`); if (fresh.length) p(`${fresh.length > 1 ? 'Nuovi cappelli' : 'Nuovo cappello'}: ${fresh.map((i) => HATS[i].name).join(', ')}. ${fresh.length > 1 ? 'Li' : 'Lo'} trovi in «Cambia omino»`); else if (st.serie) p(st.serie); if (nuove.length) p(`${nuove.length > 1 ? 'Nuove figurine' : 'Nuova figurina'}: ${nuove.map((k) => FIGURINE.find((q) => q.id === k).name).join(', ')}`); if (st.campF) p(`Campionato: ${st.campF}`); if (freshV.length) p(`Nuovo da indossare: ${freshV.map((i) => VESTI[i].name).join(', ')}`); btn(st.ancora || 'Rivincita', () => net.send({ t: 'ancora' })); if (st.aiuto) btn('Riprovate con un aiuto', () => net.send({ t: 'ancora', aiuto: 1 })); if (st.risultato) btn('Manda il risultato', () => share(st.risultato), 'piano'); if (st.video) btn(filmando || 'Video del KO', () => { if (filmando) return; filmando = 'Preparo il video…'; net.send({ t: 'video' }); paintState(); }, 'piano'); btn('Foto ricordo', () => net.send({ t: 'foto' }), 'piano'); btn('Torna in classe', () => net.send({ t: 'classe' }), 'piano'); }
+    if (st.pronto) { if (st.camp) p('Campionato: ' + st.camp); p(st.n < st.servono ? 'Pronto! Serve almeno un altro giocatore' : 'Pronto! Aspetto gli altri'); btn('Aspetta, non ancora', () => net.send({ t: 'pronto', v: false }), 'piano'); }
+    else { btn('Sono pronto', () => net.send({ t: 'pronto', v: true })); btn('Cambia omino', () => { editing = true; $('nome').value = me.name; $('b-entra').textContent = 'Salva'; mine = me.art; mineArma = me.arma; mineMossa = me.mossa; mineTal = me.tal; show('p-crea'); paintForm(); }, 'piano'); if (st.eroe) btn('Torna omino', () => net.send({ t: 'prova', v: '' }), 'piano'); else btn('Prova un supereroe', apriEroi, 'piano'); team(); if (st.camp != null) btn(st.camp ? 'Cambia squadra · ' + st.camp : 'Scegli la squadra', () => net.send({ t: 'camp' }), 'piano'); if (st.gioco === 'prof') btn('Crea un professore', apriProf, 'piano'); }
+  } else if (st.fase === 'final') { p(`${st.esito}${st.voto ? ` Il tuo voto: ${st.voto.v}, «${st.voto.t}»` : ''}`); if (fresh.length) p(`${fresh.length > 1 ? 'Nuovi cappelli' : 'Nuovo cappello'}: ${fresh.map((i) => HATS[i].name).join(', ')}. ${fresh.length > 1 ? 'Li' : 'Lo'} trovi in «Cambia omino»`); else if (st.serie) p(st.serie); if (nuove.length) p(`${nuove.length > 1 ? 'Nuove figurine' : 'Nuova figurina'}: ${nuove.map((k) => FIGURINE.find((q) => q.id === k).name).join(', ')}`); if (st.campF) p(`Campionato: ${st.campF}`); if (freshV.length) p(`Nuovo da indossare: ${freshV.map((i) => VESTI[i].name).join(', ')}`); btn(st.ancora || 'Rivincita', () => net.send({ t: 'ancora' })); if (st.aiuto) btn('Riprovate con un aiuto', () => net.send({ t: 'ancora', aiuto: 1 })); if (st.risultato) btn('Manda il risultato', () => share(st.risultato), 'piano'); if (st.video) { if (erroreVideo) p('Il video non è riuscito'); btn(filmando || (erroreVideo ? 'Riprova' : 'Video del KO'), chiediVideo, 'piano'); } btn('Foto ricordo', () => net.send({ t: 'foto' }), 'piano'); btn('Torna in classe', () => net.send({ t: 'classe' }), 'piano'); }
   else if (st.fase === 'replay') { p('Guarda il replay'); btn('Salta il replay', () => net.send({ t: 'salta' }), 'piano'); }
   else if (!st.vivo && st.torna) p('Stecchito! Torni tra un attimo');
   else if (!st.vivo && st.urna) { p(st.urna.m === null ? st.spettro ? 'Sei un fantasma: vola, e con Colpisci fai BUU. Intanto vota' : 'Stecchito! Intanto vota: cosa cade?' : 'Votato!'); const d = Object.assign(document.createElement('div'), { className: 'urna' }); d.append(...ballotButtons(st.urna)); els.push(d); }
@@ -349,11 +350,23 @@ function paintState() {
 }
 
 // ---------- video del KO: arriva a pezzi dallo schermo grande
-let filmando = ''; const rimonta = new Rimonta();
+let filmando = '', erroreVideo = false, rimonta, attesaVideo, richiesta = 0;
+function resetVideo() {
+  clearTimeout(attesaVideo); filmando = ''; erroreVideo = false; rimonta = null;
+}
+function chiediVideo() {
+  if (filmando) return;
+  resetVideo(); rimonta = new Rimonta(); filmando = 'Preparo il video…';
+  const r = ++richiesta;
+  attesaVideo = setTimeout(() => film({ r, no: 1 }), 30000);
+  net.send({ t: 'video', r }); paintState();
+}
 function film(m) {
-  if (m.attesa) return; if (m.no) { filmando = 'Il video non è riuscito'; paintState(); return; }
-  const b = rimonta.add(m); if (b) { filmando = ''; if (st?.fase === 'final') { showVideo($('foto'), b, nomeVideo(b.type)); paintState(); } }
-  else if (filmando && m.i % 8 === 0) { filmando = `Video: ${Math.round((m.i * 100) / m.n)}%`; paintState(); }
+  if (!filmando || m.attesa || st?.fase !== 'final' || (m.r != null && m.r !== richiesta)) return;
+  if (m.no) { resetVideo(); erroreVideo = true; paintState(); return; }
+  const b = rimonta.add(m);
+  if (b) { resetVideo(); showVideo($('foto'), b, nomeVideo(b.type)); paintState(); }
+  else if (m.i % 8 === 0) { filmando = 'Video: ' + Math.round((m.i * 100) / m.n) + '%'; paintState(); }
 }
 
 // ---------- disegno sulla testa
@@ -425,23 +438,28 @@ $('t-nome').onclick = () => net?.send({ t: 'dove' });
 
 // ---------- il mio urlo: resta su questo telefono e va solo allo schermo della partita
 let voice = store.get('urlo') || '', sentVoice = false;
-function sendVoice() { if (sentVoice || !linked) return; sentVoice = true; if (!voice) return; const p = pezzi(voice); p.forEach((d, i) => net.send({ t: 'voce', i, n: p.length, d })); }
+function resetVoice() {
+  if (sentVoice) net?.send({ t: 'voce', n: 0 });
+  $('u-invia').checked = false; sentVoice = false;
+}
+$('u-invia').onchange = () => { if ($('u-invia').checked) sendVoice(); else resetVoice(); };
+function sendVoice() { if (sentVoice || !linked || !joined || !voice || !$('u-invia').checked || st?.fase === 'final') return; sentVoice = true; const p = pezzi(voice); p.forEach((d, i) => net.send({ t: 'voce', i, n: p.length, d })); }
 const canRec = () => !!(window.isSecureContext && navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
-function paintVoice(t) { $('u-play').hidden = $('u-via').hidden = !voice; $('u-rec').textContent = voice ? 'Rifai' : 'Registra'; $('u-rec').disabled = !canRec(); $('u-nota').textContent = t || (canRec() ? 'Si sente quando stendi qualcuno.' : 'Il microfono funziona solo sul sito online.'); }
+function paintVoice(t) { $('u-invia').disabled = !voice || st?.fase === 'final'; $('u-play').hidden = $('u-via').hidden = !voice; $('u-rec').textContent = voice ? 'Registra di nuovo e condividi' : 'Registra e condividi'; $('u-rec').disabled = !canRec() || st?.fase === 'final'; $('u-nota').textContent = t || (canRec() ? 'Si sente quando stendi qualcuno.' : 'Il microfono funziona solo sul sito online.'); }
 const playVoice = () => { const f = decodeVoce(voice); if (f && ac) suona(ac, ac.destination, f); };
 $('u-rec').onclick = async () => {
   unlockSound(); $('u-rec').disabled = true;
-  try { const v = await registra(ac, () => paintRec()); if (!v) return paintVoice('Non ho sentito niente: riprova più forte.'); voice = v; store.set('urlo', v); sentVoice = false; if (joined) sendVoice(); paintVoice('Fatto! Ecco come viene.'); playVoice(); } catch { paintVoice('Non posso usare il microfono: controlla i permessi.'); }
+  try { const v = await registra(ac, () => paintRec()); if (!v) return paintVoice('Non ho sentito niente: riprova più forte.'); voice = v; store.set('urlo', v); sentVoice = false; $('u-invia').checked = st?.fase !== 'final'; if (joined) sendVoice(); paintVoice('Fatto! Ecco come viene.'); playVoice(); } catch { paintVoice('Non posso usare il microfono: controlla i permessi.'); }
 };
 const paintRec = () => { $('u-nota').textContent = 'Urla adesso!'; $('u-rec').textContent = 'Registro…'; $('u-rec').disabled = true; };
 $('u-play').onclick = () => { unlockSound(); playVoice(); };
-$('u-via').onclick = () => { voice = ''; store.set('urlo', ''); net?.send({ t: 'voce', n: 0 }); paintVoice(); };
+$('u-via').onclick = () => { voice = ''; store.set('urlo', ''); resetVoice(); paintVoice(); };
 
 // ---------- icona sulla schermata Home
 let install = null; addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); install = e; });
 $('i-icona').hidden = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
 $('i-icona').onclick = () => { if (install) { install.prompt(); install = null; return; } $('i-come').textContent = /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'In Safari tocca Condividi, poi «Aggiungi alla schermata Home». Si apre a tutto schermo.' : 'Dal menu del browser scegli «Aggiungi a schermata Home» o «Installa app».'; };
-$('i-lang').textContent = lang() === 'en' ? 'Italiano' : 'English'; $('i-lang').onclick = () => { setLang(lang() === 'en' ? 'it' : 'en'); location.reload(); };
+cambioLingua($('i-lang'), () => { if (st) paintState(); });
 
 // ---------- crea un professore: faccia, nome, colore e quattro mosse
 let prof = { n: '', i: 1, m: [], a: null }; try { const s = JSON.parse(store.get('prof')); if (s) prof = { n: cleanName(s.n), i: INKS[s.i] ? s.i : 1, m: Array.isArray(s.m) ? s.m.filter((k) => MOSSE_PROF.includes(k)).slice(0, 4) : [], a: cleanArt(s.a) }; } catch { /* mai creato */ }
@@ -539,10 +557,10 @@ $('b-imp').onclick = openSettings; $('b-pausa').onclick = () => net.send({ t: 'p
 
 // ---------- avvio
 function entra(c) { $('codice').blur(); if (cleanCode(location.hash.slice(1)) === c) connect(c); else location.hash = c; }
-$('codice').addEventListener('input', () => { const c = $('codice').value = cleanCode($('codice').value); if (/^[A-Z]{5}$/.test(c)) entra(c); }); // le stanze hanno cinque lettere: alla quinta si entra
-$('f-codice').onsubmit = (e) => { e.preventDefault(); const c = cleanCode($('codice').value); if (c.length >= 4) entra(c); else { $('in-nota').textContent = 'Il codice ha cinque lettere: lo trovi sotto il QR.'; $('codice').focus(); } };
+$('codice').addEventListener('input', () => { if ($('codice').hasAttribute('aria-invalid')) { $('codice').removeAttribute('aria-invalid'); $('in-nota').textContent = ''; } const c = $('codice').value = cleanCode($('codice').value); if (/^[A-Z]{5}$/.test(c)) entra(c); }); // le stanze hanno cinque lettere: alla quinta si entra
+$('f-codice').onsubmit = (e) => { e.preventDefault(); const c = cleanCode($('codice').value); if (c.length >= 4) entra(c); else { $('codice').setAttribute('aria-invalid','true'); $('in-nota').textContent = 'Il codice ha cinque lettere: lo trovi sotto il QR.'; $('codice').focus(); } };
 /** Torna alla pagina per entrare, senza più nessuna partita. */
-function lascia(nota = '') { net?.stop(); net = null; boot.done = true; joined = watching = false; st = null; setOpen = false; history.replaceState(null, '', location.pathname); $('codice').value = ''; $('in-nota').textContent = nota || 'Apri il gioco su un computer o una TV, poi entra da qui.'; boot(); }
+function lascia(nota = '') { resetVoice(); net?.stop(); net = null; boot.done = true; joined = watching = false; st = null; setOpen = false; history.replaceState(null, '', location.pathname); $('codice').value = ''; $('in-nota').textContent = nota || 'Apri il gioco su un computer o una TV, poi entra da qui.'; boot(); }
 $('v-b').onclick = () => lascia();
 $('i-esci').onclick = () => { net?.send({ t: 'esci' }); store.set('ultimo', ''); setTimeout(lascia, 150); };
 

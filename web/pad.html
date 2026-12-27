@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Stecchiti! Controller</title>
@@ -13,7 +13,7 @@
 <div class="foglio" id="p-codice" hidden>
   <form id="f-codice" class="ingresso"><h1>Stecchiti!</h1><p id="in-nota" role="status">Apri il gioco su un computer o una TV, poi entra da qui.</p>
     <div class="inq"><button type="button" class="entra" id="b-inquadra">Inquadra il QR</button><p id="in-foto" hidden><label class="btn" for="i-foto">Fai una foto al QR</label><input type="file" id="i-foto" accept="image/*" capture="environment"></p></div>
-    <div class="cod"><label for="codice">Oppure scrivi il codice della stanza</label><div class="riga"><input type="text" id="codice" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE"><button class="entra">Entra</button></div></div>
+    <div class="cod"><label for="codice">Oppure scrivi il codice della stanza</label><div class="riga"><input type="text" id="codice" aria-describedby="in-nota" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE"><button class="entra">Entra</button></div></div>
     <a class="schermo" href="./?schermo">Usa questo dispositivo come schermo grande</a></form>
 </div>
 <div class="scansione" id="p-scan" hidden><video id="scan" playsinline muted aria-label="Fotocamera"></video><div class="mirino" aria-hidden="true"></div><p id="sc-nota" role="status">Inquadra il QR sullo schermo grande</p><button class="btn" id="sc-no">Chiudi</button>
@@ -96,7 +96,7 @@
       <label for="i-size">Grandezza dei pulsanti</label><input type="range" id="i-size" min="0" max="100" step="5">
       <label for="i-dist">Distanza tra i pulsanti</label><input type="range" id="i-dist" min="0" max="100" step="5">
     </div>
-    <fieldset class="urlo" data-in="suoni"><legend>Il tuo urlo</legend><p id="u-nota">Si sente quando stendi qualcuno.</p><div class="fine"><button type="button" class="btn" id="u-rec">Registra</button><button type="button" class="btn" id="u-play" hidden>Riascolta</button><button type="button" class="btn" id="u-via" hidden>Cancella</button></div></fieldset>
+    <fieldset class="urlo" data-in="suoni"><legend>Il tuo urlo</legend><p>Se registri, l’urlo si sente anche sugli schermi collegati da lontano.</p><label><input id="u-invia" type="checkbox"> Condividi l’urlo per questa partita</label><p id="u-nota">Si sente quando stendi qualcuno.</p><div class="fine"><button type="button" class="btn" id="u-rec">Registra</button><button type="button" class="btn" id="u-play" hidden>Riascolta</button><button type="button" class="btn" id="u-via" hidden>Cancella</button></div></fieldset>
     <div class="altro" data-in="altro"><button type="button" class="btn" id="b-record">I tuoi record</button><button type="button" class="btn" id="b-album">Album di figurine</button><button type="button" class="btn" id="b-prof">Crea un professore</button><button type="button" class="btn" id="b-mio">Crea un supereroe</button><button type="button" class="btn" id="i-icona">Metti l’icona sul telefono</button><button type="button" class="btn" id="i-lang" data-nt>English</button><button type="button" class="btn" id="i-esci">Esci dalla partita</button><p id="i-come" role="status"></p></div>
     <div class="prova" data-in="comandi"><canvas id="mini" role="img" aria-label="Anteprima dei comandi"></canvas><p>L’anello è quanto devi spostare il pollice per correre al massimo. <span id="i-rtt"></span></p>
       <div class="fine"><button type="button" class="btn" id="i-reset">Ripristina</button></div></div>

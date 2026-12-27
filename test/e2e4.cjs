@@ -14,7 +14,10 @@ const mode = process.argv[2] || 'lan', ok = (t) => console.log(`  ok  [${mode.re
     const [a, b] = await Promise.all([phone('Anna'), phone('Bruno')]); await until(() => __stecchiti.match.players.length === 2);
 
     await host.click('#b-altro'); await host.click('#b-camp'); for (const n of ['Gatti', 'Lupi']) { await host.fill('#ca-nome', n); await host.click('#ca-form button'); } await host.click('#ca-ok');
-    await a.click('text=Scegli la squadra'); await b.click('text=Scegli la squadra'); await until(() => Object.keys(__stecchiti.camp.membri).length === 2); await host.click('#b-altro'); await host.click('#b-camp'); await host.click('#ca-chi li:has-text("Bruno") .btn'); assert.deepEqual(await S(() => __stecchiti.match.players.map((p) => __stecchiti.camp.of(p.pid).n).sort()), ['Gatti', 'Lupi']); await host.click('#ca-ok'); ok('campionato: squadre create sullo schermo e scelte dal telefono');
+    await a.click('text=Scegli la squadra'); await b.click('text=Scegli la squadra'); await until(() => Object.keys(__stecchiti.camp.membri).length === 2); await b.click('text=Cambia squadra · Gatti');
+    await b.waitForSelector('text=Cambia squadra · Lupi');
+    await host.click('#b-altro'); await host.click('#b-camp');
+    assert.match(await host.locator('#ca-chi li:has-text("Bruno") .btn').textContent(), /Lupi/); assert.deepEqual(await S(() => __stecchiti.match.players.map((p) => __stecchiti.camp.of(p.pid).n).sort()), ['Gatti', 'Lupi']); await host.click('#ca-ok'); ok('campionato: squadre create sullo schermo e scelte dal telefono');
 
     await gioco('corsa', 'soli'); await a.click('text=Sono pronto'); await b.click('text=Sono pronto'); await until(() => __stecchiti.match.phase === 'fight' && __stecchiti.match.sim.meta); await S(() => { const m = __stecchiti.match, s = m.sim, f = s.fighters.find((q) => m.get(q.slot).name === 'Anna'); m.target = 1; f.x = f.px = s.meta.x + 90; f.y = f.py = s.meta.y; m.input(f.slot, -1, 0, 0); });
     await until(() => __stecchiti.match.phase === 'final'); await a.waitForSelector('text=/Nuova figurina: Primo a uscire/'); await b.waitForSelector('text=/Campionato: Gatti 3, Lupi 1/'); assert.equal(await S(() => JSON.parse(localStorage.getItem('stecchiti.campionato')).squadre[0].pt), 3); ok('corsa: chi tocca la campanella vince, prende la figurina e i punti del campionato');

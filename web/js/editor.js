@@ -1,3 +1,4 @@
+import { annullaConferma, conferma } from './dialoghi.js';
 // Editor di arene sullo schermo grande: si disegna con mouse, trackpad o dito. Salva da solo.
 import { W, H } from './arenas.js';
 import { Sim } from './sim.js';
@@ -35,15 +36,18 @@ export class Editor {
     for (const id of ['nome', 'lista', 'nuova', 'elimina', 'gioca', 'fatto', 'strumenti', 'tema', 'chiusa', 'ink', 'annulla', 'nota', 'condividi']) $(id);
     this.strumenti.append(...TOOLS.map((t) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: t.name }); b.dataset.tool = t.id; b.onclick = () => { this.tool = t.id; this.paint(); }; return b; }));
     this.tema.append(...Object.entries(THEME_NAMES).map(([value, textContent]) => Object.assign(document.createElement('option'), { value, textContent })));
-    this.nome.oninput = () => { this.d.name = this.nome.value; this.save(); this.paintList(); };
+    this.nome.oninput = () => { this.d.name = this.nome.value; this.commit(); };
     this.tema.onchange = () => this.change((d) => { d.theme = this.tema.value; });
     this.chiusa.onchange = () => this.change((d) => { d.closed = this.chiusa.checked; });
     this.ink.onchange = () => this.change((d) => { d.ink = this.ink.checked; });
     this.lista.onchange = () => this.load(Number(this.lista.value));
     this.nuova.onclick = () => { if (this.list.length < MAX_ARENAS) { this.list.push({ ...blank(), name: `Arena ${this.list.length + 1}` }); this.save(); this.load(this.list.length - 1); } };
     this.elimina.onclick = () => {
-      if (!this.sure) { this.sure = true; this.elimina.textContent = 'Sicuro?'; setTimeout(() => { this.sure = false; this.elimina.textContent = 'Elimina'; }, 2500); return; }
-      this.sure = false; this.elimina.textContent = 'Elimina'; this.list.splice(this.i, 1); this.save(); this.load(Math.max(0, this.i - 1));
+      if (!conferma(this.elimina, this.d, 'Sicuro?', () => this.paint())) {
+        this.nota.textContent = 'Eliminare «' + this.d.name + '»?';
+        return;
+      }
+      this.list.splice(this.i, 1); this.save(); this.load(Math.max(0, this.i - 1));
     };
     this.annulla.onclick = () => { const p = this.undo.pop(); if (p) { this.d = this.list[this.i] = JSON.parse(p); this.save(); this.rebuild(); this.paint(); } };
     this.gioca.onclick = () => { if (!buildArena(this.d)) return; this.commit(); this.onPlay(this.d); };
@@ -55,11 +59,12 @@ export class Editor {
   }
 
   show() { this.open = true; this.root.hidden = false; this.load(Math.min(this.i, Math.max(0, this.list.length - 1))); }
-  hide() { this.open = false; this.root.hidden = true; this.drag = null; }
+  hide() { annullaConferma(); this.open = false; this.root.hidden = true; this.drag = null; }
   arenas() { return this.list.map((d) => buildArena(d)).filter(Boolean); }
   indexOf(d) { return this.list.slice(0, this.list.indexOf(d)).filter((x) => buildArena(x)).length; }
 
   load(i) {
+    annullaConferma();
     this.i = i; this.d = this.list[i] || { ...blank(), name: 'Arena 1' }; this.undo = [];
     this.nome.value = this.d.name; this.rebuild(); this.paint(); this.paintList();
   }
@@ -76,7 +81,7 @@ export class Editor {
     return { d, neu: true };
   }
 
-  commit() { if (!this.list.includes(this.d)) { this.list[this.i] = this.d; } this.save(); this.paintList(); }
+  commit() { annullaConferma(); if (!this.list.includes(this.d)) { this.list[this.i] = this.d; } this.save(); this.paintList(); }
   save() { try { localStorage.setItem('stecchiti.arene', JSON.stringify(this.list)); } catch { /* resta solo per ora */ } this.onChange(); }
   change(fn) { this.undo.push(JSON.stringify(this.d)); if (this.undo.length > 60) this.undo.shift(); fn(this.d); this.clean(); this.commit(); this.rebuild(); this.paint(); }
   clean() { const name = this.d.name; Object.assign(this.d, cleanDraft(this.d), { name }); }

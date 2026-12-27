@@ -1,5 +1,18 @@
 // Testi in inglese. FORME: frasi con pezzi variabili; `t` traduce un pezzo, se lo conosce.
 export const EN = {
+  'Registra e condividi': 'Record and share', 'Registra di nuovo e condividi': 'Record again and share',
+  'Usa questo telefono come controller': 'Use this phone as a controller',
+  'Importa professore': 'Import teacher', 'Hai già otto professori.': 'You already have eight teachers.',
+  'Questo nome è già in uso.': 'This name is already in use.', 'Salva una copia': 'Save a copy',
+  'Quale professore vuoi sostituire?': 'Which teacher do you want to replace?',
+  'Scegli un professore': 'Choose a teacher', 'Sostituisci il selezionato': 'Replace selected teacher',
+  'Scrivi da 4 a 8 caratteri, per esempio BCDFG.': 'Enter 4 to 8 characters, for example BCDFG.',
+  'Se registri, l’urlo si sente anche sugli schermi collegati da lontano.': 'If you record a shout, remote viewers can hear it too.',
+  'Condividi l’urlo per questa partita': 'Share my shout for this match',
+  'Puoi giocare al ritorno in classe. Intanto entra nel pubblico.': 'Play when everyone returns to class. Join the audience for now.',
+  'Aspetta il ritorno in classe': 'Wait for everyone to return to class',
+  'Riprova': 'Try again', 'Invio rifiutato. Il record sul dispositivo è salvo.': 'Score rejected. Your local best is safe.',
+  'Invio non riuscito. Riprova tra poco.': 'Could not send your score. Try again shortly.',
   // --- colori, cappelli, vestiti
   Blu: 'Blue', Rosso: 'Red', Verde: 'Green', Nero: 'Black', Viola: 'Purple', Arancio: 'Orange', Rosa: 'Pink', Turchese: 'Teal', Bianco: 'White', Giallo: 'Yellow', Azzurro: 'Light blue', 'Il tuo inchiostro': 'Your ink',
   Niente: 'Nothing', Cilindro: 'Top hat', Corona: 'Crown', Fascia: 'Headband', Corna: 'Horns', Berretto: 'Cap', Cresta: 'Mohawk', Fiocco: 'Bow', Coniglio: 'Bunny', Pirata: 'Pirate', Elica: 'Propeller', Cuffie: 'Headphones', Pagliaccio: 'Clown', Mago: 'Wizard', Vichingo: 'Viking', Laurea: 'Graduate', Alloro: 'Laurel', Occhiali: 'Glasses',
@@ -116,6 +129,7 @@ const N = '([\\d.,½]+)';
 const pl = (n, one, many) => `${n} ${n === '1' ? one : many}`;
 const F = (re, f) => [new RegExp('^' + re + '$', 's'), f];
 export const FORME = [
+  F('Eliminare «(.*)»\\?', 'Delete “$1”?'), F('Cambia squadra · (.+)', 'Change team · $1'),
   F(`${N} punt[oi]!`, (m) => `${pl(m[1], 'point', 'points')}!`), F(`${N} punt[oi]`, (m) => pl(m[1], 'point', 'points')), F(`${N} secondi`, '$1 seconds'), F(`${N} zaini`, '$1 backpacks'), F(`${N} partite`, '$1 matches'),
   F(`${N} di ${N} s`, '$1 of $2 s'), F(`${N} di ${N}`, '$1 of $2'), F('in (\\d+)', (m) => (m[1] === '1' ? 'solo' : `${m[1]} players`)), F(`Vite: ${N}`, 'Lives: $1'), F('si scalda (.+)', 'warming up $1'), F(`Nel pubblico: ${N}`, 'In the crowd: $1'),
   F('L’ha chiesta (.+)', '$1 asked for it'), F('Pausa chiesta da (.+)', 'Paused by $1'), F('Dal (.+)', 'Since $1'), F(`Torneo, partita ${N} di ${N}`, 'Tournament, match $1 of $2'), F(`Partita ${N} di ${N} del torneo`, 'Tournament match $1 of $2'), F(`Partita ${N} di ${N}`, 'Match $1 of $2'),

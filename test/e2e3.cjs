@@ -5,7 +5,7 @@ const mode = process.argv[2] || 'p2p', ok = (t) => console.log(`  ok  [${mode.re
 (async () => {
   let base = mode, po = null; const closers = [];
   // classifica mondiale finta: stesso linguaggio del database vero
-  const db = {}, W = http.createServer((q, r) => { const h = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, PUT', 'content-type': 'application/json' }; if (q.method === 'OPTIONS') return r.writeHead(204, h).end(); const p = q.url.split('?')[0].replace(/^\/|\.json$/g, '').split('/'); let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => { if (q.method === 'PUT') { (db[p[1]] ||= {})[p[2]] = { ...JSON.parse(b), t: Date.now() }; r.writeHead(200, h).end(b); } else r.writeHead(200, h).end(JSON.stringify(db[p[1]] || null)); }); });
+  const db = {}, W = http.createServer((q, r) => { const h = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, PUT', 'content-type': 'application/json' }; if (q.method === 'OPTIONS') return r.writeHead(204, h).end(); const p = q.url.split('?')[0].replace(/^\/|\.json$/g, '').split('/'); let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => { if (q.method === 'PUT') { if (db[p[1]]?.[p[2]]?.p >= JSON.parse(b).p) return r.writeHead(403, h).end('{}'); (db[p[1]] ||= {})[p[2]] = { ...JSON.parse(b), t: Date.now() }; r.writeHead(200, h).end(b); } else r.writeHead(200, h).end(JSON.stringify(db[p[1]] || null)); }); });
   await new Promise((r) => W.listen(0, r)); closers.push(() => { W.closeAllConnections(); W.close(); });
   if (mode === 'p2p') {
     const root = path.join(__dirname, '../web'), T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
@@ -37,10 +37,23 @@ const mode = process.argv[2] || 'p2p', ok = (t) => console.log(`  ok  [${mode.re
     await S(() => { const m = __stecchiti.match, s = m.sim, [x, y] = s.fighters; m.target = 1; s.pickups = []; for (const f of s.fighters) { f.invuln = 0; f.y = f.py = s.arena.solids[0].y; } const L = x.team ? y : x, R = x.team ? x : y; L.x = L.px = 560; R.x = R.px = 980; L.weapon = { kind: 'palla', ammo: 1 }; L.facing = 1; R.facing = -1; s.setInput(L.slot, 1, 0, 2); });
     await until(() => ['end', 'replay', 'final'].includes(__stecchiti.match.phase)); await until(() => __stecchiti.match.phase === 'replay'); await S(() => __stecchiti.match.skipReplay()); await until(() => __stecchiti.match.phase === 'final'); await far.waitForSelector('#g-finale:not([hidden])'); assert.match(await far.textContent('#g-t'), /Vincono le (Penne|Matite)!/); ok('palla avvelenata: colpito vuol dire fuori, e il risultato si vede anche lontano');
 
-    await a.click('text=Video del KO'); await a.waitForSelector('#foto video', { timeout: 30000 }); await a.waitForFunction(() => { const v = document.querySelector('#foto video'); return v.readyState >= 2 && v.videoWidth === 1280; }); await a.click('#foto >> text=Chiudi'); await host.click('#b-video'); await host.waitForSelector('#foto video'); await host.click('#foto >> text=Chiudi'); ok('video del KO sul telefono e sullo schermo');
+    await S(() => {
+      const original = HTMLCanvasElement.prototype.captureStream;
+      HTMLCanvasElement.prototype.captureStream = function () {
+        HTMLCanvasElement.prototype.captureStream = original;
+        throw new Error('prova di errore video');
+      };
+    });
+    await a.click('text=Video del KO'); await a.waitForSelector('text=Il video non è riuscito');
+    await a.click('text=Riprova'); await a.waitForSelector('#foto video', { timeout: 30000 }); await a.waitForFunction(() => { const v = document.querySelector('#foto video'); return v.readyState >= 2 && v.videoWidth === 1280; }); await a.click('#foto >> text=Chiudi'); await host.click('#b-video'); await host.waitForSelector('#foto video'); await host.click('#foto >> text=Chiudi'); ok('video del KO sul telefono e sullo schermo');
 
     await S(() => __stecchiti.match.toLobby()); await gioco('giorno', 'insieme'); await host.click('#b-start'); await until(() => __stecchiti.match.phase === 'fight'); await S(() => { const m = __stecchiti.match; m.over = () => ({ slot: 0, team: 0, boss: true }); }); await until(() => ['replay', 'final'].includes(__stecchiti.match.phase)); await S(() => { delete __stecchiti.match.over; __stecchiti.match.skipReplay(); });
     await host.click('#b-mondo2'); await host.waitForSelector('text=/siete i primi/'); await host.click('#mo-manda'); await host.waitForSelector('text=/Siete al posto 1 su 1/'); assert.equal(await host.locator('#mo-lista .io').count(), 1); const e = Object.values(Object.values(db)[0])[0]; assert.deepEqual(Object.keys(e).sort(), ['a', 'b', 'g', 'n', 'p', 't']); assert.ok(Object.values(e).every(Number.isInteger)); ok('classifica mondiale: si mandano solo numeri');
+    await host.click('#mo-manda');
+    await host.waitForSelector('text=/Invio rifiutato/');
+    assert.equal(await host.isEnabled('#mo-manda'), true);
+    assert.equal(Object.values(Object.values(db)[0])[0].p, e.p);
+    ok('un invio rifiutato è visibile e il record resta invariato');
 
     await S(() => __stecchiti.match.toLobby()); await a.click('#b-imp'); for (const s of ['suoni', 'altro', 'comandi']) { await a.click(`#schede [data-s=${s}]`); assert.equal(await a.locator(`#f-imp [data-in]:not([data-in=${s}]):visible`).count(), 0); } ok('impostazioni divise in tre schede');
     assert.deepEqual(errors, []); ok('nessun errore JavaScript');

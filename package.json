@@ -7,7 +7,14 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/*.test.js",
-    "e2e": "node test/e2e.cjs lan && node test/e2e.cjs p2p && node test/e2e2.cjs lan && node test/e2e3.cjs p2p && node test/e2e4.cjs lan && node test/e2e5.cjs p2p && node test/e2e6.cjs lan && node test/e2e7.cjs lan && node test/e2e8.cjs lan && node test/e2e9.cjs lan"
+    "e2e": "npm run e2e:lan && npm run e2e:p2p && npm run e2e:ingresso && npm run e2e:eroi && npm run e2e:regressioni",
+    "e2e:webkit": "node test/regressioni.cjs webkit",
+    "scenari": "node test/scenari.mjs",
+    "e2e:lan": "node test/e2e.cjs lan && node test/e2e2.cjs lan && node test/e2e4.cjs lan",
+    "e2e:p2p": "node test/e2e.cjs p2p && node test/e2e3.cjs p2p && node test/e2e5.cjs p2p",
+    "e2e:ingresso": "node test/e2e6.cjs lan && node test/e2e7.cjs lan",
+    "e2e:eroi": "node test/e2e8.cjs lan && node test/e2e9.cjs lan",
+    "e2e:regressioni": "node test/regressioni.cjs"
   },
   "engines": {
     "node": ">=18"
@@ -18,6 +25,7 @@
   "devDependencies": {
     "jsqr": "^1.4.0",
     "peer": "^1.0.2",
+    "playwright": "1.63.0",
     "pngjs": "^7.0.0"
   }
 }

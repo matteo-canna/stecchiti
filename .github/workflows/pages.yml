@@ -11,14 +11,29 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
-  prepara:
+  verifica:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        prova: [test, scenari, 'e2e:lan', 'e2e:p2p', 'e2e:ingresso', 'e2e:eroi', 'e2e:regressioni', 'e2e:webkit']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm test
+          cache: npm
+      - run: npm ci
+      - if: startsWith(matrix.prova, 'e2e:')
+        run: npx playwright install --with-deps ${{ matrix.prova == 'e2e:webkit' && 'webkit' || 'chromium' }}
+      - run: npm run ${{ matrix.prova }}
+  prepara:
+    needs: verifica
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

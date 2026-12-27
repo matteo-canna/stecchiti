@@ -8,7 +8,7 @@ Picchiaduro per 1-8 giocatori con omini scarabocchiati su un quaderno. Lo scherm
 
 Serve [Node.js](https://nodejs.org) 18 o più recente. Dalla cartella del gioco:
 
-    npm install
+    npm ci
     npm start
 
 Apri http://localhost:3000 sullo schermo grande. Computer e telefoni devono stare **sulla stessa rete Wi-Fi**; se il Mac chiede di accettare connessioni in entrata, rispondi "Consenti". Le reti "ospiti" spesso bloccano i dispositivi tra loro.
@@ -100,7 +100,9 @@ Cadono insieme alle armi, su macchia rosa: **gomma** (cancella righelli e matite
 
 ## Vestiti e urlo
 
-Oltre ai cappelli ci sono i **vestiti** (scheda «Addosso»), da sbloccare allo stesso modo. Nelle impostazioni del telefono si registra **il tuo urlo**, un secondo di voce che si sente quando stendi qualcuno: resta sul telefono e viene mandato solo allo schermo della partita. Il microfono funziona solo su pagine https.
+Oltre ai cappelli ci sono i **vestiti** (scheda «Addosso»), da sbloccare allo stesso modo.
+
+In Impostazioni → Suoni puoi registrare e condividere **il tuo urlo**. Dura un secondo e si sente quando stendi qualcuno, anche sugli schermi collegati da lontano. La registrazione rimane sul telefono. Per riusarla in un’altra partita attiva «Condividi l’urlo per questa partita». Puoi disattivarla in qualsiasi momento o cancellarla dal telefono. Per il microfono serve HTTPS o localhost.
 
 ## Talenti, fantasmi, imprevisti
 
@@ -121,9 +123,17 @@ La **classifica** resta salvata in quel browser: un punto per ogni avversario ch
 
 «Copia il riepilogo», nella classifica, copia i numeri delle ultime partite (durata dei round, armi, KO, ritardo dei telefoni; nessun nome): servono a regolare il gioco.
 
+## Salvataggi e creazioni
+
+Chi entra a partita iniziata può partecipare al pubblico. I giocatori già presenti possono rientrare dopo una disconnessione. Alla finale, la pagella e la foto conservano partecipanti, voti e vincitori fino alla rivincita o al ritorno in classe.
+
+Per eliminare un’arena, un professore o una squadra, oppure azzerare una classifica, premi due volte lo stesso pulsante entro tre secondi. Cambiando selezione la conferma riparte.
+
+Quando importi un professore con un nome già usato o hai raggiunto il limite di otto, lo schermo mostra un’anteprima. Puoi salvare una copia se c’è spazio, scegliere chi sostituire o annullare. I vecchi codici restano leggibili. Per i tratti di oltre 254 punti serve la versione aggiornata anche su chi riceve il link.
+
 ## Campionato
 
-«Altro», «Campionato»: squadre con nome e stemma che restano salvate da una serata all'altra. Ogni telefono sceglie la sua. Quando giocano almeno due squadre, chi vince la partita prende 3 punti e la seconda 1; le partite tutti insieme non contano. Se le squadre presenti sono due, nei giochi a squadre stanno una contro l'altra.
+«Altro», «Campionato»: squadre con nome e stemma che restano salvate da una serata all'altra. Ogni telefono sceglie la sua e può cambiarla toccando il pulsante con il nome della squadra prima di dare il pronto. Quando giocano almeno due squadre, chi vince la partita prende 3 punti e la seconda 1; le partite tutti insieme non contano. Se le squadre presenti sono due, nei giochi a squadre stanno una contro l'altra.
 
 ## Album di figurine
 
@@ -143,19 +153,23 @@ Sul sito online, «Altro», «Giocate da case diverse» copia un link (`guarda.h
 
 ## Classifica mondiale
 
-La sfida del giorno può avere una classifica mondiale. Serve un database gratuito, da preparare una volta sola:
+La classifica della sfida del giorno è facoltativa. Rimane nascosta finché mancano l’indirizzo o la configurazione dell’app.
 
-1. Su https://console.firebase.google.com crea un progetto (Analytics non serve), poi «Realtime Database», «Crea database», posizione Belgio, modalità bloccata.
-2. Nella scheda «Regole» incolla il contenuto di `mondo/regole.json` e pubblica.
-3. Copia l'indirizzo che si vede in cima ai dati (finisce con `firebasedatabase.app`) dentro `web/js/config.js`.
+1. Registra un’app web nel progetto Firebase e abilita [l’accesso anonimo](https://firebase.google.com/docs/auth/web/anonymous-auth).
+2. Crea un Realtime Database in modalità bloccata. Prova e pubblica le [regole per proprietario](https://firebase.google.com/docs/database/security/rules-conditions) di `mondo/regole.json` prima di attivare i pulsanti.
+3. In `web/js/config.js` imposta `MONDO` con l’URL HTTPS del database e `MONDO_APP` con i valori pubblici `apiKey`, `appId` e `projectId` dell’app. Tieni le credenziali amministrative fuori dal sito. Rigenera `web/sw.js`.
 
-Finché l'indirizzo manca, i pulsanti della classifica mondiale restano nascosti. Si mandano solo numeri: punteggio, quanti giocavano, giorno e nome della squadra scelto da due elenchi; nessun testo libero. Le regole rifiutano punteggi impossibili, altri giorni e modifiche ai punteggi degli altri. Chi è pratico può comunque mandare un punteggio falso ma possibile: dal solo browser non si può impedire del tutto.
+Solo al primo invio si carica l’SDK di autenticazione. Il record è associato all’utente anonimo del browser. Il server accetta miglioramenti del proprio record e verifica giorno, ora, intervalli e campi. I valori sono numerici e il nome della squadra proviene da due elenchi. Il punteggio resta calcolato sul dispositivo, quindi il server non può verificare ogni azione di gioco. Cancellare i dati del browser fa perdere l’identità anonima.
+
+### Prova locale delle regole
+
+Usa Node 22, Java e [Realtime Database Emulator](https://firebase.google.com/docs/rules/unit-tests). Con l’emulatore avviato su `127.0.0.1:19007` esegui `npm ci --prefix mondo` e `npm test --prefix mondo`. Il test azzera soltanto lo spazio locale `demo-stecchiti`. Gli avvisi `permission_denied` sono previsti per i tentativi da rifiutare. Per ripetere la verifica con il JAR ufficiale già scaricato, avvialo in un altro terminale con `java -jar firebase-database-emulator-v4.11.2.jar --host 127.0.0.1 --port 19007`.
 
 ## Lingua, telecamera e leggibilità
 
 Ogni inchiostro ha un segno (cerchio, triangolo, stella…) accanto al nome, così ci si riconosce anche senza distinguere i colori. Dalle opzioni si possono avere le **scritte grandi**, per la TV lontana.
 
-Il gioco parla italiano o inglese: sceglie da solo in base al browser, e si cambia dalle opzioni (schermo) o dalle impostazioni (telefono). La telecamera si stringe quando chi lotta è vicino; si spegne dalle opzioni. Sui computer lenti il gioco abbassa da solo la risoluzione e ferma la telecamera, per restare fluido.
+Il gioco parla italiano o inglese: sceglie da solo in base al browser, e si cambia dalle opzioni (schermo) o dalle impostazioni (telefono). La lingua cambia senza ricaricare la stanza. La telecamera si stringe quando chi lotta è vicino; si spegne dalle opzioni. Sui computer lenti il gioco abbassa da solo la risoluzione e ferma la telecamera, per restare fluido.
 
 ## Aprire più in fretta
 
@@ -164,7 +178,7 @@ Sul sito il gioco resta salvato sul dispositivo (`web/sw.js`), quindi si apre su
 ## Se qualcosa va storto
 
 - Se la scheda del gioco viene nascosta, la partita va in pausa da sola. Finché si gioca lo schermo non si spegne.
-- Se lo schermo grande viene ricaricato a metà partita, i telefoni rientrano da soli e «Riprendi la partita» rimette i punti (entro un quarto d'ora; non vale per le partite tutti insieme).
+- Dal secondo round delle partite competitive, lo schermo salva composizione, squadre e punti per 15 minuti. Dopo una ricarica «Riprendi la partita» ricrea tastiera e bot quando tutti i telefoni originali sono rientrati e ci sono abbastanza posti. Si riparte dall’inizio del round. Le partite guidate e quelle tutti insieme sono escluse.
 - Un errore del programma non ferma il gioco: viene annotato, senza nomi, in «Copia il riepilogo».
 - I comandi del telefono viaggiano su due canali: uno veloce, che non si blocca se il Wi-Fi perde un colpo, e uno sicuro. Vale il primo che arriva. Se il telefono è un po' in ritardo, i tempi di salto, parata e schivata si allargano di poco.
 
@@ -190,13 +204,26 @@ La telecronaca usa la voce italiana del browser, se c'è, e una scritta in basso
 
 `web/` è un sito statico: pubblicato in HTTPS, telefoni e schermo si collegano direttamente via WebRTC. Il servizio pubblico PeerJS serve solo a farli incontrare. Con molti giocatori conviene un server proprio: `server.js` serve il gioco e smista i messaggi, senza passare da PeerJS. Ci sono già `Dockerfile` e `render.yaml` per metterlo online; funziona anche dietro HTTPS. In questo modo i comandi passano dal server, quindi va scelto vicino a chi gioca.
 
-A ogni push su `main` il workflow `pages.yml` esegue i test e aggiorna il sito.
+Su GitHub Pages il gioco usa direttamente WebRTC. Per un altro sito statico si può indicare `<meta name="stecchiti-net" content="p2p">` nelle pagine. In assenza di indicazioni, la rilevazione del server di rete locale rimane automatica.
+
+## Verifiche prima della pubblicazione
+
+Il workflow di Pages esegue questi comandi su Node 22 prima di pubblicare il contenuto di `web/`.
+
+    npm ci
+    npm test
+    npx playwright install --with-deps chromium webkit
+    npm run e2e
+    npm run e2e:webkit
+    npm run scenari
+
+Le prove in browser aprono server temporanei e profili isolati. La suite Chromium comprende rete locale, WebRTC, controller, audio, video, salvataggi e regressioni. WebKit ripete i percorsi a rischio. Le simulazioni ripetono i 94 scenari del report, le due nuove modalità e dieci partite aggiuntive di Ruba lo zaino con otto bot. Il controllo separato della classifica mondiale richiede l’emulatore locale.
 
 ## Com'è fatto
 
 - `web/js/sim.js` regole e fisica, senza grafica; `arenas.js` arene; `match.js` round e punteggi; `bot.js` bot; `boss.js` i professori; `anno.js` l'anno scolastico; `diario.js` riepilogo tecnico; `giorno.js` sfida del giorno; `voce.js` urlo; `armi.js` armi disegnate; `video.js`, `spedizione.js` video del KO; `mondiale.js`, `config.js` classifica mondiale; `professori.js` professori inventati; `album.js` figurine; `campionato.js` campionato; `aggiorna.js` copia salvata sul dispositivo; `ritmo.js` qualità sui computer lenti; `comandi.js` comandi sui due canali; `lingua.js`, `inglese.js` traduzione; `commento.js` frasi della telecronaca; `foto.js` foto ricordo; `replay.js` replay; `pagella.js` voti e titoli; `custom.js` arene disegnate e codici per condividerle; `torneo.js` classifica e tornei; `carriera.js` cappelli da sbloccare
 - `web/js/render.js`, `stickman.js`, `audio.js`, `music.js` disegno, suoni e musica; `editor.js` editor di arene
-- `web/js/main.js` schermo grande; `guarda.js` schermo lontano; `scansiona.js` lettura del QR; `pad.js` telefono; `padlayout.js` disposizione dei comandi; `net.js` collegamento (WebSocket o WebRTC)
+- `web/js/main.js` schermo grande, `sessione.js` ingressi, risultati e ripresa, `dialoghi.js` focus e conferme; `guarda.js` schermo lontano; `scansiona.js` lettura del QR; `pad.js` telefono; `padlayout.js` disposizione dei comandi; `net.js` collegamento (WebSocket o WebRTC)
 - `server.js` server locale, riutilizzabile così com'è dentro l'app Mac
 
 Test: `npm test` (regole), `node test/bilancia.mjs armi|mutatori|arene|prof|anno|cattedra|zaino|caratteri [partite] [seme]` (misura l'equilibrio con i bot), `node test/armi.mjs` (quanto vale ogni arma), `node test/caos.mjs [seme] [secondi]` (partite impazzite, per trovare errori), `node test/suoni.cjs` (quanto è forte ogni suono; le correzioni stanno in `audio.js`), `npm run e2e` (browser veri, richiede Playwright). Un testo nuovo va aggiunto anche in `inglese.js`: `npm test` si lamenta se manca il nome di un'arma, di un'arena o di una sfida.

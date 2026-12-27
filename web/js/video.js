@@ -15,25 +15,40 @@ export async function filmaKO(best, sfx = null) {
   const match = { phase: 'replay', replay, view: replay.view, sim: best.rec.sim, players: [...best.people.values()].filter((p) => p.slot < 90), get, isWinner: () => false, coop: best.coop, gioco: 'botte', sfida: null, paused: null, ballot: null, wait: 0, umano: null, didascalia: didascalia(best) };
   r.resize(1280, 720, 1); r.setSim(best.rec.sim); r.calm = false;
   const stream = cv.captureStream(30); let s = null;
-  if (sfx?.ctx?.state === 'running') { const d = sfx.ctx.createMediaStreamDestination(); s = sfx.clip(d); for (const t of d.stream.getAudioTracks()) stream.addTrack(t); }
-  const parts = [], rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2.6e6 }); rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
-  const end = new Promise((ok) => { rec.onstop = ok; });
-  const card = (k) => { // cartellino finale
-    const c = r.ctx, y = 720 - 150 * Math.min(1, k * 5); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#fbfdff'; c.fillRect(0, y, 1280, 160); c.fillStyle = '#222736'; c.fillRect(0, y - 5, 1280, 5);
-    c.nomi = true; c.textAlign = 'left'; c.fillStyle = '#1d3fc4'; c.font = '900 96px "Londrina Solid", Impact, sans-serif'; c.fillText('Stecchiti!', 48, y + 108); c.textAlign = 'right'; c.fillStyle = '#222736'; c.font = '38px "Patrick Hand", cursive'; c.fillText('matteo-canna.github.io/stecchiti', 1232, y + 92); c.nomi = false; c.restore();
-  };
-  r.draw(match, 0, 0); rec.start(500);
-  await new Promise((ok) => {
-    let last = performance.now(), acc = 0, over = 0, t = 0;
-    const step = () => {
-      const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; acc += dt;
-      while (acc >= DT) { acc -= DT; if (!over && !replay.step((e) => { r.onEvent(e, match); s?.play(e); })) over = 1e-6; }
-      match.view = replay.view; if (over) { over += dt; replay.frac = 0; }
-      r.draw(match, dt, over ? 1 : replay.frac); if (over > 0.35) card(over - 0.35);
-      if (over > 1.9) { clearInterval(t); ok(); }
+  let rec, t, timeout;
+  try {
+    if (sfx?.ctx?.state === 'running') { const d = sfx.ctx.createMediaStreamDestination(); s = sfx.clip(d); for (const t of d.stream.getAudioTracks()) stream.addTrack(t); }
+    const parts = [];
+    rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2.6e6 }); rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+    const end = new Promise((ok) => {
+      rec.onstop = () => ok(parts.length > 0);
+      rec.onerror = () => ok(false);
+    });
+    const card = (k) => { // cartellino finale
+      const c = r.ctx, y = 720 - 150 * Math.min(1, k * 5); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#fbfdff'; c.fillRect(0, y, 1280, 160); c.fillStyle = '#222736'; c.fillRect(0, y - 5, 1280, 5);
+      c.nomi = true; c.textAlign = 'left'; c.fillStyle = '#1d3fc4'; c.font = '900 96px "Londrina Solid", Impact, sans-serif'; c.fillText('Stecchiti!', 48, y + 108); c.textAlign = 'right'; c.fillStyle = '#222736'; c.font = '38px "Patrick Hand", cursive'; c.fillText('matteo-canna.github.io/stecchiti', 1232, y + 92); c.nomi = false; c.restore();
     };
-    t = setInterval(step, 1000 / 30);
-  });
-  rec.stop(); await end; for (const k of stream.getTracks()) k.stop();
-  return new Blob(parts, { type: mime.split(';')[0] });
+    r.draw(match, 0, 0); rec.start(500);
+    await new Promise((ok, no) => {
+      let last = performance.now(), acc = 0, over = 0;
+      const step = () => {
+        const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; acc += dt;
+        while (acc >= DT) { acc -= DT; if (!over && !replay.step((e) => { r.onEvent(e, match); s?.play(e); })) over = 1e-6; }
+        match.view = replay.view; if (over) { over += dt; replay.frac = 0; }
+        r.draw(match, dt, over ? 1 : replay.frac); if (over > 0.35) card(over - 0.35);
+        if (over > 1.9) { clearInterval(t); ok(); }
+      };
+      t = setInterval(() => {
+        try { step(); } catch (e) { no(e); }
+      }, 1000 / 30);
+      timeout = setTimeout(() => no(new Error('video')), 18000);
+    });
+    clearTimeout(timeout);
+    if (rec.state !== 'inactive') rec.stop();
+    if (!await Promise.race([end, new Promise((ok) => { timeout = setTimeout(() => ok(false), 3500); })])) return null;
+    return new Blob(parts, { type: mime.split(';')[0] });
+  } finally {
+    clearInterval(t); clearTimeout(timeout);
+    for (const track of stream.getTracks()) track.stop();
+  }
 }
