@@ -399,6 +399,7 @@ export class Renderer {
       case 'shoot': burst(4, e.x, e.y, '#ffb400', 240, 0, 4); this.rings.push({ x: e.x + e.ax * 8, y: e.y + e.ay * 8, r: 16, t: 0, life: 0.07, star: true }); this.bump(e.weapon === 'pompa' ? 6 : 2); break;
       case 'spark': burst(5, e.x, e.y, this.th.line, 200, 60, 3); break;
       case 'block': burst(6, e.x, e.y, this.th.line, 220, 40, 3); break;
+      case 'perfetta': word('OLÉ!', e.x, e.y - 42, '#098258', 54); break;
       case 'parry': word('PARATA!', e.x, e.y - 60, '#0aa3d9', 52); this.rings.push({ x: e.x, y: e.y, r: 44, t: 0, life: 0.25, star: true }); break;
       case 'guardbreak': word('CRAC!', e.x, e.y - 20, col, 54); break;
       case 'land': burst(4, e.x, e.y - 3, this.th.hatch, 130, 60, 4); break;
@@ -443,6 +444,7 @@ export class Renderer {
     for (const p of sim.allPlats) if (p.flip) this.paintFlip(c, p); else if (p.gone) this.paintGone(c, p); else if (p.crumble) this.paintCracked(c, p); else if (p.move) this.paintPencil(c, p); else this.paintRuler(c, p);
     for (const f of sim.arena.fans || []) this.paintFan(c, f, sim.time);
     if (sim.porte) sim.porte.forEach((p, i) => this.paintPorta(c, p, i));
+    if(match.phase==='fight') match.festa?.disegna(c,sim);
     for (const r of sim.ripari || []) this.paintRiparo(c, r, sim);
     if (sim.meta) this.paintBell(c, sim.meta, dt);
     if (sim.desk) this.paintDesk(c, sim.desk, mulberry(5));

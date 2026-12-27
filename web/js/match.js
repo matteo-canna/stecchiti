@@ -84,7 +84,7 @@ export class Match {
   get bagGame() { return this.gioco === 'zaino' || this.sfida?.tipo === 'zaino'; }
   get kingGame() { return this.gioco === 'cattedra' || this.sfida?.tipo === 'cattedra'; }
   get prof() { return this.extra.get(BOSS_SLOT) ?? null; }
-  get goal() { return this.sfida?.goal ?? (this.gioco === 'cattedra' ? KING_GOAL[this.target] : this.aCasa ? ZAINO_GOAL[this.target] : this.guida ? 3 : this.target); }
+  get goal() { if(this.festa) return 1; return this.sfida?.goal ?? (this.gioco === 'cattedra' ? KING_GOAL[this.target] : this.aCasa ? ZAINO_GOAL[this.target] : this.guida ? 3 : this.target); }
   get rules() {
     const M = MODES[this.mode] || MODES.normale, k = MODES[this.mode] ? this.mode : 'normale';
     if (this.guida) return { ...MODES.facile, arenas: EASY.slice(0, 6) };
@@ -364,6 +364,10 @@ export class Match {
       if (M.tipo === 'zaino') return this.sim.score[0] >= M.goal ? win : this.sim.score[1] >= M.goal ? lose : null;
       const sum = (t) => F.filter((f) => f.team === t).reduce((q, f) => q + f.king, 0); return sum(0) >= M.goal ? win : sum(1) >= M.goal ? lose : null;
     }
+    if (this.aCasa && this.sim.time >= 90) {
+      const t = this.sim.score[0] === this.sim.score[1] ? null : +(this.sim.score[1] > this.sim.score[0]);
+      if(t !== null) return {slot:this.players.find(p=>p.team===t)?.slot, team:t};
+    }
     if (this.aCasa) { const s = this.sim.score, t = s[0] >= this.goal ? 0 : s[1] >= this.goal ? 1 : [0, 1].find((q) => !F.some((f) => f.team === 1 - q)); return t === undefined ? null : { slot: this.players.find((p) => p.team === t)?.slot ?? null, team: t }; }
     if (this.gioco === 'contagio') {
       const sani = F.filter((f) => f.team === 0); if (sani.length > 1 && this.sim.time < CONTAGIO_T) return null;
@@ -486,6 +490,10 @@ export class Match {
     for (const q of this.extra.values()) if (q.bot) { const i = this.phase === 'fight' ? q.bot.think(this.sim, DT, this.rules.skill * 0.8) : { x: 0, y: 0, held: 0 }; this.sim.setInput(q.slot, i.x, i.y, i.held, true); if (i.dash) this.sim.fighters.find((f) => f.slot === q.slot).wantDash = i.dash; }
     this.sim.step();
     const events = this.sim.drain();
+    if (this.festa && this.phase === 'fight') {
+      this.festa.step(this.sim,events,DT);
+      events.push(...this.sim.drain());
+    }
     if (this.phase === 'fight' && events.some((e) => e.type === 'convoca')) for (let i = 0; i < 1 + Math.floor(this.players.length / 3); i++) this.spawnFoe(35);
     if (this.phase === 'fight' || this.phase === 'end') {
       const over = this.phase === 'fight' && !!this.over();

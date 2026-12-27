@@ -82,10 +82,12 @@ const match = new Match({
     if (e.type === 'charged') buzz(e.slot, 25, 'carica');
     if (e.type === 'hit') buzz(e.slot, Math.min(90, 20 + e.dmg * 2), 'colpo');
     if (e.type === 'ko') { buzz(e.slot, 250, 'ko'); const by = e.by !== null ? match.get(e.by >= 90 && match.umano !== null ? match.umano : e.by) : null; if (by?.urlo) sfx.voce(by.urlo); }
+    if(e.type==='perfetta') buzz(e.slot,45,'parata');
     if (e.type === 'parry') buzz(e.slot, 30, 'parata');
     if (e.type === 'arrivo' || e.type === 'presa') buzz(e.slot, 160, 'furia');
   },
   onPhase(p) {
+    this.faseFesta?.(p);
     if (p === 'replay') renderer.clearFx();
     if (p !== 'lobby' && editor?.open) editor.hide();
     if (p !== 'lobby' && $('import-prof').open) $('import-prof').close();
@@ -128,6 +130,7 @@ function ricevi(c, m) {
   pad.seen = performance.now();
   const pl = pad.slot !== null ? match.get(pad.slot) : null;
   switch (m.t) {
+    case 'festa': if(pl) match.festa?.azione(match,pl.slot,m); break;
     case 'ping': pad.rtt = Number.isFinite(m.r) ? Math.min(5000, Math.max(0, m.r)) : null; if (pad.rtt !== null) { (pad.rs ||= []).push(pad.rtt); if (pad.rs.length > 600) pad.rs.splice(0, 300); if (pl) match.sim.setLag(pl.slot, pad.rtt); } net.send(c, { t: 'pong', n: m.n }); break;
     case 'foto': if (match.phase === 'final') net.send(c, { t: 'foto', d: fotoData() }); break;
     case 'prof': if (pl && match.phase === 'lobby') { const d = cleanProf(m.d); if (d) addProf(d); } break;
@@ -196,7 +199,7 @@ function pushState() {
     }
     const capo = p.slot === match.umano, f = match.sim.fighters.find((g) => g.slot === (capo ? BOSS_SLOT : p.slot));
     const champ = match.phase === 'final' ? finale.vincitore : null;
-    const s = { t: 'stato', partita: match.phase === 'lobby' ? null : match.id, fase: match.phase, gioco: match.gioco, malato: !!f?.malato && match.phase === 'fight', camp: camp.on && p.type === 'phone' ? camp.of(p.pid)?.n ?? '' : null, campF: match.phase === 'final' ? campF : null, nome: p.name, ink: p.ink, hat: p.hat, pronto: p.ready, hp: f ? Math.ceil((f.hp * 100) / f.hpMax) : 0, vivo: !!f?.alive, eroe: f?.eroe ? { n: eroeDi(f.eroe).name, t: f.eroeT > 1e6 ? 0 : Math.max(1, Math.ceil(f.eroeT)), f: f.eroeT > 1e6 ? match.sim.time < 6 : f.eroeT > f.eroeMax - 4, m: eroeDi(f.eroe).m, l: eroeDi(f.eroe).l, v: !!eroeDi(f.eroe).volo } : null, male: f?.male > 0 ? Math.ceil(f.male) : 0, lp: !f || !(f.lcd > 0), furiaT: f?.fury >= 100 ? Math.max(1, Math.ceil(f.furyT)) : 0, arma: capo || f?.eroe ? null : f?.weapon?.kind ?? null, armaN: capo || !f?.weapon || f.eroe ? '' : WEAPONS[f.weapon.kind]?.name ?? '', mossa: capo ? null : f?.mossa ?? null, mp: !f || f.mcd <= 0, video: match.phase === 'final' && !!match.best && !!tipoVideo(), mosse: capo ? MOSSE[match.profKind].map((k, i) => (f?.eroe && i > 1 ? eroeDi(f.eroe)[i === 2 ? 'm' : 'l'][0] : MOSSE_NOMI[k])) : null, pronte: capo ? match.boss?.ready() ?? 0 : 0, aiuto: canHelp(), risultato: match.phase === 'final' && match.gioco === 'giorno' ? risultato() : null, colpi: f?.weapon?.ammo ?? 0, vit: match.phase === 'lobby' ? '' : match.coop ? `Vite: ${match.sim.lives ?? 0}` : match.gioco === 'cattedra' ? `${p.wins} di ${match.goal} s` : match.aCasa ? `${p.wins} di ${match.goal}` : punti(p.wins), torna: !!f?.back && !f.alive, spettro: !!f?.ghost, zaino: match.phase !== 'fight' || !f ? 0 : match.sim.tesoro ? (match.sim.porta(f) ? 2 : 0) : +match.sim.carries(f), guida: (match.guida || match.gioco === 'palla') && (match.phase === 'count' || (match.phase === 'fight' && match.sim.time < 7)) ? (match.guida ? match.sim.arena.hint : 'Colpisci tira la palla, Para la prende al volo') : null, servono: needed(), n: match.active().length, esito: match.phase !== 'final' ? null : match.coop ? (capo ? (match.bossWon ? 'La classe ti ha mandato al tappeto!' : 'Hai vinto tu! Classe bocciata.') : esitoSfida()) : match.isChamp(p) ? (p.team !== null ? 'Avete vinto voi!' : 'Hai vinto tu!') : champ ? `Vince ${champ.team !== null ? 'la squadra ' + TEAMS[champ.team].name : champ.name}.` : '', io: match.isChamp(p), furia: Math.floor(f?.fury ?? p.fury), pausa: match.paused?.name ?? null, prova: match.phase === 'lobby' ? match.lesson(p) : null, squadra: p.team, voto: match.phase === 'final' && match.grades?.has(p.slot) ? { v: votoText(match.grades.get(p.slot).voto), t: match.grades.get(p.slot).titolo, n: match.grades.get(p.slot).nota } : null, urna: match.canVote(p) ? urn('p' + p.slot) : null, serie: match.phase === 'final' ? standing(p) : null, ancora: match.phase === 'final' ? againText() : null, fine: match.phase === 'final' ? ends.get(p.pid) ?? null : null, used: usedInks() };
+    const s = { t: 'stato', festa: match.festa?.scheda(match,p.slot), partita: match.phase === 'lobby' ? null : match.id, fase: match.phase, gioco: match.gioco, malato: !!f?.malato && match.phase === 'fight', camp: camp.on && p.type === 'phone' ? camp.of(p.pid)?.n ?? '' : null, campF: match.phase === 'final' ? campF : null, nome: p.name, ink: p.ink, hat: p.hat, pronto: p.ready, hp: f ? Math.ceil((f.hp * 100) / f.hpMax) : 0, vivo: !!f?.alive, eroe: f?.eroe ? { n: eroeDi(f.eroe).name, t: f.eroeT > 1e6 ? 0 : Math.max(1, Math.ceil(f.eroeT)), f: f.eroeT > 1e6 ? match.sim.time < 6 : f.eroeT > f.eroeMax - 4, m: eroeDi(f.eroe).m, l: eroeDi(f.eroe).l, v: !!eroeDi(f.eroe).volo } : null, male: f?.male > 0 ? Math.ceil(f.male) : 0, lp: !f || !(f.lcd > 0), furiaT: f?.fury >= 100 ? Math.max(1, Math.ceil(f.furyT)) : 0, arma: capo || f?.eroe ? null : f?.weapon?.kind ?? null, armaN: capo || !f?.weapon || f.eroe ? '' : WEAPONS[f.weapon.kind]?.name ?? '', mossa: capo ? null : f?.mossa ?? null, mp: !f || f.mcd <= 0, video: match.phase === 'final' && !!match.best && !!tipoVideo(), mosse: capo ? MOSSE[match.profKind].map((k, i) => (f?.eroe && i > 1 ? eroeDi(f.eroe)[i === 2 ? 'm' : 'l'][0] : MOSSE_NOMI[k])) : null, pronte: capo ? match.boss?.ready() ?? 0 : 0, aiuto: canHelp(), risultato: match.phase === 'final' && match.gioco === 'giorno' ? risultato() : null, colpi: f?.weapon?.ammo ?? 0, vit: match.phase === 'lobby' ? '' : match.coop ? `Vite: ${match.sim.lives ?? 0}` : match.gioco === 'cattedra' ? `${p.wins} di ${match.goal} s` : match.aCasa ? `${p.wins} di ${match.goal}` : punti(p.wins), torna: !!f?.back && !f.alive, spettro: !!f?.ghost, zaino: match.phase !== 'fight' || !f ? 0 : match.sim.tesoro ? (match.sim.porta(f) ? 2 : 0) : +match.sim.carries(f), guida: (match.guida || match.gioco === 'palla') && (match.phase === 'count' || (match.phase === 'fight' && match.sim.time < 7)) ? (match.guida ? match.sim.arena.hint : 'Colpisci tira la palla, Para la prende al volo') : null, servono: needed(), n: match.active().length, esito: match.phase !== 'final' ? null : match.coop ? (capo ? (match.bossWon ? 'La classe ti ha mandato al tappeto!' : 'Hai vinto tu! Classe bocciata.') : esitoSfida()) : match.isChamp(p) ? (p.team !== null ? 'Avete vinto voi!' : 'Hai vinto tu!') : champ ? `Vince ${champ.team !== null ? 'la squadra ' + TEAMS[champ.team].name : champ.name}.` : '', io: match.isChamp(p), furia: Math.floor(f?.fury ?? p.fury), pausa: match.paused?.name ?? null, prova: match.phase === 'lobby' ? match.lesson(p) : null, squadra: p.team, voto: match.phase === 'final' && match.grades?.has(p.slot) ? { v: votoText(match.grades.get(p.slot).voto), t: match.grades.get(p.slot).titolo, n: match.grades.get(p.slot).nota } : null, urna: match.canVote(p) ? urn('p' + p.slot) : null, serie: match.phase === 'final' ? standing(p) : null, ancora: match.phase === 'final' ? againText() : null, fine: match.phase === 'final' ? ends.get(p.pid) ?? null : null, used: usedInks() };
     const j = JSON.stringify(s);
     if (j !== pad.last) { pad.last = j; net.send(c, s); }
   }
@@ -257,7 +260,7 @@ function esitoSfida() {
   const chi = match.prof?.chi || PROFS[M.prof].name; return w ? `Promossi! ${chi} è al tappeto.` : `Bocciati! Vince ${chi}.`;
 }
 // Ancora una: nell'anno scolastico, se è andata bene, si passa al mese dopo.
-function again(help = false) { match.aiuto = help === true; if (match.gioco === 'anno' && match.bossWon && match.mese < ANNO.length - 1) match.mese++; match.guida = false; match.start(); }
+function again(help = false) { if(match.festa)return; match.aiuto = help === true; if (match.gioco === 'anno' && match.bossWon && match.mese < ANNO.length - 1) match.mese++; match.guida = false; match.start(); }
 const againText = () => (match.gioco === 'anno' ? (!match.bossWon ? 'Riprova' : match.mese === MESI - 1 ? 'Avanti: secondo anno' : match.mese < ANNO.length - 1 ? `Avanti: ${ANNO[match.mese + 1].mese}` : 'Rifai gli esami') : match.gioco === 'giorno' ? 'Riprovate' : !season.tour || sciolta() ? 'Rivincita' : season.over ? 'Nuovo torneo' : 'Prossima partita');
 function standing(p) {
   const w = sciolta() ? null : season.place(idOf(p)); if (!w) return null;
@@ -316,7 +319,7 @@ function refresh() {
   $('mut-nota').textContent = match.mut === 0 ? 'Regole strambe che cambiano la lotta: bassa gravità, omini giganti, buio…' : match.mut === 1 ? 'Ogni round ne esce uno diverso.' : match.picked.length ? match.picked.map((k) => MUTATORS[k].note).join('. ') + '.' : 'Scegline almeno uno.';
   if (ph === 'final') {
     const w = finale.vincitore, T = sciolta() ? null : season.tour, top = T && season.over ? T.rows[0] : null;
-    $('b-again').textContent = againText(); $('b-aiuto').hidden = !canHelp(); $('b-risultato').hidden = gc !== 'giorno'; $('b-mondo2').hidden = gc !== 'giorno' || !mondo.on; $('b-video').hidden = !match.best || !tipoVideo(); $('fin-c').textContent = T ? 'Torneo' : 'Punti'; $('fin-c').hidden = sciolta(); $('fin-v').textContent = match.coop ? 'Subiti' : gc === 'cattedra' ? 'Secondi' : gc === 'zaino' ? 'Zaini' : gc === 'scorta' ? 'Gemme' : 'Vittorie'; $('finale').classList.toggle('tanti', finale.elenco.length > 5);
+    $('b-again').textContent = againText(); $('b-aiuto').hidden = !canHelp(); $('b-risultato').hidden = gc !== 'giorno'; $('b-mondo2').hidden = gc !== 'giorno' || !mondo.on; $('b-verticale').hidden = $('b-video').hidden = !match.best || !tipoVideo(); $('fin-c').textContent = T ? 'Torneo' : 'Punti'; $('fin-c').hidden = sciolta(); $('fin-v').textContent = match.coop ? 'Subiti' : gc === 'cattedra' ? 'Secondi' : gc === 'zaino' ? 'Zaini' : gc === 'scorta' ? 'Gemme' : 'Vittorie'; $('finale').classList.toggle('tanti', finale.elenco.length > 5);
     $('fin-s').textContent = match.coop ? esitoSfida() : match.guida ? 'Adesso sapete tutto: scegliete voi come continuare' : campF ? `Campionato: ${campF}` : !T ? '' : top ? `Classifica finale: ${T.rows.slice(0, 4).map((r, i) => `${i + 1}° ${r.name} ${r.pts}`).join(', ')}` : `Partita ${T.n} di ${T.total} del torneo`;
     $('fin-t').textContent = match.coop ? (gc === 'giorno' ? `${match.punti} punti!` : match.bossWon ? 'Promossi!' : match.prof?.chi ? `${match.prof.chi} boccia tutti!` : 'Bocciati!') : !w ? 'Fine!' : w.team !== null ? `Vincono le ${TEAMS[w.team].name}!` : `${w.name} vince!`; if (match.coop) $('finale').style.setProperty('--c', match.bossWon ? '#0c7f45' : '#d3202f'); else if (w) $('finale').style.setProperty('--c', w.team !== null ? TEAMS[w.team].color : INKS[w.ink].ink);
     if (top) { $('fin-t').textContent = `${top.name} vince il torneo!`; $('finale').style.setProperty('--c', INKS[top.ink]?.ink ?? INKS[0].ink); }
@@ -424,6 +427,13 @@ $('b-subito').onclick = () => {
   match.guida = true; store.set('gioco', 'botte'); match.start();
 };
 $('b-diario').onclick = async () => { const t = diario.text(); if (!t) { $('cl-nota').textContent = 'Ancora niente da copiare: finite prima una partita.'; return; } try { await navigator.clipboard.writeText(t); $('cl-nota').textContent = 'Riepilogo copiato: incollalo nella chat.'; } catch { $('cl-nota').textContent = 'Il browser non mi lascia copiare.'; } };
+$('b-verticale').onclick=async()=>{
+  const b=$('b-verticale'),id=match.id;
+  b.disabled=true;b.textContent='Preparo il video…';
+  const v=await filmaKO(match.best,sfx,true).catch(()=>null);
+  b.disabled=false;b.textContent=v?'Video 9:16':'Il video non è riuscito';
+  if(v&&match.id===id&&match.phase==='final')showVideo($('foto'),v,nomeVideo(v.type));
+};
 $('b-video').onclick = async () => { const b = $('b-video'); b.disabled = true; b.textContent = 'Preparo il video…'; const id = match.id, v = await video(); b.disabled = false; b.textContent = v ? 'Video del KO' : 'Il video non è riuscito'; if (v && id === match.id && match.phase === 'final') showVideo($('foto'), v, nomeVideo(v.type)); };
 $('b-altro').onclick = () => { const was = $('altro').hidden; closePanels(); $('altro').hidden = !was; $('b-altro').setAttribute('aria-expanded', was); };
 $('b-lontani').onclick = () => { closePanels(); $('lontani').hidden = false; refresh(); }; $('lo-ok').onclick = () => { $('lontani').hidden = true; };
@@ -485,9 +495,9 @@ $('gruppi').append(...GRUPPI.map((G) => { const b = Object.assign(document.creat
 $('giochi').append(...Object.entries(GIOCHI).map(([g, G]) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', onclick: () => setGioco(g) }); b.dataset.g = g; b.textContent = G.name; return b; }));
 const validMode = (m) => Object.hasOwn(MODES, m) || (m === 'mie' && canMine());
 function setMode(m) { if (!validMode(m) || match.phase !== 'lobby') return; match.mode = m; match.first = undefined; store.set('modo', m); refresh(); }
-function backToLobby() { scorda(); match.champion = null; match.toLobby(); }
+function backToLobby() { if(match.festa && match.phase==="final")return; scorda(); match.champion = null; match.toLobby(); }
 // Schermo ricaricato a metà partita: i telefoni rientrano da soli e i punti si possono rimettere.
-let sospesa = null; try { const s = JSON.parse(store.get('sospesa')); if (s && Date.now() - s.t < 15 * 60e3 && Object.hasOwn(GIOCHI, s.gioco) && s.punti && typeof s.punti === 'object') sospesa = s; } catch { /* niente in sospeso */ }
+let sospesa = null; try { const s = JSON.parse(store.get('sospesa')); if (s && (s.v == null || s.v === 1) && Date.now() - s.t < 15 * 60e3 && Object.hasOwn(GIOCHI, s.gioco) && s.punti && typeof s.punti === 'object') sospesa = s; } catch { /* niente in sospeso */ }
 function scorda() { sospesa = null; store.set('sospesa', ''); }
 const ripresa = () => pronti(match, sospesa);
 $('b-ripresa').onclick = () => {
@@ -711,4 +721,6 @@ createHost({
   $('indirizzo').textContent = tr(`Oppure scrivi il codice su\n${h.url.replace(/^https?:\/\//, '').replace(/\/(pad\.html)?#.*/, '')}`);
 }).catch(() => { $('indirizzo').textContent = 'Collegamento telefoni non riuscito. Ricarica la pagina.'; });
 avvia(() => match.phase === 'lobby' && !match.players.length && !pads.size && !editor.open, (usa) => { $('b-nuova').hidden = !usa || match.phase !== 'lobby' || editor.open; $('b-nuova').onclick = usa; }); // con qualcuno già dentro si chiede: ricaricando, i telefoni rientrano da soli
+import { regia } from './festa-ui.js';
+regia(match,$('b-key'));
 window.__stecchiti = { ritmo, guaio, onMsg, camp, imprese, match, renderer, pads, music, sfx, season, diario, anno, get editor() { return editor; }, get net() { return net; } }; // per i test

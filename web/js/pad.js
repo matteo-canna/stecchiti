@@ -1,4 +1,5 @@
 // Telefono: crea l'omino e fa da controller.
+import { telefono } from './festa-ui.js';
 import { createPad, cleanCode, newId } from './net.js';
 import { Invio } from './comandi.js';
 import { leggiQR, haFotocamera, inquadra, daFoto } from './scansiona.js';
@@ -62,6 +63,7 @@ function onMsg(m) {
   if (m.t === 'foto' && m.d) showFoto($('foto'), m.d);
   if (m.t === 'video') film(m);
   if (m.t === 'stato') {
+    telefono(m,x=>net.send(x));
     if (setOpen && st?.fase === 'lobby' && m.fase !== 'lobby') closeSettings(); // si comincia!
     if ((m.fase === 'final' && st?.fase !== 'final') || (st?.partita && st.partita !== m.partita)) resetVoice();
     st = m; used = (m.used || []).filter((i) => i !== m.ink);
@@ -158,8 +160,16 @@ for (const [id, L, k] of [['talenti', TALENTI, 'tal'], ['speciali', SPECIALI, 'm
 const paintTal = () => { for (const [id, v] of [['talenti', me.tal], ['speciali', me.mossa]]) for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.t === v); };
 $('b-talento').onclick = () => { $('nome').blur(); paintTal(); show('p-talento'); }; $('ta-ok').onclick = () => { show('p-crea'); paintForm(); };
 const armaName = (k) => (k === 'mani' ? 'Mani nude' : k === 'mia' ? 'Arma disegnata' : WEAPONS[k]?.name ?? k);
+$('esporta').onclick=()=>{
+  const a=document.createElement('a');
+  a.download='stecchiti-carriera.json';
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,career,album},null,2)],{type:'application/json'}));
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+};
 $('b-record').onclick = () => {
   const c = career, a = top(c.armi), v = top(c.vittime), rows = [['Partite', c.partite], ['Vinte', c.partite ? `${c.vinte} (${Math.round((c.vinte * 100) / c.partite)}%)` : 0], ['Avversari stesi', c.ko], ['Danni fatti', c.danni], ['Arma preferita', a ? `${armaName(a[0])}, ${a[1]} danni` : 'Ancora nessuna'], ['Vittima preferita', v ? `${v[0]}, ${v[1]} volte` : 'Ancora nessuna'], ['Voto più alto', c.meglio ? `${Math.floor(c.meglio / 2)}${c.meglio % 2 ? '½' : ''}` : '-'], ['Colpi della Furia', c.furia], ['Tornei vinti', c.tornei], ['Professori battuti', c.prof], ['Cappelli', `${HATS.filter((_, i) => unlocked(i, c)).length} di ${HATS.length}`]];
+  const xp=c.partite*20+c.vinte*30+c.ko*5+10*c.parate, lv=1+Math.floor(xp/250);
+  rows.unshift(['Livello',lv],['XP',xp],['Titolo',lv>=20?'Preside':lv>=10?'Capoclasse':lv>=4?'Veterano':'Matricola']);
   $('record').replaceChildren(...rows.flatMap(([k, x]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: String(x) })])); show('p-record');
 };
 $('b-rec-ok').onclick = () => { show('p-imp'); paintSettings(); };

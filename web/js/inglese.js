@@ -1,5 +1,8 @@
 // Testi in inglese. FORME: frasi con pezzi variabili; `t` traduce un pezzo, se lo conosce.
 export const EN = {
+  'Esporta carriera':'Export career','Livello':'Level','Titolo':'Title','Capoclasse':'Class leader','Veterano':'Veteran','Matricola':'Rookie','Preside':'Principal','OLÉ!':'OLÉ!',
+  'Festa':'Party','Fine festa':'End party','Podio della festa':'Party winners','Classifica della festa':'Party standings','Mostra pagella':'Show results','Vota la prossima prova':'Vote for the next game','Passa la bomba':'Pass the bomb','Pavimento di lava':'The floor is lava','Ultimo banco':'Last desk standing','Verifica a sorpresa':'Pop quiz','Sul tetto':'Rooftop','Scegli la prima prova. Poi votate dal telefono. Ultima prova a punti doppi.':'Pick the first game, then vote by phone. Double points in the final game.',
+  'Para alla perfezione':'Perfect parry','Fai un KO':'Score a KO','Infliggi 15 danni in un colpo':'Deal 15 damage in one hit','Missione riuscita +1':'Mission complete +1','Scudo':'Shield','Cura':'Heal',
   'Registra e condividi': 'Record and share', 'Registra di nuovo e condividi': 'Record again and share',
   'Usa questo telefono come controller': 'Use this phone as a controller',
   'Importa professore': 'Import teacher', 'Hai già otto professori.': 'You already have eight teachers.',

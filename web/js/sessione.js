@@ -70,7 +70,7 @@ export function sospendi(match, t = Date.now()) {
   const caccia = gioco === 'caccia' ? match.prede.map(({ slot, id }) => ({
     idGiocatore: chiave(match.get(slot)), idEroe: id,
   })) : undefined;
-  return { t, gioco, mode, target, round, teams, posti, caccia,
+  return { v: 1, t, gioco, mode, target, round, teams, posti, caccia,
     turni: gioco === 'caccia' ? players.filter((q) => match.cacce.has(chiave(q))).map((q) => [chiave(q), match.cacce.get(chiave(q))]) : undefined,
     punti: Object.fromEntries(players.map((q) => [chiave(q), q.wins])),
     nomi: players.filter((q) => q.wins).map((q) => q.name + ' ' + q.wins).slice(0, 4) };

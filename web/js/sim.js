@@ -680,7 +680,7 @@ export class Sim {
 
     // --- schivata: scatto breve in cui non ti colpisce niente
     if (f.wantDash && free && f.dashCd <= 0 && f.glued <= 0) {
-      f.dash = DASH_T; f.dashDir = f.wantDash; f.dashCd = (f.coffee > 0 ? 0.4 : 0.75) * (f.tal === 'anguilla' ? 0.4 : 1); f.invuln = Math.max(f.invuln, DASH_T + (f.tal === 'anguilla' ? 0.16 : 0.03));
+      f.perfetta=false; f.dash = DASH_T; f.dashDir = f.wantDash; f.dashCd = (f.coffee > 0 ? 0.4 : 0.75) * (f.tal === 'anguilla' ? 0.4 : 1); f.invuln = Math.max(f.invuln, DASH_T + (f.tal === 'anguilla' ? 0.16 : 0.03));
       f.atk = null; f.charge = 0; f.blocking = false; f.plat = null;
       this.emit('dash', { slot: f.slot, x: f.x, y: f.y, dir: f.dashDir });
     }
@@ -878,7 +878,14 @@ export class Sim {
   catena(o, slot, n = 2) { const by = this.fighters.find((g) => g.slot === slot), l = this.fighters.filter((q) => q !== o && q.alive && q.invuln <= 0 && (!by || this.foes(by, q))).map((q) => [q, Math.hypot(q.x - o.x, q.y - o.y)]).filter((q) => q[1] < 290).sort((a, b) => a[1] - b[1]).slice(0, n); for (const [q] of l) { this.emit('fulminello', { x: o.x, y: o.y - 50, x1: q.x, y1: q.y - 50 }); this.hurt(q, slot, 8, 0, -60, { unblockable: true, x: q.x, y: q.y - 50 }); if (q.alive && !q.boss) q.stun = Math.max(q.stun, 0.28); } }
 
   hurt(o, bySlot, dmg, kx, ky, { from = o.x, x = o.x, y = o.y - 50, melee = false, unblockable = false, bare = false, heavy = false, fury = false } = {}) {
-    if (!o.alive || o.invuln > 0) return null;
+    if (!o.alive) return null;
+    if (o.invuln > 0) {
+      if (o.dash > DASH_T - 0.075 && o.dashCd > 0 && bySlot != null && bySlot !== o.slot && melee && !o.perfetta) {
+        o.perfetta = true; o.dashCd *= 0.35; o.cool = 0;
+        this.emit('perfetta', {slot:o.slot,x:o.x,y:o.y-o.BH});
+      }
+      return null;
+    }
     const by = bySlot !== null && bySlot !== o.slot ? this.fighters.find((f) => f.slot === bySlot) : null;
     if (by && !this.foes(by, o)) return null; // niente fuoco amico
     if (by?.eroe && !by.capo && !by.boss) dmg = Math.round(dmg * 8) / 10; // i superpoteri contano più della forza
@@ -886,7 +893,8 @@ export class Sim {
     if (o.boss) { kx *= 0.1; ky = 0; } if (o.eroe && EROI[o.eroe].saldo) { kx *= EROI[o.eroe].saldo; ky *= EROI[o.eroe].saldo; }
     const front = Math.sign(from - o.x) === o.facing || Math.abs(from - o.x) < 8;
     if (o.blocking && front && !unblockable) {
-      if (o.blockT < 0.14 + o.lag || (o.eroe && EROI[o.eroe].arma === 'padella' && !melee)) { o.guard = Math.min(100, o.guard + 15); this.stop(5); this.emit('parry', { slot: o.slot, x, y }); return 'parata'; }
+      if (o.blockT < 0.14 + o.lag || (o.eroe && EROI[o.eroe].arma === 'padella' && !melee)) { if (by && melee && !by.boss && o.blockT < 0.08) by.stun = Math.max(by.stun,0.18);
+        o.guard = Math.min(100, o.guard + 15); this.stop(5); this.emit('parry', { slot: o.slot, x, y }); return 'parata'; }
       o.guard -= fury ? 999 : dmg * (heavy ? 3.4 : 1.7);
       o.vx += kx * 0.3;
       if (o.guard <= 0) { o.guard = 40; o.broken = 0.9; o.blocking = false; this.emit('guardbreak', { slot: o.slot, x: o.x, y: o.y - 90 }); }
@@ -1162,7 +1170,8 @@ export class Sim {
       if (f.y - s.y < 14 && f.vy >= 0) { f.y = s.y; continue; } // sale i gradini minimi
       const left = f.x < s.x + s.w / 2;
       f.x = left ? s.x - f.HW : s.x + s.w + f.HW;
-      if (Math.abs(f.vx) > 700 && f.stun > 0) { f.vx *= -0.5; this.emit('thud', { x: f.x, y: f.y - 45 }); } else f.vx = 0;
+      if (Math.abs(f.vx) > 700 && f.stun > 0) { if(s.riparo) this.colpisciRiparo(s,Math.min(60,Math.round(Math.abs(f.vx)/22)),f.x,f.y-45);
+        f.vx *= -0.5; this.emit('thud', { x: f.x, y: f.y - 45 }); } else f.vx = 0;
       if (!f.onGround && s.h > 60 && Math.sign(f.input.x) === (left ? 1 : -1) && Math.abs(f.input.x) > 0.3) f.wall = left ? 1 : -1;
     }
     const oy = f.y;
