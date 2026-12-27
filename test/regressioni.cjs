@@ -140,7 +140,7 @@ const { [engine]: browserType } = require('playwright');
     await host.reload(); await host.click('#b-ripresa'); assert.deepEqual(await roster(), iniziale);
     await fight(); await host.evaluate(() => { const m = __stecchiti.match; m.replays = false; m.sim.kill(m.sim.fighters[1], 'colpo'); });
     await host.waitForFunction(() => __stecchiti.match.phase === 'final');
-    await p.getByText('Foto ricordo', { exact: true }).tap(); await p.waitForSelector('#foto img'); await p.getByText('Chiudi', { exact: true }).tap();
+    await p.getByText('Foto ricordo', { exact: true }).tap(); await p.waitForSelector('#foto img'); await p.locator('#foto').getByText('Chiudi', { exact: true }).tap();
     ok('voce facoltativa, pausa, ripresa telefono e bot con punti e foto');
     await host.click('#b-lobby'); await host.click('#b-regole'); await host.click('[data-regola=max] [data-v="4"]'); await host.click('#b-regole-ok');
     await host.click('#b-bot'); await host.click('#b-bot'); await host.click('#b-start'); await fight();
